@@ -57,6 +57,7 @@ export function loadConfig() {
     username,
     // 流水线内置临时令牌，可直接调用 Open API；本地调试可走 PLUGIN_TOKEN
     token: string("PLUGIN_TOKEN") || process.env.CNB_TOKEN || "",
+    // 流水线内置 CNB_API_ENDPOINT；本地调试走官方服务地址
     endpoint: process.env.CNB_API_ENDPOINT || "https://api.cnb.cool",
     template: string("PLUGIN_TEMPLATE", "classic"),
     plugins: array("PLUGIN_PLUGINS", ["base"]),

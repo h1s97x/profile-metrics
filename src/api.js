@@ -35,7 +35,13 @@ export function createApi({ endpoint, token, timeout = 15000 }) {
     /** 用户详情：头像/bio/公司/关注数/仓库数/Star 数等 */
     user: username => request(`/users/${encodeURIComponent(username)}`),
 
-    /** 活跃点日历：{ "YYYY-MM-DD": { commit_count, pr_count, issues_count, score, ... } } */
+    /**
+     * 活跃点日历。
+     * 返回 { "YYYYMMDD": { commit_count, pr_count, issues_count, score,
+     *                      valid_cr_count, valid_pr_count } }
+     * 注意：只含「有活动」的日期，缺失日期需调用方补零；
+     * 也不保证覆盖整年，无数据的年份返回空对象。
+     */
     calendar: (username, year) => request(`/users/${encodeURIComponent(username)}/calendar`, { query: { year } }),
 
     /** 动态活跃详情，date 格式 yyyyMM 或 yyyyMMdd */
