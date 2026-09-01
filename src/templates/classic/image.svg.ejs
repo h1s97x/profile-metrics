@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>" role="img" aria-label="CNB metrics for <%= username %>">
+  <style><![CDATA[<%- style %>]]></style>
+  <rect width="100%" height="100%" fill="<%= background %>" rx="0" />
+  <foreignObject x="0" y="0" width="100%" height="100%">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="metrics theme-<%= theme %>">
+      <% for (const section of sections) { %><%- section.html %><% } %>
+      <% if (footer) { %>
+        <footer><%= footer %></footer>
+      <% } %>
+    </div>
+  </foreignObject>
+</svg>

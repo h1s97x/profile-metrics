@@ -1,0 +1,19 @@
+<section class="plugin-base" style="height:<%= height %>px">
+  <div class="base-head">
+    <img class="base-avatar" src="<%= data.avatar %>" alt="<%= data.login %>" width="96" height="96" />
+    <div class="base-id">
+      <h1 class="base-name">
+        <%= data.name %>
+        <% if (data.verified) { %><span class="base-badge">verified</span><% } %>
+      </h1>
+      <div class="base-login">@<%= data.login %></div>
+      <% if (data.bio) { %><p class="base-bio"><%= data.bio %></p><% } %>
+      <% if (data.meta) { %><div class="base-meta"><%= data.meta %><% if (data.joined) { %> · joined <%= data.joined %><% } %></div><% } %>
+    </div>
+  </div>
+  <ul class="base-stats">
+    <% for (const stat of data.stats) { %>
+      <li><b><%= stat.value %></b><span><%= stat.label %></span></li>
+    <% } %>
+  </ul>
+</section>

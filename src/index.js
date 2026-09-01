@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+/**
+ * metrics for CNB —— 插件入口。
+ *
+ * 参数（CNB 插件 settings -> PLUGIN_* 环境变量）：
+ *   username   目标用户名（默认取 CNB_BUILD_USER / CNB_REPO_SLUG owner）
+ *   token      CNB 访问令牌（默认取流水线内置 CNB_TOKEN）
+ *   template   模板名，默认 classic
+ *   plugins    插件列表，逗号分隔，默认 base
+ *   output     输出文件，默认 metrics.svg
+ *   theme      light | dark
+ *   width      画布宽度，默认 480
+ *   mock       true 时使用 mock 数据，便于本地无令牌调试
+ */
+
+import fs from "node:fs/promises"
+import path from "node:path"
+
+import { loadConfig } from "./config.js"
+import { createApi } from "./api.js"
+import { createMockApi } from "./mock.js"
+import * as utils from "./utils.js"
+import { resolve, available } from "./plugins/index.js"
+import { renderSvg, renderPartial, listTemplates } from "./renderer.js"
+
+async function main() {
+  const config = loadConfig()
+
+  if (!config.username) {
+    throw new Error("缺少参数 username：请在 settings 中指定，或使用 CNB 内置变量")
+  }
+
+  const templates = await listTemplates()
+  if (!templates.includes(config.template)) {
+    throw new Error(`未知模板 "${config.template}"（可用: ${templates.join(", ")}）`)
+  }
+
+  const plugins = resolve(config.plugins)
+  const api = config.mock ? createMockApi() : createApi({ endpoint: config.endpoint, token: config.token, timeout: config.timeout })
+
+  if (config.mock) {
+    console.log("[metrics] mock 模式：使用假数据，不请求 CNB API")
+  } else if (!config.token) {
+    console.warn("[metrics] 未检测到 CNB_TOKEN，调用 Open API 将返回 401")
+  }
+
+  const sections = []
+  const warnings = []
+
+  for (const plugin of plugins) {
+    try {
+      console.log(`[metrics] 渲染插件 ${plugin.name} ...`)
+      const data = await plugin.prepare({ api, config, utils })
+      sections.push(await renderPartial({ template: config.template, plugin, data }))
+    } catch (error) {
+      console.error(`[metrics] 插件 ${plugin.name} 失败: ${error.message}`)
+      warnings.push(`${plugin.name}: ${error.message}`)
+    }
+  }
+
+  if (!sections.length) {
+    throw new Error(`没有可渲染的插件（已尝试: ${config.plugins.join(", ")}）`)
+  }
+
+  const footer = `Last updated ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC · metrics for CNB`
+  const { svg, height } = await renderSvg({
+    template: config.template,
+    sections,
+    width: config.width,
+    theme: config.theme,
+    footer,
+  })
+
+  const output = path.resolve(process.cwd(), config.output)
+  await fs.mkdir(path.dirname(output), { recursive: true })
+  await fs.writeFile(output, svg, "utf8")
+
+  console.log(`[metrics] 已生成 ${output} (${config.width}x${height}, ${sections.length} 个插件)`)
+  if (warnings.length) console.warn(`[metrics] 警告: ${warnings.join(" | ")}`)
+
+  // 供流水线 exports 导出
+  console.log(`##[set-output svg_path=${config.output}]`)
+  console.log(`##[set-output svg_width=${config.width}]`)
+  console.log(`##[set-output svg_height=${height}]`)
+}
+
+main().catch(error => {
+  console.error(`[metrics] 失败: ${error.message}`)
+  console.error(`[metrics] 可用插件: ${available.join(", ")}`)
+  process.exit(1)
+})

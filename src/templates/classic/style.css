@@ -1,0 +1,134 @@
+/* metrics for CNB — classic template */
+
+.metrics {
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #656d76;
+  --border: #d0d7de;
+  --accent: #0969da;
+  --card: #f6f8fa;
+  --radius: 8px;
+
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+  color: var(--fg);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.metrics.theme-dark {
+  --bg: #0d1117;
+  --fg: #e6edf3;
+  --muted: #8b949e;
+  --border: #30363d;
+  --accent: #58a6ff;
+  --card: #161b22;
+}
+
+.metrics > section {
+  box-sizing: border-box;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.metrics > section + section {
+  margin-top: 12px;
+}
+
+/* ---- base ---- */
+.plugin-base {
+  display: flex;
+  flex-direction: column;
+}
+
+.base-head {
+  display: flex;
+  gap: 16px;
+  height: 104px;
+}
+
+.base-avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--card);
+  object-fit: cover;
+}
+
+.base-id {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.base-name {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.base-badge {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
+
+.base-login {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.base-bio {
+  margin: 6px 0 0;
+  color: var(--fg);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.base-meta {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.base-stats {
+  margin: 8px 0 0;
+  padding: 10px 0 0;
+  list-style: none;
+  display: flex;
+  gap: 18px;
+  border-top: 1px solid var(--border);
+  height: 52px;
+  box-sizing: border-box;
+}
+
+.base-stats li {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.base-stats b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.base-stats span {
+  color: var(--muted);
+  font-size: 11px;
+}
