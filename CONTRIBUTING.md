@@ -59,6 +59,27 @@ npm run docs          # 重新生成参数表
 参数表位于各插件 README 的 `<!--options-->` 与 `<!--/options-->` 之间，
 由脚本从 `inputs` 生成，请勿手改 —— 改了也会被覆盖。
 
+## CI 会跑什么
+
+推送与 PR 都会触发 [`.cnb.yml`](./.cnb.yml) 中的两项检查；
+推送时检查通过后才会发布镜像。
+
+| 检查 | 作用 | 本地复现 |
+| --- | --- | --- |
+| `docs check` | 参数表是否与 `inputs` 同步 | `npm run docs:check` |
+| `smoke test` | 用 mock 数据渲染一张卡片，验证渲染链路 | 见下方命令 |
+
+```bash
+PLUGIN_USERNAME=x PLUGIN_MOCK=true \
+  PLUGIN_PLUGINS=base,calendar,stacks \
+  PLUGIN_OUTPUT=/tmp/metrics-smoke.svg \
+  node src/index.js
+```
+
+**注意**：插件失败默认被隔离（只渲染告警块、不影响其他插件、退出码仍为 0），
+这是期望的产品行为，但会让 CI 漏掉故障。因此冒烟测试额外检查产物中
+是否出现告警块 —— 也就是说，本地看到卡片顶部出现告警时，CI 同样会失败。
+
 ## 新增插件
 
 1. 建目录 `src/plugins/<name>/`，含 `index.js` 与 `README.md`

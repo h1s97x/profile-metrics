@@ -5,12 +5,27 @@
 
 const DAY = 24 * 60 * 60 * 1000
 
+/**
+ * 内联头像。
+ * 不用外链地址：mock 模式用于本地与 CI 冒烟测试，应完全离线 ——
+ * 否则每次运行都要发一次必然失败的请求，日志里还会出现网络告警。
+ * toDataUri 对 data: 开头的地址原样返回，因此走的仍是「内联成功」路径。
+ */
+const MOCK_AVATAR = "data:image/svg+xml;base64,"
+  + Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96">`
+    + `<rect width="96" height="96" fill="#4c6ef5"/>`
+    + `<circle cx="48" cy="36" r="17" fill="#ffffff"/>`
+    + `<path d="M14 96c0-19 15-32 34-32s34 13 34 32z" fill="#ffffff"/>`
+    + `</svg>`,
+  ).toString("base64")
+
 function mockUser(username) {
   return {
     id: "1800000000000000000",
     username,
     nickname: username,
-    avatar: "https://avatars.cnb.cool/avatar/default.png",
+    avatar: MOCK_AVATAR,
     bio: "Building things on CNB.",
     company: "@cnb",
     location: "Shenzhen, China",

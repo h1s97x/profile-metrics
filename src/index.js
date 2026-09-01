@@ -60,14 +60,24 @@ async function main() {
   const sections = []
   const warnings = []
 
+  // 渲染阶段的失败也要隔离：此前只有 prepare 被包在 try 里，
+  // 模板写错会让整个程序崩溃，与「单个插件失败不影响整体」的设计不符。
   for (const [index, result] of prepared.entries()) {
     const plugin = plugins[index]
-    if (result.status === "fulfilled") {
-      sections.push(await renderPartial({ template: config.template, plugin, data: result.value }))
-    } else {
+
+    if (result.status === "rejected") {
       const message = result.reason?.message ?? String(result.reason)
-      console.error(`[metrics] 插件 ${plugin.name} 失败: ${message}`)
+      console.error(`[metrics] 插件 ${plugin.name} 取数失败: ${message}`)
       console.error(`[metrics] ${plugin.name} 参数: ${describeInputs(plugin).join("; ") || "（无）"}`)
+      warnings.push(`${plugin.name}: ${message}`)
+      continue
+    }
+
+    try {
+      sections.push(await renderPartial({ template: config.template, plugin, data: result.value }))
+    } catch (error) {
+      const message = error?.message ?? String(error)
+      console.error(`[metrics] 插件 ${plugin.name} 渲染失败: ${message}`)
       warnings.push(`${plugin.name}: ${message}`)
     }
   }
