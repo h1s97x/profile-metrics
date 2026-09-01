@@ -8,6 +8,14 @@ export const TEMPLATES_DIR = path.join(path.dirname(fileURLToPath(import.meta.ur
 const PADDING = 16
 const GAP = 12
 const FOOTER_HEIGHT = 24
+// 告警块：上下 padding 8*2 + 上下边框 1*2，每行 20px
+const WARNING_CHROME = 18
+const WARNING_ROW = 20
+
+/** 告警块高度，无告警时为 0 */
+function warningsHeight(warnings) {
+  return warnings.length ? WARNING_CHROME + warnings.length * WARNING_ROW : 0
+}
 
 /**
  * 渲染 SVG。
@@ -16,12 +24,17 @@ const FOOTER_HEIGHT = 24
  * 这里不引入浏览器，改为「插件声明高度」契约：每个插件导出 height(data)，
  * partial 用内联 style="height:Npx" 保证 HTML 实际高度与声明一致，累加即得精确总高。
  */
-export async function renderSvg({ template = "classic", sections, width = 480, theme = "light", footer = "" }) {
+export async function renderSvg({ template = "classic", sections, width = 480, theme = "light", footer = "", warnings = [] }) {
   const dir = path.join(TEMPLATES_DIR, template)
   const style = await fs.readFile(path.join(dir, "style.css"), "utf8")
 
-  const bodyHeight = sections.reduce((total, section) => total + section.height, 0)
-    + GAP * Math.max(0, sections.length - 1)
+  // 告警块视作一个普通区块参与排布，保证间距计算一致
+  const blocks = [
+    ...(warnings.length ? [{ height: warningsHeight(warnings) }] : []),
+    ...sections,
+  ]
+  const bodyHeight = blocks.reduce((total, block) => total + block.height, 0)
+    + GAP * Math.max(0, blocks.length - 1)
   const height = Math.ceil(PADDING * 2 + bodyHeight + (footer ? FOOTER_HEIGHT : 0))
   const background = theme === "dark" ? "#0d1117" : "#ffffff"
 
@@ -33,6 +46,8 @@ export async function renderSvg({ template = "classic", sections, width = 480, t
     theme,
     footer,
     background,
+    warnings,
+    warningsHeight: warningsHeight(warnings),
     username: sections[0]?.data?.login ?? "",
   }, { async: false })
 

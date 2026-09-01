@@ -3,6 +3,13 @@
   <rect width="100%" height="100%" fill="<%= background %>" rx="0" />
   <foreignObject x="0" y="0" width="100%" height="100%">
     <div xmlns="http://www.w3.org/1999/xhtml" class="metrics theme-<%= theme %>">
+      <% if (warnings.length) { %>
+        <section class="plugin-warnings" style="height:<%= warningsHeight %>px">
+          <% for (const warning of warnings) { %>
+            <div class="warning"><%= warning %></div>
+          <% } %>
+        </section>
+      <% } %>
       <% for (const section of sections) { %><%- section.html %><% } %>
       <% if (footer) { %>
         <footer><%= footer %></footer>

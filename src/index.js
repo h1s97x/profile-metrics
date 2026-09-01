@@ -13,6 +13,7 @@
  *   mock       true 时使用 mock 数据，便于本地无令牌调试
  *
  * 插件并发拉取数据（相互无依赖），按声明顺序渲染。
+ */
 
 import fs from "node:fs/promises"
 import path from "node:path"
@@ -82,6 +83,7 @@ async function main() {
     width: config.width,
     theme: config.theme,
     footer,
+    warnings,
   })
 
   const output = path.resolve(process.cwd(), config.output)

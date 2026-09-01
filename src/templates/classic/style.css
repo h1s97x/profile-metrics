@@ -36,6 +36,30 @@
   margin-top: 12px;
 }
 
+/* ---- warnings ---- */
+.plugin-warnings {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid #d29922;
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.plugin-warnings .warning {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ---- base ---- */
 .plugin-base {
   display: flex;
