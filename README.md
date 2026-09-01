@@ -11,8 +11,8 @@ main:
           image: docker.cnb.cool/<group>/metrics:latest
           settings:
             username: h1s97x
-            plugins: base, calendar
-```
+            plugins: base, calendar, stacks
+        ```
 
 > **命名约定**：仓库 / 镜像 / 目录统一叫 `metrics`（在 CNB 内由 `<group>/metrics` 区分，无需前缀）。
 > 需要与外部区分时（文档、issue、生成的图片内）写作 **metrics for CNB**，
@@ -43,9 +43,10 @@ main:
           settings:
             username: h1s97x
             template: classic
-            plugins: base, calendar
+            plugins: base, calendar, stacks
             calendar_limit: 26
             calendar_metric: score
+            stacks_limit: 6
             theme: dark
             output: metrics.svg
         - name: commit and push
@@ -94,10 +95,11 @@ main:
 
 ```yaml
 settings:
-  plugins: base, calendar
+  plugins: base, calendar, stacks
   base_inline_avatar: false      # -> PLUGIN_BASE_INLINE_AVATAR
   calendar_limit: 26             # -> PLUGIN_CALENDAR_LIMIT
   calendar_metric: score         # -> PLUGIN_CALENDAR_METRIC
+  stacks_limit: 6                # -> PLUGIN_STACKS_LIMIT
 ```
 
 参数做类型校验与枚举 / 范围校验。取值非法时**报错并列出该插件支持的全部参数**；
@@ -136,6 +138,7 @@ settings:
 | --- | --- | --- |
 | `base` | `GET /users/{username}`：头像 / 昵称 / bio / 关注数 / 仓库数 / Star 数 | `base_inline_avatar` |
 | `calendar` | `GET /users/{username}/calendar`：活跃度热力图 | `calendar_limit`、`calendar_metric` |
+| `stacks` | `GET /users/{username}/repos`：技术栈分布 | `stacks_limit`、`stacks_include_second` |
 
 ### base
 
@@ -168,6 +171,30 @@ settings:
 
 > CNB 的 `score` 是独立于 commit 的活跃分。实测 `{"score":5,"commit_count":0}` 这类数据很常见，
 > 若想反映"当天是否在平台上活跃"，`score` 比 `commits` 更合适。
+
+### stacks
+
+展示技术栈分布。**为什么不叫 `languages`**：
+
+上游 lowlighter/metrics 的 `languages` 插件统计的是**代码字节数占比**
+（GitHub 按仓库语言字节统计）。而 CNB 只提供主/次语言的名称与颜色，没有字节数，
+也没有 Linguist 类接口，无法复现该口径。本插件统计的是**仓库数分布**：
+
+- 主语言计 `1`
+- 次语言计 `0.5`（`stacks_include_second`，默认开启）
+
+所以它回答的是"我主要在哪些技术栈上工作"，而非"我写了多少代码"。
+为避免与上游口径混淆，命名为 `stacks`。
+
+| 参数 | 默认 | 说明 |
+| --- | --- | --- |
+| `stacks_limit` | `8` | 展示条数，`0` 表示全部。超出的合并为 `Other` |
+| `stacks_include_second` | `true` | 是否按半权重计入次语言 |
+
+颜色取自 CNB 返回的官方语言色，无需维护色表。
+
+> 该插件会拉取最多 300 个仓库（分页）。`/repos` 返回的是「用户可见仓库」，
+> 数量会大于用户详情里的 `public_repo_count`，因此卡片上的仓库数是扫描到的可见仓库数。
 
 ## 架构
 
@@ -387,9 +414,12 @@ CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；
 
 实现插件前值得知道的 CNB Open API 特性（均为实测结论）：
 
-- CNB 仓库接口**不提供语言字节数**，只有 `language` / `second_languages`（名称 + 颜色），
-  也没有 Linguist 类接口。因此做不出 GitHub 那种"代码字节占比"，
-  语言统计只能按「仓库数」计算，与上游口径不同。
+- CNB 仓库接口**不提供语言字节数**，也没有 Linguist 类接口，
+  因此做不出 GitHub 那种"代码字节占比"。这是 `stacks` 插件按仓库数统计、
+  且不叫 `languages` 的原因。
+- swagger 中定义的仓库 `language` 字段**在实际返回中不存在**，
+  语言信息在 `languages` / `second_languages` 对象里（`{ language, color }`），
+  且可能为空字符串，需过滤。
 - 日历接口**只返回有活动的日期**，且未填充完整一年，历史年份可能返回空对象。
   缺失日期需自行补零，否则热力图全是洞。
 - 日历的"有活动"指任意字段非 0，与 `commit_count > 0` 不等价

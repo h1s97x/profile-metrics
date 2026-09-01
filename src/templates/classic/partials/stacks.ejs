@@ -1,0 +1,19 @@
+<section class="plugin-stacks" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="stacks-head">
+    <span class="stacks-title">Stacks</span>
+    <span class="stacks-subtitle"><%= data.scanned %> repositories</span>
+  </div>
+
+  <ul class="stacks-list">
+    <% for (const item of data.stacks) { %>
+      <li class="stacks-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+        <i class="stacks-dot" style="background:<%= item.color %>"></i>
+        <span class="stacks-name"><%= item.name %></span>
+        <span class="stacks-bar">
+          <i style="width:<%= item.percent.toFixed(2) %>%;background:<%= item.color %>"></i>
+        </span>
+        <span class="stacks-percent"><%= item.percent.toFixed(1) %>%</span>
+      </li>
+    <% } %>
+  </ul>
+</section>

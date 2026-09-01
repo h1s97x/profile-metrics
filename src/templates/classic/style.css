@@ -48,6 +48,84 @@
   margin-top: 12px;
 }
 
+/* ---- stacks ---- */
+.plugin-stacks {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.stacks-head {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stacks-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.stacks-subtitle {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.stacks-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stacks-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stacks-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.stacks-name {
+  width: 84px;
+  flex: none;
+  font-size: 11px;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stacks-bar {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.stacks-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.stacks-percent {
+  width: 38px;
+  flex: none;
+  text-align: right;
+  font-size: 10px;
+  color: var(--muted);
+}
+
 /* ---- calendar ---- */
 .plugin-calendar {
   display: flex;

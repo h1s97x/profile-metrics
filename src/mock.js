@@ -54,6 +54,36 @@ function mockCalendar() {
   return out
 }
 
+/**
+ * 模拟仓库列表。
+ * 与真实接口一致：语言在 `languages` / `second_languages` 对象里（而非 `language` 字段），
+ * 且可能为空字符串 —— stacks 插件依赖这点做过滤。
+ */
+function mockRepos(username) {
+  const specs = [
+    ["TypeScript", "#3178c6", "JavaScript", "#f1e05a", 12],
+    ["Python", "#3572A5", "", "", 8],
+    ["Go", "#00ADD8", "Shell", "#89e051", 5],
+    ["Rust", "#dea584", "", "", 4],
+    ["JavaScript", "#f1e05a", "CSS", "#563d7c", 3],
+    ["TypeScript", "#3178c6", "", "", 3],
+    ["Shell", "#89e051", "", "", 2],
+    ["Python", "#3572A5", "Dockerfile", "#384d54", 2],
+    ["HTML", "#e34c26", "", "", 1],
+    ["", "", "", "", 0],
+  ]
+  return specs.map(([lang, langColor, second, secondColor, stars], index) => ({
+    name: `repo-${index + 1}`,
+    path: `${username}/repo-${index + 1}`,
+    description: "",
+    languages: { language: lang, color: langColor },
+    second_languages: { language: second, color: secondColor },
+    star_count: stars,
+    fork_count: 0,
+    web_url: "https://cnb.cool",
+  }))
+}
+
 export function createMockApi() {
   return {
     request: async () => null,
@@ -79,7 +109,7 @@ export function createMockApi() {
     ],
     followers: async () => [],
     following: async () => [],
-    repos: async () => [],
+    repos: async username => mockRepos(username),
     starredRepos: async () => [],
   }
 }
