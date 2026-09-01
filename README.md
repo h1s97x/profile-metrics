@@ -36,11 +36,24 @@
 | `output` | string | `metrics.svg` | 输出文件（相对工作区） |
 | `theme` | string | `light` | `light` / `dark` |
 | `width` | number | `480` | 画布宽度 |
-| `inline_avatar` | bool | `true` | 头像转 base64 内联 |
 | `mock` | bool | `false` | 用假数据渲染，便于本地无令牌调试 |
 | `timeout` | number | `15000` | API 超时（毫秒） |
 
 输出变量：`svg_path`、`svg_width`、`svg_height`，配合 `exports` 供后续 Job 使用。
+
+### 插件参数
+
+每个插件用 `inputs` 自描述参数，按 `PLUGIN_<插件名>_<参数名>` 读取，
+写法同上表（布尔值接受 `true/on/yes/1`，数组以逗号分隔）：
+
+```yaml
+settings:
+  plugins: base
+  base_inline_avatar: false   # -> PLUGIN_BASE_INLINE_AVATAR
+```
+
+参数做类型校验与枚举/范围校验，取值非法时报错并列出该插件支持的全部参数；
+出现未声明的参数（拼写错误）会打印警告并忽略，不会静默生效。
 
 ## 使用示例
 
@@ -70,12 +83,20 @@ main:
 
 ## 插件
 
-| 插件 | 状态 | 数据源 |
-| --- | --- | --- |
-| `base` | ✅ | `GET /users/{username}`：头像 / 昵称 / bio / 关注数 / 仓库数 / Star 数 |
+| 插件 | 状态 | 数据源 | 参数 |
+| --- | --- | --- | --- |
+| `base` | ✅ | `GET /users/{username}`：头像 / 昵称 / bio / 关注数 / 仓库数 / Star 数 | `base_inline_avatar` |
 
-新增插件：在 `src/plugins/` 下建模块（导出 `name`、`partial`、`height`、`prepare`），
-在 `src/plugins/index.js` 注册，并在 `src/templates/classic/partials/` 加同名 partial。
+新增插件：在 `src/plugins/` 下建模块，导出：
+
+| 字段 | 说明 |
+| --- | --- |
+| `name` | 插件名，同时决定参数前缀与 partial 文件名 |
+| `height(data)` | 声明渲染高度，用于累加总高（见"为什么不引入 Puppeteer"一节） |
+| `inputs` | 可选，参数自描述 |
+| `prepare({api, config, utils, options})` | 拉取并整理数据，返回传给模板的对象 |
+
+然后在 `src/plugins/index.js` 注册，并在 `src/templates/classic/partials/` 加同名 partial。
 
 ## 本地开发
 

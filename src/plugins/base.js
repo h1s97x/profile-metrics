@@ -15,7 +15,16 @@ export default {
   partial: "base",
   height: () => HEIGHT,
 
-  async prepare({ api, config, utils }) {
+  // 参数自描述：读取 PLUGIN_BASE_INLINE_AVATAR
+  inputs: {
+    inline_avatar: {
+      type: "boolean",
+      default: true,
+      description: "头像转 base64 内联，避免跨域与外链失效",
+    },
+  },
+
+  async prepare({ api, config, utils, options }) {
     const user = await api.user(config.username)
 
     const stats = [
@@ -26,7 +35,7 @@ export default {
       { label: "groups", value: user.group_count ?? 0 },
     ].filter(({ value }) => Number.isFinite(value))
 
-    const avatar = config.inlineAvatar
+    const avatar = options.inline_avatar
       ? await utils.toDataUri(user.avatar, { timeout: config.timeout })
       : user.avatar
 

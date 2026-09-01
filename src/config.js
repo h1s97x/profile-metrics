@@ -65,8 +65,6 @@ export function loadConfig() {
     width: number("PLUGIN_WIDTH", 480),
     // 无令牌时可用 mock 数据验证渲染链路
     mock: boolean("PLUGIN_MOCK", false),
-    // 头像转 base64 内联，避免跨域与外链失效
-    inlineAvatar: boolean("PLUGIN_INLINE_AVATAR", true),
     timeout: number("PLUGIN_TIMEOUT", 15000),
   }
 }

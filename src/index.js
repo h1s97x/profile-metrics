@@ -20,6 +20,7 @@ import { loadConfig } from "./config.js"
 import { createApi } from "./api.js"
 import { createMockApi } from "./mock.js"
 import * as utils from "./utils.js"
+import { pluginOptions, describeInputs } from "./inputs.js"
 import { resolve, available } from "./plugins/index.js"
 import { renderSvg, renderPartial, listTemplates } from "./renderer.js"
 
@@ -50,10 +51,11 @@ async function main() {
   for (const plugin of plugins) {
     try {
       console.log(`[metrics] 渲染插件 ${plugin.name} ...`)
-      const data = await plugin.prepare({ api, config, utils })
+      const data = await plugin.prepare({ api, config, utils, options: pluginOptions(plugin) })
       sections.push(await renderPartial({ template: config.template, plugin, data }))
     } catch (error) {
       console.error(`[metrics] 插件 ${plugin.name} 失败: ${error.message}`)
+      console.error(`[metrics] ${plugin.name} 参数: ${describeInputs(plugin).join("; ") || "（无）"}`)
       warnings.push(`${plugin.name}: ${error.message}`)
     }
   }
