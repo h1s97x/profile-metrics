@@ -425,6 +425,13 @@ CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；
 - 日历的"有活动"指任意字段非 0，与 `commit_count > 0` 不等价
   （存在 `{"score":5,"commit_count":0}` 这类数据）。
 
+## 许可
+
+[MIT](./LICENSE) © 2026 h1s97x
+
+本项目借鉴了 [lowlighter/metrics](https://github.com/lowlighter/metrics)（同为 MIT）的
+架构思路，但未复用其代码，是针对 CNB Open API 的独立实现。
+
 ## 参考
 
 - [lowlighter/metrics](https://github.com/lowlighter/metrics) —— 本项目的思路来源
