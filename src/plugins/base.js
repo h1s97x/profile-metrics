@@ -12,7 +12,6 @@ const HEIGHT = 180
 
 export default {
   name: "base",
-  partial: "base",
   height: () => HEIGHT,
 
   // 参数自描述：读取 PLUGIN_BASE_INLINE_AVATAR

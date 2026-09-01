@@ -54,11 +54,27 @@ export async function renderSvg({ template = "classic", sections, width = 480, t
   return { svg, height }
 }
 
-/** 渲染单个插件片段，返回 html 与其声明高度 */
+/**
+ * 渲染单个插件片段，返回 html 与其声明高度。
+ *
+ * partial 路径由「模板目录 + 插件名」决定，插件本身不声明 partial ——
+ * 否则插件就得知道自己会被哪些模板渲染，插件与模板直接耦合，
+ * 新增模板时要回头改所有插件。
+ */
 export async function renderPartial({ template, plugin, data }) {
-  const file = path.join(TEMPLATES_DIR, template, "partials", `${plugin.partial}.ejs`)
+  const file = path.join(TEMPLATES_DIR, template, "partials", `${plugin.name}.ejs`)
   const height = Number(plugin.height(data)) || 0
-  const html = await ejs.renderFile(file, { data, height, plugin }, { async: false })
+
+  let html
+  try {
+    html = await ejs.renderFile(file, { data, height, plugin }, { async: false })
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      throw new Error(`模板 "${template}" 未提供 ${plugin.name} 的渲染片段（缺少 partials/${plugin.name}.ejs）`)
+    }
+    throw error
+  }
+
   return { name: plugin.name, html, height, data }
 }
 
