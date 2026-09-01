@@ -11,7 +11,8 @@
  *   theme      light | dark
  *   width      画布宽度，默认 480
  *   mock       true 时使用 mock 数据，便于本地无令牌调试
- */
+ *
+ * 插件并发拉取数据（相互无依赖），按声明顺序渲染。
 
 import fs from "node:fs/promises"
 import path from "node:path"
@@ -45,18 +46,28 @@ async function main() {
     console.warn("[metrics] 未检测到 CNB_TOKEN，调用 Open API 将返回 401")
   }
 
+  // 并发拉取数据：插件间无依赖，总耗时由累加降为最大值。
+  // allSettled 保证结果与 plugins 同序，后续按声明顺序渲染，卡片顺序不会抖动。
+  console.log(`[metrics] 并发拉取 ${plugins.length} 个插件的数据 ...`)
+  const prepared = await Promise.allSettled(
+    plugins.map(async plugin => {
+      console.log(`[metrics] 插件 ${plugin.name} 开始拉取数据`)
+      return plugin.prepare({ api, config, utils, options: pluginOptions(plugin) })
+    }),
+  )
+
   const sections = []
   const warnings = []
 
-  for (const plugin of plugins) {
-    try {
-      console.log(`[metrics] 渲染插件 ${plugin.name} ...`)
-      const data = await plugin.prepare({ api, config, utils, options: pluginOptions(plugin) })
-      sections.push(await renderPartial({ template: config.template, plugin, data }))
-    } catch (error) {
-      console.error(`[metrics] 插件 ${plugin.name} 失败: ${error.message}`)
+  for (const [index, result] of prepared.entries()) {
+    const plugin = plugins[index]
+    if (result.status === "fulfilled") {
+      sections.push(await renderPartial({ template: config.template, plugin, data: result.value }))
+    } else {
+      const message = result.reason?.message ?? String(result.reason)
+      console.error(`[metrics] 插件 ${plugin.name} 失败: ${message}`)
       console.error(`[metrics] ${plugin.name} 参数: ${describeInputs(plugin).join("; ") || "（无）"}`)
-      warnings.push(`${plugin.name}: ${error.message}`)
+      warnings.push(`${plugin.name}: ${message}`)
     }
   }
 
