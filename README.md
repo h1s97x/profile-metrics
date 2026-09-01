@@ -12,7 +12,7 @@ main:
           settings:
             username: h1s97x
             plugins: base, calendar, stacks
-        ```
+```
 
 > **命名约定**：仓库 / 镜像 / 目录统一叫 `metrics`（在 CNB 内由 `<group>/metrics` 区分，无需前缀）。
 > 需要与外部区分时（文档、issue、生成的图片内）写作 **metrics for CNB**，
@@ -28,6 +28,10 @@ main:
 - [开发插件](#开发插件)
 - [本地开发](#本地开发)
 - [故障排查](#故障排查)
+
+面向维护者的文档：[ARCHITECTURE.md](./ARCHITECTURE.md)（设计与约定）、
+[插件总览](./src/plugins/README.md)、[模板总览](./src/templates/README.md)、
+[CONTRIBUTING.md](./CONTRIBUTING.md)。
 
 ## 快速开始
 
@@ -134,148 +138,33 @@ settings:
 
 ## 插件
 
-| 插件 | 数据源 | 参数 |
+| 插件 | 说明 | 文档 |
 | --- | --- | --- |
-| `base` | `GET /users/{username}`：头像 / 昵称 / bio / 关注数 / 仓库数 / Star 数 | `base_inline_avatar` |
-| `calendar` | `GET /users/{username}/calendar`：活跃度热力图 | `calendar_limit`、`calendar_metric` |
-| `stacks` | `GET /users/{username}/repos`：技术栈分布 | `stacks_limit`、`stacks_include_second` |
+| `base` | 头像 / 昵称 / bio / 关注数 / 仓库数 / Star 数 | [→](./src/plugins/base/README.md) |
+| `calendar` | 活跃度热力图 | [→](./src/plugins/calendar/README.md) |
+| `stacks` | 技术栈分布（按仓库数，非代码字节） | [→](./src/plugins/stacks/README.md) |
 
-### base
+各插件的参数、统计口径、接口实测行为与示例见对应文档。
+插件参数表由 `npm run docs` 从插件 `inputs` 生成，始终与代码一致。
 
-`base_inline_avatar`（默认 `true`）控制头像是否转 base64 内联。
-设为 `false` 时保留外链地址，体积更小，但依赖外链可访问。
-
-### calendar
-
-`calendar_limit` 为显示周数，`0` 表示按可用宽度自动填满。
-格子边长在 `[5, 12]` 内自适应，调小周数可获得更大的格子：
-
-| `calendar_limit` | 周数 | 格子边长 | 插件高度 | 单独使用时的卡片总高 |
-| --- | --- | --- | --- | --- |
-| `0`（默认） | 53 | 6px | 90 | 146 |
-| `26` | 26 | 12px | 132 | 188 |
-| `40` | 40 | 7px | 111 | 167 |
-
-（卡片总高 = 插件高度 + 画布上下内边距 32 + 页脚 24。多个插件叠加时按
-[高度契约](#高度契约为什么不引入-puppeteer) 累加，并额外计入区块间距。）
-
-`calendar_metric` 可选：
-
-| 取值 | 统计口径 |
-| --- | --- |
-| `commits`（默认） | `commit_count` |
-| `pr` | `pr_count` |
-| `issues` | `issues_count` |
-| `score` | `score`（CNB 活跃分） |
-| `all` | 上述各项之和 |
-
-> CNB 的 `score` 是独立于 commit 的活跃分。实测 `{"score":5,"commit_count":0}` 这类数据很常见，
-> 若想反映"当天是否在平台上活跃"，`score` 比 `commits` 更合适。
-
-### stacks
-
-展示技术栈分布。**为什么不叫 `languages`**：
-
-上游 lowlighter/metrics 的 `languages` 插件统计的是**代码字节数占比**
-（GitHub 按仓库语言字节统计）。而 CNB 只提供主/次语言的名称与颜色，没有字节数，
-也没有 Linguist 类接口，无法复现该口径。本插件统计的是**仓库数分布**：
-
-- 主语言计 `1`
-- 次语言计 `0.5`（`stacks_include_second`，默认开启）
-
-所以它回答的是"我主要在哪些技术栈上工作"，而非"我写了多少代码"。
-为避免与上游口径混淆，命名为 `stacks`。
-
-| 参数 | 默认 | 说明 |
-| --- | --- | --- |
-| `stacks_limit` | `8` | 展示条数，`0` 表示全部。超出的合并为 `Other` |
-| `stacks_include_second` | `true` | 是否按半权重计入次语言 |
-
-颜色取自 CNB 返回的官方语言色，无需维护色表。
-
-> 该插件会拉取最多 300 个仓库（分页）。`/repos` 返回的是「用户可见仓库」，
-> 数量会大于用户详情里的 `public_repo_count`，因此卡片上的仓库数是扫描到的可见仓库数。
+插件体系与接口约定见 [插件总览](./src/plugins/README.md)。
 
 ## 架构
 
-```
-src/
-├── index.js        主流程：并发拉取插件数据 → 按声明顺序渲染 → 写文件
-├── config.js       全局参数解析（PLUGIN_* 环境变量）
-├── inputs.js       插件参数解析（PLUGIN_<插件名>_<参数名>）
-├── api.js          CNB Open API 客户端（含分页）
-├── mock.js         无令牌调试用的假数据源
-├── utils.js        数字缩写 / 图片内联 / 占位图
-├── renderer.js     EJS 渲染 + 高度累加
-├── plugins/        插件，每个导出 name / height / inputs / prepare
-└── templates/
-    └── classic/    模板：image.svg.ejs + style.css + partials/<插件名>.ejs
-```
+一句话：**插件并发取数 → 按声明顺序渲染 → 累加各插件声明的高度 → 写出 SVG**。
+本项目不引入 Puppeteer，高度由插件自行声明（高度契约），因此镜像与耗时都远低于上游。
 
-### 数据流
+设计细节、约定原因与和上游的差异见 **[ARCHITECTURE.md](./ARCHITECTURE.md)**：
 
-```
-settings → PLUGIN_* 环境变量
-              ↓
-         config.js 解析全局参数
-              ↓
-    plugins 并发 prepare()  ← api.js / mock.js
-              ↓
-     按声明顺序渲染 partial
-              ↓
-   累加各插件 height 得总高
-              ↓
-         writeFile(output)
-```
+- [目录结构](./ARCHITECTURE.md#目录结构)
+- [数据流](./ARCHITECTURE.md#数据流)
+- [高度契约（为什么不引入 Puppeteer）](./ARCHITECTURE.md#高度契约为什么不引入-puppeteer)
+- [参数系统](./ARCHITECTURE.md#参数系统)
+- [执行模型](./ARCHITECTURE.md#执行模型)
+- [模板与插件解耦](./ARCHITECTURE.md#模板与插件解耦)
+- [与 lowlighter/metrics 的差异](./ARCHITECTURE.md#与-lowlightermetrics-的差异)
 
-几个关键约定：
-
-**插件并发拉取，按声明顺序渲染。** 插件间无数据依赖，`Promise.allSettled` 并发拉取
-（总耗时为最大值而非累加和）；渲染仍按 `plugins` 的声明顺序进行，卡片顺序不因完成快慢而抖动。
-
-**单个插件失败不影响整体。** 失败插件被隔离，其余插件正常渲染，
-失败原因以告警块形式显示在卡片顶部，并打印到日志。
-
-**插件不声明自己用哪个 partial。** 由模板按 `partials/<插件名>.ejs` 查找，
-否则插件就得知道自己会被哪些模板渲染，新增模板时要回头改所有插件。
-
-### 高度契约（为什么不引入 Puppeteer）
-
-上游在 `image.svg` 中写死 `height="99999"`，再用 Puppeteer 读取 `#metrics-end` 的 Y 偏移回填真实高度。
-
-本插件不做浏览器渲染，改为**高度契约**：每个插件导出 `height(data)`，其 partial 用
-内联 `style="height:Npx"` 保证 HTML 实际高度与声明一致，累加即得精确总高。
-
-```
-总高 = 画布上下内边距(16×2)
-     + Σ 各插件高度
-     + 区块间距(12 × (区块数 - 1))
-     + 页脚(24)
-```
-
-例：`base(180) + calendar(90)` → `32 + 180 + 12 + 90 + 24 = 338`
-
-| | 引入 Puppeteer | 高度契约 |
-| --- | --- | --- |
-| 镜像体积 | ~1GB | ~120MB |
-| 渲染耗时 | 秒级 | 毫秒级 |
-| 高度 | 浏览器实测，精确 | 插件声明，需自行维护 |
-| 输出格式 | 可转 PNG / JPEG / PDF | 仅 SVG |
-
-代价是插件需自行维护高度。若声明高度与 partial 实际高度不符，会出现空白或裁切 ——
-因此 partial 必须显式写死高度，不要用 `auto`。
-
-### 与 lowlighter/metrics 的差异
-
-| 维度 | lowlighter/metrics | metrics for CNB |
-| --- | --- | --- |
-| 数据源 | GitHub GraphQL / REST | CNB Open API |
-| 渲染 | EJS + Puppeteer 实测高度 | 纯 EJS + 高度契约 |
-| 参数声明 | `metadata.yml`（构建期生成 `action.yml`） | 插件内 `inputs`（JS 对象，零构建） |
-| 分发 | GitHub Action | CNB 流水线插件（Docker 镜像） |
-
-上游用 YAML 声明参数，是因为要在构建期生成静态 `action.yml` 并驱动 Web 表单。
-本项目的参数直接由环境变量注入，没有静态声明文件的需求，因此用 JS 对象，省掉构建步骤。
+模板相关见 [模板总览](./src/templates/README.md)。
 
 ## 开发插件
 

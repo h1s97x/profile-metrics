@@ -1,0 +1,121 @@
+# 贡献指南
+
+感谢你愿意参与。本项目规模不大，流程尽量简单。
+
+## 开发环境
+
+需要 Node.js >= 18（用到原生 `fetch` 与 `AbortSignal.timeout`）。
+
+```bash
+git clone <repo>
+cd metrics
+npm install
+```
+
+## 本地验证
+
+大多数改动无需访问令牌：
+
+```bash
+# 用假数据渲染
+PLUGIN_USERNAME=someone PLUGIN_MOCK=true PLUGIN_OUTPUT=./metrics.svg node src/index.js
+
+# 指定插件与参数
+PLUGIN_USERNAME=someone PLUGIN_MOCK=true \
+  PLUGIN_PLUGINS=base,calendar,stacks \
+  PLUGIN_STACKS_LIMIT=5 \
+  PLUGIN_OUTPUT=./metrics.svg node src/index.js
+```
+
+涉及真实接口的改动需要访问令牌（CNB Open API 必须鉴权）：
+
+```bash
+CNB_TOKEN=<your-token> PLUGIN_USERNAME=someone node src/index.js
+```
+
+建议顺带验证产物合法：
+
+```bash
+python3 -c "import xml.dom.minidom as m; m.parse('metrics.svg')"
+```
+
+## 提交前检查
+
+```bash
+npm run docs:check    # 文档参数表是否过期
+```
+
+改动了插件的 `inputs` 后**必须**先运行：
+
+```bash
+npm run docs          # 重新生成参数表
+```
+
+参数表位于各插件 README 的 `<!--options-->` 与 `<!--/options-->` 之间，
+由脚本从 `inputs` 生成，请勿手改 —— 改了也会被覆盖。
+
+## 新增插件
+
+1. 建目录 `src/plugins/<name>/`，含 `index.js` 与 `README.md`
+2. 在 `src/plugins/index.js` 的 `registry` 注册
+3. 建模板片段 `src/templates/classic/partials/<name>.ejs`
+4. 在插件 README 中放入 `<!--options-->` / `<!--/options-->` 标记，然后 `npm run docs`
+5. 在 `src/plugins/README.md` 的插件表中登记
+
+插件接口与约定见 [插件总览](./src/plugins/README.md)，
+完整示例见主 README 的[开发插件](./README.md#开发插件)一节。
+
+## 两条容易踩的约定
+
+**partial 必须显式声明高度。** 本项目不引入 Puppeteer 实测高度，
+总高由各插件声明值累加而来。高度与 partial 实际渲染不一致会出现空白或裁切，
+且本地不易察觉。请同时检查：
+
+- `height(data)` 的计算覆盖了所有行高、间距与内边距
+- partial 上写了 `style="height:Npx"`，没有用 `auto`
+
+**新增 mock 数据要与真实接口一致。** `src/mock.js` 用于无令牌调试，
+若与真实返回结构不符，会出现"本地正常、线上报错"。例如日历的 key 是 `YYYYMMDD`
+且只返回有活动的日期，mock 也遵循了这一点。
+
+## 接口实测优先
+
+CNB Open API 的 swagger 定义与真实返回**存在不一致**，
+已多次遇到。例如：
+
+- swagger 定义了仓库的 `language` 字段，实际返回中不存在，真实结构是 `languages` 对象
+- 日历接口的 key 在文档里看不出是 `YYYYMMDD`
+
+实现前建议先用实际请求确认结构：
+
+```bash
+curl -s -H "accept: application/json" -H "Authorization: Bearer $CNB_TOKEN" \
+  "https://api.cnb.cool/users/<username>/repos?page_size=1"
+```
+
+发现新的不一致，请在 [README 的接口差异一节](./README.md#已确认的接口差异)补充。
+
+## 提交信息
+
+使用 [Conventional Commits](https://www.conventionalcommits.org/)：
+
+```
+feat: 新增 xxx 插件
+fix: 修正 xxx 的高度计算
+docs: 补充 xxx 文档
+refactor: 重构 xxx
+perf: xxx 改为并发
+chore: 更新依赖
+```
+
+一个提交做一件事，便于回溯与 revert。
+
+## 代码风格
+
+延续现有代码的写法即可：ESM、2 空格缩进、不加分号。
+注释用中文，重点解释**为什么**而非是什么 —— 尤其是那些踩过坑的地方。
+
+## 提问与讨论
+
+发现接口差异、渲染问题或有新插件想法，都欢迎开 Issue。
+提议新插件时建议说明：数据源（哪个接口）、想展示什么、大致的视觉呈现。
