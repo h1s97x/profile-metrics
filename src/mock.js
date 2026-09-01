@@ -27,12 +27,18 @@ function mockUser(username) {
   }
 }
 
+/**
+ * 模拟 CNB 日历返回。
+ * 与真实接口一致：
+ * - key 为 YYYYMMDD（无连字符）
+ * - 只包含有活动的日期，缺失的日期需由插件补零
+ */
 function mockCalendar() {
   const out = {}
   const today = new Date()
   for (let i = 364; i >= 0; i--) {
     const date = new Date(today.getTime() - i * DAY)
-    const key = date.toISOString().slice(0, 10)
+    const key = date.toISOString().slice(0, 10).replace(/-/g, "")
     const weekend = date.getDay() === 0 || date.getDay() === 6
     const active = Math.random() > (weekend ? 0.65 : 0.35)
     if (!active) continue

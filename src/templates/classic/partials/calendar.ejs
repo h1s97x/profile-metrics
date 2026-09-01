@@ -1,0 +1,43 @@
+<section class="plugin-calendar" style="height:<%= height %>px;--cal-cell:<%= data.cell %>px;--cal-gap:<%= data.gap %>px">
+  <div class="calendar-head">
+    <span class="calendar-title"><%= data.total.toLocaleString("en-US") %> <%= data.metric %> · <%= data.activeDays %> active days</span>
+  </div>
+
+  <div class="calendar-body">
+    <div class="calendar-weekdays">
+      <% for (const day of data.weekdays) { %>
+        <span><%= day %></span>
+      <% } %>
+    </div>
+
+    <div class="calendar-grid">
+      <div class="calendar-months">
+        <% for (const label of data.months) { %>
+          <span style="left:<%= label.column * (data.cell + data.gap) %>px"><%= label.text %></span>
+        <% } %>
+      </div>
+
+      <div class="calendar-weeks">
+        <% for (const cells of data.grid) { %>
+          <div class="calendar-week">
+            <% for (const item of cells) { %>
+              <% if (item.future) { %>
+                <i class="cal-cell cal-future"></i>
+              <% } else { %>
+                <i class="cal-cell cal-l<%= item.level %>"></i>
+              <% } %>
+            <% } %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+
+  <div class="calendar-legend">
+    <span>Less</span>
+    <% for (let i = 0; i <= 4; i++) { %>
+      <i class="cal-cell cal-l<%= i %>"></i>
+    <% } %>
+    <span>More</span>
+  </div>
+</section>

@@ -67,7 +67,9 @@ main:
           settings:
             username: h1s97x
             template: classic
-            plugins: base
+            plugins: base, calendar
+            calendar_limit: 26
+            calendar_metric: score
             theme: dark
             output: metrics.svg
         - name: commit and push
@@ -86,6 +88,14 @@ main:
 | 插件 | 状态 | 数据源 | 参数 |
 | --- | --- | --- | --- |
 | `base` | ✅ | `GET /users/{username}`：头像 / 昵称 / bio / 关注数 / 仓库数 / Star 数 | `base_inline_avatar` |
+| `calendar` | ✅ | `GET /users/{username}/calendar`：活跃度热力图 | `calendar_limit`、`calendar_metric` |
+
+`calendar_limit` 为显示周数，`0` 表示按可用宽度自动填满（480 宽为 53 周、6px 格子）；
+调小可获得更大的格子（如 `26` 周为 12px）。
+`calendar_metric` 可选 `commits`（默认）/`pr`/`issues`/`score`/`all`。
+
+> CNB 的 `score` 是独立于 commit 的活跃分。实测 `{"score":5,"commit_count":0}` 这类数据很常见，
+> 若想反映"当天是否在平台上活跃"，`score` 比 `commits` 更合适。
 
 新增插件：在 `src/plugins/` 下建模块，导出：
 
@@ -120,3 +130,5 @@ docker run --rm -e PLUGIN_USERNAME=h1s97x -e PLUGIN_MOCK=true -v $(pwd):/workspa
 - 公开仓库的流水线令牌只能访问公开数据，私有贡献不会计入。
 - CNB 仓库接口**不提供语言字节数**，只有主/次语言名与颜色，
   因此语言统计需按「仓库数」而非「代码字节数」计算（与上游口径不同）。
+- 日历接口**只返回有活动的日期**，缺失日期由插件补零；且未填充完整一年，
+  历史年份可能返回空对象，热力图按实际返回范围渲染。
