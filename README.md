@@ -33,6 +33,9 @@ main:
 [插件总览](./src/plugins/README.md)、[模板总览](./src/templates/README.md)、
 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 
+社区文档：[行为准则](./CODE_OF_CONDUCT.md)、[安全策略](./SECURITY.md)。
+发现安全漏洞请**不要**开公开 Issue，参见[报告漏洞](./SECURITY.md#报告漏洞)。
+
 ## 快速开始
 
 在个人资料仓库（`<username>/<username>`）新增 `.cnb.yml`：
