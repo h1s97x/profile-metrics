@@ -87,7 +87,7 @@ main:
 | --- | --- | --- | --- |
 | `username` | string | `CNB_BUILD_USER` → `CNB_REPO_SLUG` owner | 目标用户名 |
 | `token` | string | `CNB_TOKEN` | 访问令牌，流水线内置临时令牌即可 |
-| `template` | string | `classic` | 模板名 |
+| `template` | string | `classic` | 模板名，`classic` / `terminal` |
 | `plugins` | 数组 | `base` | 插件列表，逗号分隔 |
 | `output` | string | `metrics.svg` | 输出文件（相对工作区） |
 | `theme` | string | `light` | `light` / `dark` |
@@ -177,6 +177,9 @@ settings:
 - [与 lowlighter/metrics 的差异](./ARCHITECTURE.md#与-lowlightermetrics-的差异)
 
 模板相关见 [模板总览](./src/templates/README.md)。
+
+两个模板对同一份数据渲染出**完全相同的高度**（高度由插件声明，模板改不了），
+但呈现完全不同 —— 详见[模板总览](./src/templates/README.md#高度由插件决定模板改不了)。
 
 ## 开发插件
 

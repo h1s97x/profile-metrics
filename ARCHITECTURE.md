@@ -29,7 +29,8 @@ src/
 │   └── README.md   插件总览与接口约定
 └── templates/      模板，每个一个目录
     ├── README.md   模板总览
-    └── classic/    image.svg.ejs + style.css + partials/<插件名>.ejs
+    ├── classic/    image.svg.ejs + style.css + partials/<插件名>.ejs
+    └── terminal/   同上，命令行风格
 
 scripts/
 └── docs.mjs        从插件 inputs 生成参数表
@@ -187,6 +188,20 @@ inputs 声明 ──┬──> 运行时解析与校验（src/inputs.js）
 
 现在新增模板只需提供它支持的插件片段，未提供的插件会报明确错误而非崩溃。
 同一个插件在不同模板下可以有完全不同呈现，插件代码不变。
+
+**代价：高度是插件的属性，不是模板的。**
+
+上游用 Puppeteer 实测高度，所以模板可以自由增删内容行（它的 terminal 还能加窗口标题栏）。
+我们靠插件声明，于是**同一份数据在两个模板下高度必须一致** ——
+`classic` 与 `terminal` 对同样的 4 个插件都渲染出 778，这不是巧合，是约束。
+
+因此新增模板时 partial 要主动适配已有高度：
+
+- 想加内容行，就得压缩其他行的高度（terminal 的日历标题行压到 12px，只放得下 9px 字号）
+- 高度随内容变化的区块用 `flex: 1` 填满剩余空间，而不是写死行高
+
+这条约束已由测试双向锁住：同一插件在各模板下**高度一致**（解耦成立）、
+**呈现不同**（解耦有意义）。见 `tests/renderer.test.js`。
 
 ## 与 lowlighter/metrics 的差异
 

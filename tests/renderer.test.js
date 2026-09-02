@@ -1,16 +1,74 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
+import * as utils from "../src/utils.js"
 import { registry } from "../src/plugins/index.js"
 import { listTemplates, renderPartial, renderSvg } from "../src/renderer.js"
+import { makeApi } from "./helpers.js"
+
+const TEMPLATES = await listTemplates()
 
 const section = (html, height) => ({ html, height })
 
 describe("listTemplates", () => {
   test("按目录列出可用模板", async () => {
     const templates = await listTemplates()
-    assert.ok(templates.includes("classic"))
+    assert.deepEqual([...templates].sort(), ["classic", "terminal"])
     assert.ok(templates.every(name => !name.includes(".")), `混入非目录项: ${templates.join(", ")}`)
+  })
+})
+
+describe("模板与插件解耦", () => {
+  const plugins = Object.values(registry)
+  const dataFor = async plugin =>
+    plugin.prepare({
+      api: makeApi(),
+      config: { username: "someone", width: 480, timeout: 5000 },
+      utils,
+      options: Object.fromEntries(Object.entries(plugin.inputs ?? {}).map(([k, s]) => [k, s.default])),
+    })
+
+  // 这是「模板与插件解耦」的核心主张，此前只存在于文档里，没有断言。
+  // 两个方向都要证明：高度无关模板（解耦成立），呈现确实不同（解耦有意义）。
+  test("同一插件在不同模板下高度一致", async () => {
+    for (const plugin of plugins) {
+      const data = await dataFor(plugin)
+      const heights = await Promise.all(
+        TEMPLATES.map(template => renderPartial({ template, plugin, data }).then(result => result.height)),
+      )
+      assert.equal(new Set(heights).size, 1, `${plugin.name} 在各模板下高度不一致: ${heights.join(", ")}`)
+    }
+  })
+
+  test("同一插件在不同模板下呈现不同", async () => {
+    for (const plugin of plugins) {
+      const data = await dataFor(plugin)
+      const htmls = await Promise.all(
+        TEMPLATES.map(template => renderPartial({ template, plugin, data }).then(result => result.html)),
+      )
+      // 至少要有两个模板，否则无从比较
+      assert.ok(TEMPLATES.length >= 2)
+      assert.notEqual(htmls[0], htmls[1], `${plugin.name} 在两个模板下渲染结果相同`)
+    }
+  })
+
+  test("terminal 使用等宽字体与命令提示符", async () => {
+    const data = await dataFor(registry.base)
+    const { html } = await renderPartial({ template: "terminal", plugin: registry.base, data })
+
+    assert.match(html, /term-prompt/)
+    assert.match(html, /whoami/)
+    // 不需要头像：terminal 用文本行呈现，与 classic 的 96px 头像不同
+    assert.ok(!html.includes("base-avatar"))
+  })
+
+  test("terminal 的 stacks 用字符条而非 div 条", async () => {
+    const data = await dataFor(registry.stacks)
+    const { html } = await renderPartial({ template: "terminal", plugin: registry.stacks, data })
+
+    assert.match(html, /█/)
+    assert.match(html, /░/)
+    assert.ok(!html.includes("stacks-bar"), "不应复用 classic 的 div 进度条")
   })
 })
 

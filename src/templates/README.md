@@ -15,6 +15,20 @@ src/templates/<name>/
 | 模板 | 风格 | 文档 |
 | --- | --- | --- |
 | `classic` | 单列纵向，类 GitHub 卡片，light / dark 双主题 | [→](./classic/README.md) |
+| `terminal` | 等宽字体 + `$` 提示符，命令行输出风格 | [→](./terminal/README.md) |
+
+## 高度由插件决定，模板改不了
+
+两个模板对**同一份数据**渲染出**完全相同的高度**（实测 4 个插件均为 778）：
+
+```
+classic   -> 480x778
+terminal  -> 480x778
+```
+
+因为 `height(data)` 是插件声明的，模板只是渲染方。
+这意味着新增模板时，partial 必须**适配已有的高度声明**，不能自由增删内容行 ——
+这是不引入 Puppeteer 的代价，详见 [terminal 模板](./terminal/README.md#高度由插件决定模板不能改)。
 
 ## 模板与插件解耦
 

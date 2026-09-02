@@ -4,8 +4,12 @@ import { describe, test } from "node:test"
 import * as utils from "../src/utils.js"
 import { pluginOptions } from "../src/inputs.js"
 import { available, registry, resolve } from "../src/plugins/index.js"
-import { renderPartial } from "../src/renderer.js"
+import { listTemplates, renderPartial } from "../src/renderer.js"
 import { dateKey, defaultOptions, makeApi } from "./helpers.js"
+
+// 顶层 await：describe 回调是同步的，拿不到异步结果；
+// 放在模块顶层，新增模板后用例会自动覆盖，无需改测试。
+const TEMPLATES = await listTemplates()
 
 const config = { username: "someone", width: 480, timeout: 5000 }
 const prepare = (plugin, { api = makeApi(), options = {}, width = 480 } = {}) =>
@@ -122,17 +126,23 @@ describe("高度契约", () => {
   // 本项目不用 Puppeteer 实测高度，总高由插件声明值累加而来。
   // 若声明高度与 partial 实际高度不符，卡片会出现空白或裁切，本地还不易察觉，
   // 因此这里直接比对两者 —— 这是最容易被改坏、也最值得守住的一条约定。
-  for (const [name, plugin] of Object.entries(registry)) {
-    test(`${name}: partial 的高度与 height(data) 一致`, async () => {
-      const data = await prepare(plugin)
-      const { html, height } = await renderPartial({ template: "classic", plugin, data })
+  //
+  // 遍历「全部模板 × 全部插件」：高度由**插件**声明，模板不能改，
+  // 因此每个模板的 partial 都必须自己适配同一份声明值。
+  // 这也正是「模板与插件解耦」要付出的代价，值得被断言锁住。
+  for (const template of TEMPLATES) {
+    for (const [name, plugin] of Object.entries(registry)) {
+      test(`${template} / ${name}: partial 的高度与 height(data) 一致`, async () => {
+        const data = await prepare(plugin)
+        const { html, height } = await renderPartial({ template, plugin, data })
 
-      assert.ok(height > 0, `高度必须为正数，收到 ${height}`)
-      const declared = /^<section\b[^>]*\bstyle="height:(\d+(?:\.\d+)?)px/.exec(html.trim())
-      assert.ok(declared, `partial 未显式声明高度（不要用 auto）: ${html.trim().slice(0, 80)}`)
-      assert.equal(declared[1], String(height))
-      assert.ok(!html.includes("<%"), "EJS 标签未渲染完")
-    })
+        assert.ok(height > 0, `高度必须为正数，收到 ${height}`)
+        const declared = /^<section\b[^>]*\bstyle="height:(\d+(?:\.\d+)?)px/.exec(html.trim())
+        assert.ok(declared, `${template} 的 partial 未显式声明高度（不要用 auto）: ${html.trim().slice(0, 80)}`)
+        assert.equal(declared[1], String(height))
+        assert.ok(!html.includes("<%"), "EJS 标签未渲染完")
+      })
+    }
   }
 })
 
