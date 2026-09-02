@@ -1,0 +1,137 @@
+import assert from "node:assert/strict"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+import { after, describe, test } from "node:test"
+
+import { cleanEnv, parseSetOutput, runCli } from "./helpers.js"
+
+/** 每次跑在独立临时目录，产物不落进仓库 */
+function tempDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "metrics-cli-"))
+  after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  return dir
+}
+
+const svgHeight = svg => Number(/<svg[^>]*\bheight="(\d+)"/.exec(svg)?.[1])
+
+describe("CLI：成功路径", () => {
+  test("mock 模式渲染全部插件，输出变量与产物一致", () => {
+    const output = path.join(tempDir(), "metrics.svg")
+    const { code, stdout } = runCli({
+      env: cleanEnv({
+        PLUGIN_USERNAME: "someone",
+        PLUGIN_MOCK: "true",
+        PLUGIN_PLUGINS: "base,calendar,stacks",
+        PLUGIN_OUTPUT: output,
+      }),
+    })
+
+    assert.equal(code, 0)
+    const svg = fs.readFileSync(output, "utf8")
+    assert.ok(svg.startsWith("<svg"))
+    assert.ok(svg.trimEnd().endsWith("</svg>"))
+    for (const name of ["base", "calendar", "stacks"]) {
+      assert.ok(svg.includes(`class="plugin-${name}"`), `缺少 ${name} 区块`)
+    }
+    // 插件失败才出现告警块；CI 的冒烟测试也依赖这一点
+    // 只匹配标签：style.css 里也有 .plugin-warnings 选择器
+    assert.ok(!svg.includes('<section class="plugin-warnings"'))
+
+    const outputs = parseSetOutput(stdout)
+    assert.deepEqual(outputs, { svg_path: output, svg_width: "480", svg_height: String(svgHeight(svg)) })
+    assert.ok(Number(outputs.svg_height) > 0)
+  })
+
+  test("theme 与 width 生效，未启用的插件不出现", () => {
+    const output = path.join(tempDir(), "dark.svg")
+    const { code } = runCli({
+      env: cleanEnv({
+        PLUGIN_USERNAME: "someone",
+        PLUGIN_MOCK: "true",
+        PLUGIN_PLUGINS: "base",
+        PLUGIN_THEME: "dark",
+        PLUGIN_WIDTH: "600",
+        PLUGIN_OUTPUT: output,
+      }),
+    })
+
+    assert.equal(code, 0)
+    const svg = fs.readFileSync(output, "utf8")
+    assert.match(svg, /fill="#0d1117"/)
+    assert.match(svg, /width="600"/)
+    assert.ok(!svg.includes('class="plugin-calendar"'))
+  })
+
+  test("输出目录不存在时自动创建", () => {
+    const output = path.join(tempDir(), "nested", "deep", "metrics.svg")
+    const { code } = runCli({
+      env: cleanEnv({ PLUGIN_USERNAME: "someone", PLUGIN_MOCK: "true", PLUGIN_OUTPUT: output }),
+    })
+    assert.equal(code, 0)
+    assert.ok(fs.existsSync(output))
+  })
+})
+
+describe("CLI：配置错误", () => {
+  test("未知插件时立即失败并列出可用项", () => {
+    const { code, stderr } = runCli({
+      env: cleanEnv({ PLUGIN_USERNAME: "someone", PLUGIN_MOCK: "true", PLUGIN_PLUGINS: "base,nope" }),
+    })
+    assert.equal(code, 1)
+    assert.match(stderr, /未知插件: nope/)
+    assert.match(stderr, /可用插件: base, calendar, stacks/)
+  })
+
+  test("未知模板时立即失败并列出可用项", () => {
+    const { code, stderr } = runCli({
+      env: cleanEnv({ PLUGIN_USERNAME: "someone", PLUGIN_MOCK: "true", PLUGIN_TEMPLATE: "nope" }),
+    })
+    assert.equal(code, 1)
+    assert.match(stderr, /未知模板 "nope"/)
+  })
+
+  test("缺少 username 时立即失败，避免拿到空数据还生成卡片", () => {
+    const { code, stderr } = runCli({ env: cleanEnv({ PLUGIN_MOCK: "true" }) })
+    assert.equal(code, 1)
+    assert.match(stderr, /缺少参数 username/)
+  })
+})
+
+describe("CLI：插件失败隔离", () => {
+  test("单个插件失败时其余插件照常渲染，退出码仍为 0", () => {
+    const output = path.join(tempDir(), "partial.svg")
+    const { code, stderr } = runCli({
+      env: cleanEnv({
+        PLUGIN_USERNAME: "someone",
+        PLUGIN_MOCK: "true",
+        PLUGIN_PLUGINS: "base,calendar",
+        PLUGIN_CALENDAR_METRIC: "bogus",
+        PLUGIN_OUTPUT: output,
+      }),
+    })
+
+    assert.equal(code, 0)
+    const svg = fs.readFileSync(output, "utf8")
+    assert.ok(svg.includes('<section class="plugin-warnings"'))
+    assert.ok(svg.includes('class="plugin-base"'))
+    assert.ok(!svg.includes('class="plugin-calendar"'))
+    // 失败原因与可用参数都要打印到日志，方便对着改
+    assert.match(stderr, /calendar\.metric 取值无效/)
+    assert.match(stderr, /PLUGIN_CALENDAR_METRIC \(string, 默认: "commits"\)/)
+  })
+
+  test("全部插件都失败时不再产出半成品", () => {
+    const { code, stderr } = runCli({
+      env: cleanEnv({
+        PLUGIN_USERNAME: "someone",
+        PLUGIN_MOCK: "true",
+        PLUGIN_PLUGINS: "calendar",
+        PLUGIN_CALENDAR_METRIC: "bogus",
+        PLUGIN_OUTPUT: path.join(tempDir(), "none.svg"),
+      }),
+    })
+    assert.equal(code, 1)
+    assert.match(stderr, /没有可渲染的插件/)
+  })
+})
