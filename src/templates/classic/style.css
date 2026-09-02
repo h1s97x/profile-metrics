@@ -231,6 +231,114 @@
   margin-bottom: 0;
 }
 
+/* ---- pinned ---- */
+.plugin-pinned {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.pinned-head {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pinned-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.pinned-subtitle {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.pinned-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pinned-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+}
+
+.pinned-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  margin-top: 4px;
+}
+
+.pinned-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.pinned-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 16px;
+  line-height: 16px;
+}
+
+.pinned-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pinned-lang,
+.pinned-license {
+  flex: none;
+  font-size: 9px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* 描述强制单行，长文本截断而非撑高 —— 高度契约要求行高固定 */
+.pinned-desc {
+  height: 14px;
+  line-height: 14px;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pinned-stats {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  height: 16px;
+  line-height: 16px;
+}
+
+.pinned-stat {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pinned-empty {
+  line-height: 20px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
 /* ---- warnings ---- */
 .plugin-warnings {
   display: flex;

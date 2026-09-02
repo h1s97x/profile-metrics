@@ -1,11 +1,13 @@
 import base from "./base/index.js"
 import calendar from "./calendar/index.js"
+import pinned from "./pinned/index.js"
 import stacks from "./stacks/index.js"
 
 /** 插件注册表：新增插件在此登记，并按 PLUGIN_PLUGINS 顺序渲染 */
 export const registry = {
   base,
   calendar,
+  pinned,
   stacks,
 }
 

@@ -1,0 +1,32 @@
+<section class="plugin-pinned" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="pinned-head">
+    <span class="pinned-title">Pinned</span>
+    <span class="pinned-subtitle"><%= data.total %> repositories</span>
+  </div>
+
+  <% if (data.repos.length) { %>
+    <ul class="pinned-list">
+      <% for (const repo of data.repos) { %>
+        <li class="pinned-row" style="height:<%= data.rowHeight %>px;margin-bottom:<%= 6 %>px">
+          <i class="pinned-dot" style="background:<%= repo.color %>"></i>
+          <div class="pinned-body">
+            <div class="pinned-title-row">
+              <span class="pinned-name"><%= repo.name %></span>
+              <% if (repo.language) { %><span class="pinned-lang"><%= repo.language %></span><% } %>
+              <% if (repo.license) { %><span class="pinned-license"><%= repo.license %></span><% } %>
+            </div>
+            <% if (data.description) { %>
+              <div class="pinned-desc"><%= repo.description %></div>
+            <% } %>
+          </div>
+          <span class="pinned-stats">
+            <span class="pinned-stat">★ <%= repo.stars %></span>
+            <span class="pinned-stat">⑂ <%= repo.forks %></span>
+          </span>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <div class="pinned-empty" style="height:<%= 20 %>px">No pinned repositories</div>
+  <% } %>
+</section>
