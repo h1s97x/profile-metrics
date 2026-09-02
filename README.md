@@ -27,6 +27,7 @@ main:
 - [架构](#架构)
 - [开发插件](#开发插件)
 - [本地开发](#本地开发)
+- [测试](#测试)
 - [故障排查](#故障排查)
 
 面向维护者的文档：[ARCHITECTURE.md](./ARCHITECTURE.md)（设计与约定）、
@@ -270,6 +271,21 @@ docker run --rm -e PLUGIN_USERNAME=h1s97x -e PLUGIN_MOCK=true \
 
 新增 mock 数据源时注意与真实接口保持一致，否则本地调试通过、线上却出错。
 例如日历接口的 key 是 `YYYYMMDD` 且只返回有活动的日期，`src/mock.js` 也遵循了这一点。
+
+## 测试
+
+```bash
+npm test
+```
+
+用 Node 内置 test runner（`node:test`），无额外依赖，也不需要令牌：
+
+- 单元测试覆盖参数解析、工具函数、渲染器与各插件的取数逻辑
+- 端到端用例以子进程跑 `src/index.js`（mock 数据），校验产物、输出变量与失败隔离
+- 其中「高度契约」用例会比对插件声明高度与 partial 实际写死的高度，
+  这是本项目最容易改坏、也最难在本地肉眼发现的地方
+
+新增插件后请补对应的用例，约定见 [CONTRIBUTING.md](./CONTRIBUTING.md#测试)。
 
 ## 故障排查
 

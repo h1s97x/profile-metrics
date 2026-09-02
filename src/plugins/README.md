@@ -33,6 +33,9 @@ export const registry = { base, calendar, stacks, repositories }
 - 参数前缀：`PLUGIN_<NAME>_<KEY>`
 - 模板片段：`src/templates/<template>/partials/<name>.ejs`
 
+登记后请在 `tests/plugins.test.js` 补用例：取数逻辑、边界（空数据 / 非法参数）、
+以及模板是否提供了该插件的片段。
+
 ## 插件接口
 
 | 字段 | 必填 | 说明 |
@@ -67,6 +70,9 @@ export const registry = { base, calendar, stacks, repositories }
 每个插件必须声明高度，累加即为总高 —— 本项目不引入 Puppeteer 实测高度。
 partial 必须显式写死高度（`style="height:Npx"`）且与 `height(data)` 一致，
 否则会出现空白或裁切。
+
+`tests/plugins.test.js` 会逐插件比对这两个值，改布局常量时这里会立即失败 ——
+高度不符只表现为空白或裁切，靠肉眼看不出来。
 
 ## 文档维护
 

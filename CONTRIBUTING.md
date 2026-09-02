@@ -44,10 +44,42 @@ CNB_TOKEN=<your-token> PLUGIN_USERNAME=someone node src/index.js
 python3 -c "import xml.dom.minidom as m; m.parse('metrics.svg')"
 ```
 
+## 测试
+
+```bash
+npm test
+```
+
+用 Node 内置的 `node:test`，**不引入 jest 等测试依赖**（上游用 jest + js-yaml，
+是因为它要跑 50+ 插件 × 多个模板的 YAML 用例矩阵，我们规模小得多）。
+
+```
+tests/
+├── helpers.js      环境隔离、console 捕获、子进程调用等辅助
+├── utils.test.js   工具函数（数字缩写 / 日期 / 头像内联）
+├── config.test.js  全局参数解析与回落
+├── inputs.test.js  插件参数的类型、枚举、范围与拼写检查
+├── plugins.test.js 各插件取数逻辑 + 高度契约
+├── renderer.test.js 渲染与高度累加、HTML 转义
+├── cli.test.js     端到端：子进程跑 src/index.js
+└── docs.test.js    参数表与 inputs 是否同步
+```
+
+几条约定：
+
+- **不访问网络。** 一律用 `src/mock.js` 或 `makeApi()` 覆盖的假数据源，
+  保证离线可跑、结果稳定。
+- **端到端用例以子进程运行。** 插件入口读的是环境变量，
+  只有真起一个进程才能覆盖参数注入、退出码与 `##[set-output]`。
+- **改动插件要同步改高度契约用例。** 该用例比对 `height(data)` 与
+  partial 里写死的 `style="height:Npx"`，不一致即失败。
+- **新增插件至少补两条用例**：正常取数与边界（空数据 / 非法参数）。
+
 ## 提交前检查
 
 ```bash
-npm run docs:check    # 文档参数表是否过期
+npm test             # 单元测试 + 端到端测试
+npm run docs:check   # 文档参数表是否过期
 ```
 
 改动了插件的 `inputs` 后**必须**先运行：
@@ -67,17 +99,10 @@ npm run docs          # 重新生成参数表
 | 检查 | 作用 | 本地复现 |
 | --- | --- | --- |
 | `docs check` | 参数表是否与 `inputs` 同步 | `npm run docs:check` |
-| `smoke test` | 用 mock 数据渲染一张卡片，验证渲染链路 | 见下方命令 |
-
-```bash
-PLUGIN_USERNAME=x PLUGIN_MOCK=true \
-  PLUGIN_PLUGINS=base,calendar,stacks \
-  PLUGIN_OUTPUT=/tmp/metrics-smoke.svg \
-  node src/index.js
-```
+| `test` | 单元测试 + 端到端渲染（mock 数据） | `npm test` |
 
 **注意**：插件失败默认被隔离（只渲染告警块、不影响其他插件、退出码仍为 0），
-这是期望的产品行为，但会让 CI 漏掉故障。因此冒烟测试额外检查产物中
+这是期望的产品行为，但会让 CI 漏掉故障。因此端到端用例额外检查产物中
 是否出现告警块 —— 也就是说，本地看到卡片顶部出现告警时，CI 同样会失败。
 
 ## 新增插件
@@ -87,6 +112,8 @@ PLUGIN_USERNAME=x PLUGIN_MOCK=true \
 3. 建模板片段 `src/templates/classic/partials/<name>.ejs`
 4. 在插件 README 中放入 `<!--options-->` / `<!--/options-->` 标记，然后 `npm run docs`
 5. 在 `src/plugins/README.md` 的插件表中登记
+6. 在 `tests/plugins.test.js` 补用例：取数逻辑、边界（空数据 / 非法参数）、
+   partial 是否提供了该插件的片段
 
 插件接口与约定见 [插件总览](./src/plugins/README.md)，
 完整示例见主 README 的[开发插件](./README.md#开发插件)一节。
