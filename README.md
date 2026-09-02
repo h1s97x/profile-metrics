@@ -298,6 +298,22 @@ npm test
 CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；
 本地调试需自行传入访问令牌，或加 `PLUGIN_MOCK=true`。
 
+**个人令牌报 403**
+
+```
+{"errcode":10023,"errmsg":"... Missing required scopes: account-engage:r"}
+```
+
+个人令牌**默认没有任何账号权限**，需手动勾选两项只读 scope：
+
+| scope | 用于 |
+| --- | --- |
+| `account-profile:r` | `base` |
+| `account-engage:r` | `calendar`、`stacks` |
+
+入口：`个人设置` → [访问令牌](https://cnb.cool/profile/token)。
+详见 [CONTRIBUTING.md](./CONTRIBUTING.md#令牌需要什么权限)。
+
 **插件失败但卡片仍生成**
 
 这是预期行为：失败插件被隔离，其余插件正常渲染，原因显示在卡片顶部。
@@ -332,6 +348,19 @@ CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；
   缺失日期需自行补零，否则热力图全是洞。
 - 日历的"有活动"指任意字段非 0，与 `commit_count > 0` 不等价
   （存在 `{"score":5,"commit_count":0}` 这类数据）。
+- `/users/{username}` 的 `avatar` **可能是空字符串**（并非所有账号都设了头像），
+  此时 `toDataUri` 走占位图分支。
+- `/followers` 与 `/following` 只返回 `nickname`、`username`、`is_following`、`freeze`
+  四个字段，**不含 `avatar`**。做不出上游 people 插件那种头像墙，
+  除非对每个用户再单独请求一次（N+1）。
+- `/pinned-repos`、`/stared-repos` 与 `/repos` **同构**，
+  额外带 `pinned` / `pinned_time` / `stared` / `star_time` / `access`。
+  未置顶或未 star 时，时间字段是 `0001-01-01T00:00:00Z` 而非 `null`。
+- `/activities` 的 `commits[]` 里 `detail` **只有 `path`**（不是完整 commit 对象），
+  `time` 是数字而非时间戳；
+  `repos[].detail` 比 `/repos` 返回的仓库对象少 `web_url` 与 `access`。
+
+上述结论已固化为断言，见 `tests/mock.test.js`。改 mock 前请先重新核对接口。
 
 ## 许可
 

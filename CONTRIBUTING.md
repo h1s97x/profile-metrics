@@ -38,6 +38,33 @@ PLUGIN_USERNAME=someone PLUGIN_MOCK=true \
 CNB_TOKEN=<your-token> PLUGIN_USERNAME=someone node src/index.js
 ```
 
+### 令牌需要什么权限
+
+个人令牌**默认没有任何账号权限**，必须手动勾选。实测各接口所需的 scope：
+
+| scope | 覆盖的接口 | 用于 |
+| --- | --- | --- |
+| `account-profile:r` | `/users/{username}` | `base` |
+| `account-engage:r` | `/calendar`、`/repos`、`/activities`<br>`/pinned-repos`、`/stared-repos`<br>`/followers`、`/following` | `calendar`、`stacks` |
+
+创建入口：`个人设置` → [访问令牌](https://cnb.cool/profile/token) → 添加访问令牌。
+**只要这两项，都是只读，不要勾任何 `:rw`。**
+
+> 流水线里的 `CNB_TOKEN` 无需配置 —— 可信事件（含 `crontab`）的内置令牌
+> 默认就带这两项，所以 README 说"无需配置令牌"。个人令牌则必须手动勾选，
+> 否则连 `base` 插件都会 403。
+
+建议给调试令牌设最短有效期，用完即删。
+
+**不要把令牌贴到 Issue、PR 或聊天记录里。** 一旦出现在这些地方就等同于泄露，
+需要立刻去令牌页面删除并重建。需要核对接口结构时，跑下面的命令、
+把**脱敏后的输出**贴出来即可，不必分享令牌本身：
+
+```bash
+curl -s -H "accept: application/json" -H "Authorization: Bearer $CNB_TOKEN" \
+  "https://api.cnb.cool/users/<username>/pinned-repos?page_size=2" | head -c 1200
+```
+
 建议顺带验证产物合法：
 
 ```bash
