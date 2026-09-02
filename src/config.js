@@ -18,8 +18,11 @@ export function string(key, fallback = undefined) {
 }
 
 export function number(key, fallback = undefined) {
-  const value = Number(raw(key))
-  return Number.isFinite(value) ? value : fallback
+  const value = raw(key)
+  // 空串也要回落：Number("") 是 0，会让宽度变成 0
+  if (value === undefined || value.trim() === "") return fallback
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : fallback
 }
 
 export function boolean(key, fallback = false) {
