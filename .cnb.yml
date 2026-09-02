@@ -5,8 +5,7 @@
 #
 # 检查项可在本地复现：
 #   npm run docs:check
-#   PLUGIN_USERNAME=x PLUGIN_MOCK=true PLUGIN_PLUGINS=base,calendar,stacks \
-#     PLUGIN_OUTPUT=/tmp/metrics-smoke.svg node src/index.js
+#   npm test
 main:
   push:
     - name: checks and publish
@@ -20,25 +19,18 @@ main:
           image: node:20-alpine
           script: npm run docs:check
 
-        # 端到端渲染一张卡片，验证渲染链路没坏（模板语法、插件崩溃等）。
-        # 用 mock 数据，不需要访问令牌。
+        # 单元测试 + 端到端测试（node:test，零额外依赖，与 npm run docs 一样只依赖 node 内置模块）。
+        # 端到端用例会用 mock 数据渲染一张卡片，因此不需要访问令牌。
         #
-        # 插件失败默认被隔离（只渲染告警块、不影响其他插件、退出码仍为 0），
+        # 其中一条用例替代了原先的冒烟脚本：插件失败默认被隔离
+        # （只渲染告警块、不影响其他插件、退出码仍为 0），
         # 这是期望的产品行为，但会让 CI 漏掉故障，
-        # 因此额外检查产物中是否出现告警块。
-        - name: smoke test
+        # 因此用例里额外检查产物中是否出现告警块。
+        - name: test
           image: node:20-alpine
           script: |
             npm ci --omit=dev --no-audit --no-fund
-            export PLUGIN_USERNAME=metrics-preview
-            export PLUGIN_MOCK=true
-            export PLUGIN_PLUGINS=base,calendar,stacks
-            export PLUGIN_OUTPUT=/tmp/metrics-smoke.svg
-            node src/index.js
-            if grep -q 'class="plugin-warnings"' "$PLUGIN_OUTPUT"; then
-              echo "存在插件渲染失败，详情见上方日志"
-              exit 1
-            fi
+            npm test
 
         - name: set docker tag
           script: echo -n "${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}:latest"
@@ -55,16 +47,8 @@ main:
         - name: docs check
           image: node:20-alpine
           script: npm run docs:check
-        - name: smoke test
+        - name: test
           image: node:20-alpine
           script: |
             npm ci --omit=dev --no-audit --no-fund
-            export PLUGIN_USERNAME=metrics-preview
-            export PLUGIN_MOCK=true
-            export PLUGIN_PLUGINS=base,calendar,stacks
-            export PLUGIN_OUTPUT=/tmp/metrics-smoke.svg
-            node src/index.js
-            if grep -q 'class="plugin-warnings"' "$PLUGIN_OUTPUT"; then
-              echo "存在插件渲染失败，详情见上方日志"
-              exit 1
-            fi
+            npm test
