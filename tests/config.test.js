@@ -2,11 +2,13 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
 import { loadConfig } from "../src/config.js"
+import { LAYOUT } from "../src/renderer.js"
 import { cleanEnv, withEnv } from "./helpers.js"
 
 describe("loadConfig", () => {
   test("未配置时使用默认值", async () => {
     const config = await withEnv(cleanEnv(), () => loadConfig())
+    // 布局默认值取自 renderer 导出的同一份常量，避免两处各写一份
     assert.deepEqual(config, {
       username: "",
       token: "",
@@ -16,9 +18,25 @@ describe("loadConfig", () => {
       output: "metrics.svg",
       theme: "light",
       width: 480,
+      padding: LAYOUT.padding.default,
+      gap: LAYOUT.gap.default,
       mock: false,
       timeout: 15000,
     })
+  })
+
+  test("padding / gap 在合法区间内生效", async () => {
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_PADDING: "32" }), () => loadConfig().padding), 32)
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_GAP: "4" }), () => loadConfig().gap), 4)
+  })
+
+  test("padding / gap 超出区间被夹住，非数字回落默认", async () => {
+    // 布局参数夹一下即可，不必为此中断整张卡片 —— 与插件参数（报错）不同
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_PADDING: "999" }), () => loadConfig().padding), LAYOUT.padding.max)
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_PADDING: "-5" }), () => loadConfig().padding), LAYOUT.padding.min)
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_GAP: "999" }), () => loadConfig().gap), LAYOUT.gap.max)
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_PADDING: "wide" }), () => loadConfig().padding), LAYOUT.padding.default)
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_PADDING: "" }), () => loadConfig().padding), LAYOUT.padding.default)
   })
 
   test("username 优先取 PLUGIN_USERNAME，其次 CNB 内置变量", async () => {

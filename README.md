@@ -92,8 +92,14 @@ main:
 | `output` | string | `metrics.svg` | 输出文件（相对工作区） |
 | `theme` | string | `light` | `light` / `dark` |
 | `width` | number | `480` | 画布宽度 |
+| `padding` | number | `16` | 画布内边距（0–64） |
+| `gap` | number | `12` | 区块间距（0–48） |
 | `mock` | bool | `false` | 用假数据渲染，便于本地无令牌调试 |
 | `timeout` | number | `15000` | API 超时（毫秒） |
+
+全局参数与插件参数的错误处理不同：插件参数写错会**报错**（并列出该插件支持的全部参数），
+布局参数 `padding` / `gap` 超出范围则**夹到边界** ——
+后者是锦上添花的微调，为此中断整张卡片不值得。
 
 布尔值接受 `true`/`on`/`yes`/`1`，数组以英文逗号分隔。
 

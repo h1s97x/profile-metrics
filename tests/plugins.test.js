@@ -153,7 +153,58 @@ describe("base 插件", () => {
       { label: "stars", value: "512" },
       { label: "groups", value: "3" },
     ])
+    // 内边距 8*2 + 头像区 104 + 统计区 52
     assert.equal(base.height(data), 180)
+  })
+
+  test("sections 关闭 stats 后不再渲染统计，高度相应减少", async () => {
+    const full = await prepare(base)
+    const noStats = await prepare(base, { options: { sections: ["avatar"] } })
+
+    assert.deepEqual(noStats.stats, [])
+    assert.equal(noStats.showStats, false)
+    assert.equal(full.showStats, true)
+    // 统计区的完整代价 = margin-top 8 + 高度 52
+    assert.equal(base.height(full) - base.height(noStats), 60)
+
+    const { html } = await renderPartial({ template: "classic", plugin: base, data: noStats })
+    assert.ok(!html.includes("base-stats"))
+  })
+
+  test("sections 关闭 avatar 后改用纯文本布局", async () => {
+    const data = await prepare(base, { options: { sections: ["stats"] } })
+
+    assert.equal(data.showAvatar, false)
+    assert.equal(data.showStats, true)
+    // 无头像时高度不再含 104px 的头像区
+    assert.ok(base.height(data) < 180)
+
+    const { html } = await renderPartial({ template: "classic", plugin: base, data })
+    assert.ok(!html.includes("base-avatar"))
+    assert.match(html, /base-identity/)
+  })
+
+  test("两个区块都关闭时仍渲染身份信息，不产生空卡片", async () => {
+    const data = await prepare(base, { options: { sections: [] } })
+    assert.equal(data.showAvatar, false)
+    assert.equal(data.showStats, false)
+    assert.ok(base.height(data) > 0)
+
+    const { html } = await renderPartial({ template: "classic", plugin: base, data })
+    assert.match(html, /base-identity/)
+  })
+
+  test("sections 重复声明不会重复计高", async () => {
+    const once = await prepare(base, { options: { sections: ["avatar"] } })
+    const twice = await prepare(base, { options: { sections: ["avatar", "avatar"] } })
+    assert.equal(base.height(once), base.height(twice))
+  })
+
+  test("sections 含无效项时在参数解析期报错", () => {
+    assert.throws(
+      () => pluginOptions(base, { PLUGIN_BASE_SECTIONS: "avatar,bogus" }),
+      /base\.sections 含有无效项: "bogus"（可选: avatar, stats）/,
+    )
   })
 
   test("inline_avatar 关闭时保留原始地址", async () => {
