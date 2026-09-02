@@ -68,7 +68,8 @@ function mockCalendar() {
     const weekend = date.getDay() === 0 || date.getDay() === 6
     const active = Math.random() > (weekend ? 0.65 : 0.35)
     if (!active) continue
-    out[key] = {
+
+    const entry = {
       commit_count: Math.floor(Math.random() * 12),
       pr_count: Math.random() > 0.85 ? 1 : 0,
       issues_count: Math.random() > 0.9 ? 1 : 0,
@@ -76,6 +77,11 @@ function mockCalendar() {
       valid_cr_count: Math.random() > 0.9 ? 1 : 0,
       valid_pr_count: Math.random() > 0.9 ? 1 : 0,
     }
+    // 极端情况下所有字段可能随机出 0，那就与「只返回有活动的日期」矛盾，
+    // 也会让依赖该语义的断言时好时坏。补一个最小的非零值。
+    if (Object.values(entry).reduce((sum, n) => sum + n, 0) === 0) entry.score = 0.1
+
+    out[key] = entry
   }
   return out
 }

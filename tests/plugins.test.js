@@ -11,6 +11,91 @@ const config = { username: "someone", width: 480, timeout: 5000 }
 const prepare = (plugin, { api = makeApi(), options = {}, width = 480 } = {}) =>
   plugin.prepare({ api, config: { ...config, width }, utils, options: { ...defaultOptions(plugin), ...options } })
 
+describe("pinned 插件", () => {
+  const pinned = registry.pinned
+  const repo = (name, { stars = 0, forks = 0, language = "", color = "", license = "MIT", description = "" } = {}) => ({
+    name,
+    path: `u/${name}`,
+    description,
+    license,
+    languages: { language, color },
+    second_languages: { language: "", color: "" },
+    star_count: stars,
+    fork_count: forks,
+    open_issue_count: 0,
+    web_url: "https://cnb.cool",
+  })
+
+  test("原样展示置顶仓库，不做重排", async () => {
+    // 置顶顺序是用户手动安排的意图，按 star 数重排会覆盖掉它
+    const repos = [repo("first", { stars: 1 }), repo("second", { stars: 99 })]
+    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
+    assert.deepEqual(data.repos.map(item => item.name), ["first", "second"])
+    assert.equal(data.total, 2)
+  })
+
+  test("整理仓库字段，数字已格式化", async () => {
+    const repos = [repo("metrics", { stars: 1234, forks: 5, language: "JavaScript", color: "#f1e05a", license: "MIT", description: "a card" })]
+    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
+    assert.deepEqual(data.repos[0], {
+      name: "metrics",
+      description: "a card",
+      language: "JavaScript",
+      color: "#f1e05a",
+      license: "MIT",
+      stars: "1.2k",
+      forks: "5",
+      issues: 0,
+    })
+  })
+
+  test("limit 限制条数，0 表示全部", async () => {
+    const repos = Array.from({ length: 5 }, (_, i) => repo(`r${i}`))
+    const api = makeApi({ pinnedRepos: async () => repos })
+    assert.equal((await prepare(pinned, { api })).repos.length, 3)          // 默认 3
+    assert.equal((await prepare(pinned, { api, options: { limit: 2 } })).repos.length, 2)
+    assert.equal((await prepare(pinned, { api, options: { limit: 0 } })).repos.length, 5)
+  })
+
+  test("description 关闭后行高变小，卡片更紧凑", async () => {
+    const api = makeApi({ pinnedRepos: async () => [repo("a"), repo("b")] })
+    const withDesc = await prepare(pinned, { api })
+    const noDesc = await prepare(pinned, { api, options: { description: false } })
+
+    assert.equal(withDesc.rowHeight, 34)
+    assert.equal(noDesc.rowHeight, 18)
+    // 每行差 16（34-18），2 行共差 32
+    assert.equal(pinned.height(withDesc) - pinned.height(noDesc), 32)
+  })
+
+  test("无置顶仓库时展示提示行，高度不为 0", async () => {
+    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => [] }) })
+    assert.deepEqual(data.repos, [])
+    assert.equal(data.total, 0)
+    assert.equal(pinned.height(data), 60) // 内边距 8*2 + 标题 24 + 提示行 20
+    const { html } = await renderPartial({ template: "classic", plugin: pinned, data })
+    assert.match(html, /No pinned repositories/)
+  })
+
+  test("语言色非法时回退默认色，不把原值插进 style 属性", async () => {
+    const repos = [repo("x", { language: "Evil", color: "red;background:url(https://evil/x)" })]
+    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
+    assert.equal(data.repos[0].color, "#8b949e")
+
+    const { html } = await renderPartial({ template: "classic", plugin: pinned, data })
+    assert.ok(!html.includes("evil"), "非法颜色不应进入产物")
+  })
+
+  test("仓库名与描述做了 HTML 转义", async () => {
+    const repos = [repo("<script>alert(1)</script>", { description: "<img onerror=x>" })]
+    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
+    const { html } = await renderPartial({ template: "classic", plugin: pinned, data })
+    assert.ok(html.includes("&lt;script&gt;"))
+    assert.ok(!html.includes("<script>"))
+    assert.ok(!html.includes("<img onerror"))
+  })
+})
+
 describe("插件注册表", () => {
   test("registry 的键与插件 name 一致（键决定 PLUGIN_PLUGINS 的取值）", () => {
     for (const [key, plugin] of Object.entries(registry)) {
@@ -19,7 +104,7 @@ describe("插件注册表", () => {
   })
 
   test("available 列出全部插件", () => {
-    assert.deepEqual(available, ["base", "calendar", "stacks"])
+    assert.deepEqual(available, ["base", "calendar", "pinned", "stacks"])
   })
 
   test("resolve 保序且去重，重复声明不会渲染两次", () => {
@@ -28,7 +113,8 @@ describe("插件注册表", () => {
   })
 
   test("未知插件报错并列出可用项", () => {
-    assert.throws(() => resolve(["nope"]), /未知插件: nope（可用: base, calendar, stacks）/)
+    // 不写死完整列表，否则每次新增插件都要改这条断言；顺序由上一用例锁定
+    assert.throws(() => resolve(["nope"]), /未知插件: nope（可用: [\w, ]*stacks）/)
   })
 })
 
@@ -210,6 +296,15 @@ describe("stacks 插件", () => {
       options: { include_second: false },
     })
     assert.deepEqual(data.stacks.map(item => item.name), ["Go", "Python"])
+  })
+
+  test("语言色非法时回退默认色，不把原值插进 style 属性", async () => {
+    const api = makeApi({ repos: async () => [repo("Evil", "red;background:url(https://evil/x)")] })
+    const data = await prepare(stacks, { api })
+
+    assert.equal(data.stacks[0].color, "#8b949e")
+    const { html } = await renderPartial({ template: "classic", plugin: stacks, data })
+    assert.ok(!html.includes("evil"), "非法颜色不应进入产物")
   })
 
   test("空仓库列表时高度只含标题，不产生负数", async () => {

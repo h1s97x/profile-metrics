@@ -14,6 +14,7 @@ src/plugins/<name>/
 | --- | --- | --- |
 | `base` | `GET /users/{username}` | [→](./base/README.md) |
 | `calendar` | `GET /users/{username}/calendar` | [→](./calendar/README.md) |
+| `pinned` | `GET /users/{username}/pinned-repos` | [→](./pinned/README.md) |
 | `stacks` | `GET /users/{username}/repos` | [→](./stacks/README.md) |
 
 参数以各插件文档为准。

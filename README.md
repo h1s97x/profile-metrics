@@ -107,6 +107,7 @@ settings:
   base_inline_avatar: false      # -> PLUGIN_BASE_INLINE_AVATAR
   calendar_limit: 26             # -> PLUGIN_CALENDAR_LIMIT
   calendar_metric: score         # -> PLUGIN_CALENDAR_METRIC
+  pinned_limit: 0                # -> PLUGIN_PINNED_LIMIT
   stacks_limit: 6                # -> PLUGIN_STACKS_LIMIT
 ```
 
@@ -146,6 +147,7 @@ settings:
 | --- | --- | --- |
 | `base` | 头像 / 昵称 / bio / 关注数 / 仓库数 / Star 数 | [→](./src/plugins/base/README.md) |
 | `calendar` | 活跃度热力图 | [→](./src/plugins/calendar/README.md) |
+| `pinned` | 置顶仓库 | [→](./src/plugins/pinned/README.md) |
 | `stacks` | 技术栈分布（按仓库数，非代码字节） | [→](./src/plugins/stacks/README.md) |
 
 各插件的参数、统计口径、接口实测行为与示例见对应文档。

@@ -80,7 +80,8 @@ describe("CLI：配置错误", () => {
     })
     assert.equal(code, 1)
     assert.match(stderr, /未知插件: nope/)
-    assert.match(stderr, /可用插件: base, calendar, stacks/)
+    // 不写死完整列表，避免每次新增插件都要改断言
+    assert.match(stderr, /可用插件: [\w, ]*stacks/)
   })
 
   test("未知模板时立即失败并列出可用项", () => {
