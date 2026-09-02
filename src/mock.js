@@ -4,6 +4,8 @@
  */
 
 const DAY = 24 * 60 * 60 * 1000
+/** 未置顶 / 未 star 时接口返回的零值时间，不是 null */
+const ZERO_TIME = "0001-01-01T00:00:00Z"
 
 /**
  * 内联头像。
@@ -20,6 +22,15 @@ const MOCK_AVATAR = "data:image/svg+xml;base64,"
     + `</svg>`,
   ).toString("base64")
 
+/**
+ * @param username 目标用户名
+ *
+ * 与真实接口的一处**有意**差异：`avatar` 用内联 data URI，而真实接口可能返回空字符串
+ * （实测某账号的 avatar 就是 ""）。
+ * mock 的核心用途是验证渲染链路与离线跑测试，头像内联是这条链路的一环，
+ * 用空串会让卡片固定显示占位图，反而掩盖问题。
+ * 但插件必须假设 avatar 为空的情况 —— 见 base 插件的 `toDataUri` 兜底。
+ */
 function mockUser(username) {
   return {
     id: "1800000000000000000",
@@ -70,33 +81,163 @@ function mockCalendar() {
 }
 
 /**
- * 模拟仓库列表。
- * 与真实接口一致：语言在 `languages` / `second_languages` 对象里（而非 `language` 字段），
+ * 仓库对象工厂。
+ *
+ * 实测结论：`/repos`、`/pinned-repos`、`/stared-repos` 三者**同构**，
+ * 后两者额外带 `pinned` / `stared` / `access` 状态字段。
+ * 因此共用一份结构，避免三处手写各自漂移。
+ *
+ * 语言在 `languages` / `second_languages` 对象里（而非 swagger 声明的 `language` 字段），
  * 且可能为空字符串 —— stacks 插件依赖这点做过滤。
  */
-function mockRepos(username) {
-  const specs = [
-    ["TypeScript", "#3178c6", "JavaScript", "#f1e05a", 12],
-    ["Python", "#3572A5", "", "", 8],
-    ["Go", "#00ADD8", "Shell", "#89e051", 5],
-    ["Rust", "#dea584", "", "", 4],
-    ["JavaScript", "#f1e05a", "CSS", "#563d7c", 3],
-    ["TypeScript", "#3178c6", "", "", 3],
-    ["Shell", "#89e051", "", "", 2],
-    ["Python", "#3572A5", "Dockerfile", "#384d54", 2],
-    ["HTML", "#e34c26", "", "", 1],
-    ["", "", "", "", 0],
-  ]
-  return specs.map(([lang, langColor, second, secondColor, stars], index) => ({
-    name: `repo-${index + 1}`,
-    path: `${username}/repo-${index + 1}`,
+function mockRepo(username, { index = 1, name, language = "", color = "", second = "", secondColor = "", stars = 0, forks = 0, pinned = false, stared = false, access = "Owner" } = {}) {
+  const path = `${username}/${name}`
+  const touched = new Date(Date.now() - index * DAY).toISOString()
+
+  return {
+    id: String(2000000000000000000 + index),
+    name,
+    freeze: false,
+    status: 0,
+    visibility_level: "Public",
+    flags: "Unknown",
+    created_at: new Date(Date.now() - 200 * DAY).toISOString(),
+    updated_at: touched,
     description: "",
-    languages: { language: lang, color: langColor },
-    second_languages: { language: second, color: secondColor },
+    site: "",
+    topics: "",
+    license: "MIT",
+    display_module: { activity: true, contributors: true, release: true },
     star_count: stars,
-    fork_count: 0,
-    web_url: "https://cnb.cool",
+    fork_count: forks,
+    mark_count: 0,
+    npc_created_pull_count: 0,
+    npc_merged_pull_count: 0,
+    npc_builded_count: 0,
+    last_updated_at: touched,
+    web_url: `https://cnb.cool/${path}`,
+    path,
+    tags: null,
+    open_issue_count: 0,
+    open_pull_request_count: 0,
+    languages: { language, color },
+    second_languages: { language: second, color: secondColor },
+    last_update_username: username,
+    last_update_nickname: username,
+    access,
+    stared,
+    star_time: stared ? touched : ZERO_TIME,
+    pinned,
+    pinned_time: pinned ? touched : ZERO_TIME,
+  }
+}
+
+/** [主语言, 主色, 次语言, 次色, star 数] */
+const REPO_SPECS = [
+  ["TypeScript", "#3178c6", "JavaScript", "#f1e05a", 12],
+  ["Python", "#3572A5", "", "", 8],
+  ["Go", "#00ADD8", "Shell", "#89e051", 5],
+  ["Rust", "#dea584", "", "", 4],
+  ["JavaScript", "#f1e05a", "CSS", "#563d7c", 3],
+  ["TypeScript", "#3178c6", "", "", 3],
+  ["Shell", "#89e051", "", "", 2],
+  ["Python", "#3572A5", "Dockerfile", "#384d54", 2],
+  ["HTML", "#e34c26", "", "", 1],
+  ["", "", "", "", 0],
+]
+
+const fromSpec = (username, prefix, extra = {}) =>
+  REPO_SPECS.map(([language, color, second, secondColor, stars], index) =>
+    mockRepo(username, { index: index + 1, name: `${prefix}-${index + 1}`, language, color, second, secondColor, stars, ...extra }))
+
+/** 用户自己的仓库列表 */
+function mockRepos(username) {
+  return fromSpec(username, "repo")
+}
+
+/** 置顶仓库：数量少，且 pinned / stared 均为 true */
+function mockPinnedRepos(username) {
+  return fromSpec(username, "pinned", { pinned: true, stared: true }).slice(0, 3)
+}
+
+/**
+ * star 过的仓库。
+ * 关键差异：`path` 的 owner 是**别人**，`access` 为 "Unknown" 而非 "Owner" ——
+ * 若 mock 里也写成自己的仓库，插件按 path 归属做的判断就会失真。
+ */
+function mockStarredRepos(username) {
+  return REPO_SPECS.slice(0, 4).map(([language, color, second, secondColor, stars], index) =>
+    mockRepo(`upstream-${index + 1}`, {
+      index: index + 1,
+      name: `starred-${index + 1}`,
+      language, color, second, secondColor,
+      stars: stars * 10,
+      access: "Unknown",
+      stared: true,
+    }))
+}
+
+/**
+ * 粉丝 / 关注列表。
+ * 实测返回只有 4 个字段，**不含 avatar** —— 与上游 GitHub 不同，
+ * 意味着做不出 people 插件那种头像墙
+ * （除非对每个用户再单独请求一次 /users/{username}，那是 N+1 请求）。
+ */
+function mockPeople(prefix, count) {
+  return Array.from({ length: count }, (_, index) => ({
+    nickname: `${prefix}-${index + 1}`,
+    username: `${prefix}-${index + 1}`,
+    is_following: true,
+    freeze: false,
   }))
+}
+
+/**
+ * 活跃详情。
+ * 实测要点：
+ * - 顶层有 `private_score`，此前漏了
+ * - `commits[].detail` 里**只有 path**，不是完整 commit 对象；`time` 是数字而非时间戳
+ * - `repos[].detail` 比 `/repos` 返回的仓库对象少 `web_url` / `access`
+ */
+function mockActivities(username) {
+  const detail = index => {
+    const [language, color] = REPO_SPECS[index]
+    const repo = mockRepo(username, { index: index + 1, name: `repo-${index + 1}`, language, color, stars: index })
+    // 与真实接口一致：activities 里的仓库详情不含 web_url 与 access
+    delete repo.web_url
+    delete repo.access
+    return repo
+  }
+
+  return {
+    repo_count: 3,
+    group_count: 0,
+    pull_request_count: 20,
+    issues_count: 17,
+    commit_count: 58,
+    code_review_count: 17,
+    private_score: 0,
+    repos: Array.from({ length: 3 }, (_, index) => ({
+      create_at: new Date(Date.now() - (index + 1) * 30 * DAY).toISOString(),
+      detail: detail(index),
+      exposed_repo_path: "",
+      repo_unaccessible: false,
+      visibility_level: "Public",
+      freeze: false,
+    })),
+    groups: [],
+    commits: Array.from({ length: 5 }, (_, index) => ({
+      time: index + 1,
+      detail: { path: `${username}/repo-1` },
+      exposed_repo_path: "",
+      repo_unaccessible: false,
+      visibility_level: "Public",
+      freeze: false,
+    })),
+    pull_requests: [],
+    issues: [],
+    code_reviews: [],
+  }
 }
 
 export function createMockApi() {
@@ -104,27 +245,11 @@ export function createMockApi() {
     request: async () => null,
     user: async username => mockUser(username),
     calendar: async () => mockCalendar(),
-    activities: async () => ({
-      commit_count: 1234,
-      pull_request_count: 56,
-      issues_count: 23,
-      code_review_count: 78,
-      repo_count: 42,
-      group_count: 3,
-      commits: [],
-      pull_requests: [],
-      issues: [],
-      code_reviews: [],
-      repos: [],
-      groups: [],
-    }),
-    pinnedRepos: async username => [
-      { name: "metrics", path: `${username}/metrics`, description: "CNB profile metrics card", language: "JavaScript", star_count: 42, fork_count: 7, web_url: "https://cnb.cool" },
-      { name: "dotfiles", path: `${username}/dotfiles`, description: "My dotfiles", language: "Shell", star_count: 9, fork_count: 1, web_url: "https://cnb.cool" },
-    ],
-    followers: async () => [],
-    following: async () => [],
+    activities: async username => mockActivities(username),
+    pinnedRepos: async username => mockPinnedRepos(username),
+    followers: async () => mockPeople("follower", 5),
+    following: async () => mockPeople("following", 3),
     repos: async username => mockRepos(username),
-    starredRepos: async () => [],
+    starredRepos: async username => mockStarredRepos(username),
   }
 }
