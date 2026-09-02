@@ -44,8 +44,9 @@
   overflow: hidden;
 }
 
+/* 区块间距由渲染器注入，与高度计算用的是同一个值 */
 .metrics > section + section {
-  margin-top: 12px;
+  margin-top: var(--metrics-gap, 12px);
 }
 
 /* ---- stacks ---- */
@@ -367,6 +368,7 @@
 .plugin-base {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
 }
 
 .base-head {
@@ -431,6 +433,22 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 无头像时的纯文本布局：关闭 avatar 区块后不再有左侧留白 */
+.base-identity {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.base-identity .base-bio {
+  margin: 0;
+}
+
+.base-identity .base-meta {
+  margin-top: 4px;
 }
 
 .base-stats {
