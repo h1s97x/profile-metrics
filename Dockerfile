@@ -11,4 +11,5 @@ RUN npm ci --omit=dev --no-audit --no-fund
 
 COPY src ./src
 
-ENTRYPOINT ["node", "src/index.js"]
+# 使用绝对路径，避免 CNB 插件系统覆盖工作目录后找不到模块
+ENTRYPOINT ["node", "/app/src/index.js"]
