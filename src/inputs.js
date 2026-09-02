@@ -39,6 +39,18 @@ function coerce(raw, spec, key) {
 function validate(value, spec, key) {
   if (value === undefined || value === null) return
 
+  // array 的 values 表示「每个可选元素」，而非「整个数组的取值」——
+  // 后者的语义是 values.includes(数组)，永远为 false。
+  // sections 这类多选枚举正是这个场景。
+  if (Array.isArray(value) && spec.values?.length) {
+    for (const item of value) {
+      if (!spec.values.includes(item)) {
+        throw new Error(`${key} 含有无效项: "${item}"（可选: ${spec.values.join(", ")}）`)
+      }
+    }
+    return
+  }
+
   if (spec.values?.length && !spec.values.includes(value)) {
     throw new Error(`${key} 取值无效: "${value}"（可选: ${spec.values.join(", ")}）`)
   }
