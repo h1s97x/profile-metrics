@@ -65,6 +65,23 @@ export async function toDataUri(url, { timeout = 10000, headers = {} } = {}) {
   }
 }
 
+/** 合法 CSS 颜色：#rgb / #rgba / #rrggbb / #rrggbbaa */
+const COLOR_PATTERN = /^#[0-9a-fA-F]{3,8}$/
+
+/**
+ * 校验颜色值，非法时回退默认色。
+ *
+ * 为什么需要单独校验：语言色来自 API，会被插进 `style="background:..."` 属性。
+ * EJS 的 `<%= %>` 只做 HTML 转义，在 style 属性上下文里**不足以**阻止 CSS 注入 ——
+ * 形如 `red;background:url(https://evil/x)` 的值转义后依然是合法的属性内容。
+ * 用白名单从源头收窄，比事后转义更可靠。
+ */
+export function safeColor(value, fallback = "#8b949e") {
+  if (typeof value !== "string") return fallback
+  const trimmed = value.trim()
+  return COLOR_PATTERN.test(trimmed) ? trimmed : fallback
+}
+
 /** 去除空项 */
 export function compact(list) {
   return list.filter(Boolean)

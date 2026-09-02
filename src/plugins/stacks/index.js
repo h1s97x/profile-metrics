@@ -48,7 +48,7 @@ export default {
 
   height: data => data.height,
 
-  async prepare({ api, config, options }) {
+  async prepare({ api, config, utils, options }) {
     const repos = (await api.repos(config.username, { limit: SCAN_LIMIT })) ?? []
 
     const weights = {}
@@ -88,6 +88,8 @@ export default {
 
     const rowsOut = rows.map(item => ({
       ...item,
+      // 颜色会插进 style 属性，必须过白名单
+      color: utils.safeColor(item.color, OTHER_COLOR),
       count: item.weight,
       percent: total > 0 ? (item.weight / total) * 100 : 0,
     }))
