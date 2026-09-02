@@ -5,12 +5,21 @@ import ejs from "ejs"
 
 export const TEMPLATES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "templates")
 
-const PADDING = 16
 const GAP = 12
 const FOOTER_HEIGHT = 24
 // 告警块：上下 padding 8*2 + 上下边框 1*2，每行 20px
 const WARNING_CHROME = 18
 const WARNING_ROW = 20
+
+/**
+ * 画布布局的默认值与取值范围，导出给 config.js 与测试共用 ——
+ * 此前这些常量写死在渲染器里，用户调宽卡片后内边距却固定，比例会失衡。
+ * 导出而非各自维护，避免「改了默认值忘了改文档/测试」这类漂移。
+ */
+export const LAYOUT = {
+  padding: { min: 0, max: 64, default: 16 },
+  gap: { min: 0, max: 48, default: GAP },
+}
 
 /** 告警块高度，无告警时为 0 */
 function warningsHeight(warnings) {
@@ -24,7 +33,7 @@ function warningsHeight(warnings) {
  * 这里不引入浏览器，改为「插件声明高度」契约：每个插件导出 height(data)，
  * partial 用内联 style="height:Npx" 保证 HTML 实际高度与声明一致，累加即得精确总高。
  */
-export async function renderSvg({ template = "classic", sections, width = 480, theme = "light", footer = "", warnings = [] }) {
+export async function renderSvg({ template = "classic", sections, width = 480, theme = "light", footer = "", warnings = [], padding = LAYOUT.padding.default, gap = LAYOUT.gap.default }) {
   const dir = path.join(TEMPLATES_DIR, template)
   const style = await fs.readFile(path.join(dir, "style.css"), "utf8")
 
@@ -34,8 +43,8 @@ export async function renderSvg({ template = "classic", sections, width = 480, t
     ...sections,
   ]
   const bodyHeight = blocks.reduce((total, block) => total + block.height, 0)
-    + GAP * Math.max(0, blocks.length - 1)
-  const height = Math.ceil(PADDING * 2 + bodyHeight + (footer ? FOOTER_HEIGHT : 0))
+    + gap * Math.max(0, blocks.length - 1)
+  const height = Math.ceil(padding * 2 + bodyHeight + (footer ? FOOTER_HEIGHT : 0))
   const background = theme === "dark" ? "#0d1117" : "#ffffff"
 
   const svg = await ejs.renderFile(path.join(dir, "image.svg.ejs"), {
@@ -48,6 +57,8 @@ export async function renderSvg({ template = "classic", sections, width = 480, t
     background,
     warnings,
     warningsHeight: warningsHeight(warnings),
+    padding,
+    gap,
     username: sections[0]?.data?.login ?? "",
   }, { async: false })
 

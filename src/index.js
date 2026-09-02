@@ -94,6 +94,8 @@ async function main() {
     theme: config.theme,
     footer,
     warnings,
+    padding: config.padding,
+    gap: config.gap,
   })
 
   const output = path.resolve(process.cwd(), config.output)

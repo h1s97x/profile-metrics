@@ -7,6 +7,8 @@
  * 数组以英文逗号分隔，对象为 JSON 字符串。
  */
 
+import { LAYOUT } from "./renderer.js"
+
 const TRUE = /^(?:true|on|yes|1)$/i
 const FALSE = /^(?:false|off|no|0)$/i
 
@@ -50,6 +52,16 @@ export function object(key, fallback = {}) {
   }
 }
 
+/**
+ * 全局参数不做报错，而是夹到合法区间后回落 —— 与插件参数（报错并列出全部参数）不同。
+ * 理由：插件参数是用户显式指定的配置项，写错需要立刻知道；
+ * 布局参数是锦上添花的微调，夹一下即可，为此中断整张卡片不值得。
+ */
+const clamp = (value, { min, max, default: fallback }) => {
+  if (!Number.isFinite(value)) return fallback
+  return Math.min(max, Math.max(min, value))
+}
+
 export function loadConfig() {
   const username = string("PLUGIN_USERNAME")
     || process.env.CNB_BUILD_USER
@@ -67,6 +79,10 @@ export function loadConfig() {
     output: string("PLUGIN_OUTPUT", "metrics.svg"),
     theme: string("PLUGIN_THEME", "light"),
     width: number("PLUGIN_WIDTH", 480),
+    // 画布布局。此前写死在渲染器里，卡片调宽后内边距却固定，比例会失衡。
+    // 取值范围与默认值由 renderer.js 导出，配置与渲染共用同一份常量。
+    padding: clamp(number("PLUGIN_PADDING"), LAYOUT.padding),
+    gap: clamp(number("PLUGIN_GAP"), LAYOUT.gap),
     // 无令牌时可用 mock 数据验证渲染链路
     mock: boolean("PLUGIN_MOCK", false),
     timeout: number("PLUGIN_TIMEOUT", 15000),
