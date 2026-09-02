@@ -1,0 +1,376 @@
+/* metrics for CNB — terminal template */
+
+.metrics.term {
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #656d76;
+  --border: #d0d7de;
+  --accent: #0969da;
+  --card: #f6f8fa;
+  --prompt: #0969da;
+  --comment: #8b949e;
+  /* 进度条字符色（terminal 用 █ / ░ 画条，而非 div） */
+  --bar: #0969da;
+  --bar-bg: #d8dee4;
+  --radius: 6px;
+  /* 活跃度色阶，light：蓝绿系 */
+  --cal-0: #ebedf0;
+  --cal-1: #9be9a8;
+  --cal-2: #40c463;
+  --cal-3: #30a14e;
+  --cal-4: #216e39;
+
+  font-family: "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono",
+    "DejaVu Sans Mono", monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg);
+  -webkit-font-smoothing: antialiased;
+  /* 等宽字体下数字与长文本不会被压缩换行，超长内容直接裁掉 */
+  font-variant-ligatures: none;
+}
+
+.metrics.term.theme-dark {
+  --bg: #0d1117;
+  --fg: #c9d1d9;
+  --muted: #8b949e;
+  --border: #30363d;
+  --accent: #58a6ff;
+  --card: #161b22;
+  --prompt: #3fb950;
+  --comment: #6e7681;
+  --bar: #3fb950;
+  --bar-bg: #21262d;
+  --cal-0: #161b22;
+  --cal-1: #0e4429;
+  --cal-2: #006d32;
+  --cal-3: #26a641;
+  --cal-4: #39d353;
+}
+
+.metrics.term > section {
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.metrics.term > section + section {
+  margin-top: var(--metrics-gap, 12px);
+}
+
+/* ---- 命令行元素 ---- */
+.term-prompt {
+  color: var(--prompt);
+  font-weight: 600;
+}
+
+.term-comment {
+  color: var(--comment);
+}
+
+.term-head {
+  height: 24px;
+  line-height: 24px;
+  flex: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- base ---- */
+.plugin-base {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 身份区填满剩余空间：高度由插件按 sections 声明，模板不参与计算，
+   用 flex 自适应比写死行高更稳 —— 少一行就居中，多一行就裁掉。 */
+.term-identity {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  overflow: hidden;
+}
+
+/* 命令行：提示符与命令名用不同颜色，$ 沿用其余 partial 的写法 */
+.term-cmd {
+  font-size: 11px;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.term-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-login {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.term-badge {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 5px;
+  vertical-align: 1px;
+}
+
+.term-bio {
+  font-size: 12px;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-meta {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-stats {
+  flex: none;
+  height: 52px;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 2px 16px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--border);
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.term-stats b {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* ---- stacks：用 █ / ░ 画条，不用 div ---- */
+.term-stack-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.term-stack-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.term-stack-name {
+  width: 88px;
+  flex: none;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-stack-bar {
+  flex: none;
+  letter-spacing: -0.5px;
+  color: var(--bar);
+}
+
+/* ░ 用更暗的颜色，形成"槽"的观感 */
+.term-stack-bar .dim {
+  color: var(--bar-bg);
+}
+
+.term-stack-percent {
+  width: 44px;
+  flex: none;
+  text-align: right;
+  color: var(--muted);
+}
+
+/* ---- pinned ---- */
+.term-pinned-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.term-pinned-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.term-pinned-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  height: 16px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.term-pinned-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-pinned-lang,
+.term-pinned-license {
+  flex: none;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.term-pinned-stats {
+  flex: none;
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.term-pinned-desc {
+  height: 14px;
+  line-height: 14px;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-empty {
+  line-height: 20px;
+  font-size: 11px;
+  color: var(--comment);
+}
+
+/* ---- calendar ---- */
+.plugin-calendar {
+  display: flex;
+  flex-direction: column;
+}
+
+.term-cal-head {
+  flex: none;
+  height: 12px;
+  line-height: 12px;
+  font-size: 9px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-cal-grid {
+  flex: none;
+  display: flex;
+}
+
+.term-cal-week {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  margin-right: var(--cal-gap);
+}
+
+.cal-cell {
+  display: block;
+  width: var(--cal-cell);
+  height: var(--cal-cell);
+  margin-bottom: var(--cal-gap);
+  border-radius: 1px;
+  box-sizing: border-box;
+  background: var(--cal-0);
+}
+
+.cal-l0 { background: var(--cal-0); }
+.cal-l1 { background: var(--cal-1); }
+.cal-l2 { background: var(--cal-2); }
+.cal-l3 { background: var(--cal-3); }
+.cal-l4 { background: var(--cal-4); }
+
+.cal-future {
+  background: transparent;
+  border: 1px solid var(--border);
+}
+
+.term-cal-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 14px;
+  font-size: 9px;
+  color: var(--muted);
+  overflow: hidden;
+}
+
+/* 图例格子不参与行间距，否则底部多出一段空白 */
+.term-cal-foot .cal-cell {
+  margin-bottom: 0;
+}
+
+.term-cal-total {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* ---- warnings ---- */
+.plugin-warnings {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid #d29922;
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.plugin-warnings .warning {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- footer ---- */
+.metrics.term footer {
+  height: 24px;
+  line-height: 24px;
+  font-size: 10px;
+  color: var(--comment);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

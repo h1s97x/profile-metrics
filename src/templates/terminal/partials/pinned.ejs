@@ -1,0 +1,24 @@
+<section class="plugin-pinned" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-head">
+    <span class="term-prompt">$</span> ls ~/pinned <span class="term-comment"># <%= data.total %></span>
+  </div>
+  <% if (data.repos.length) { %>
+    <ul class="term-pinned-list">
+      <% for (const repo of data.repos) { %>
+        <li class="term-pinned-row" style="height:<%= data.rowHeight %>px;margin-bottom:<%= 6 %>px">
+          <div class="term-pinned-line">
+            <span class="term-pinned-name"><%= repo.name %></span>
+            <% if (repo.language) { %><span class="term-pinned-lang"><%= repo.language %></span><% } %>
+            <% if (repo.license) { %><span class="term-pinned-license"><%= repo.license %></span><% } %>
+            <span class="term-pinned-stats">★<%= repo.stars %> ⑂<%= repo.forks %></span>
+          </div>
+          <% if (data.description) { %>
+            <div class="term-pinned-desc"><%= repo.description %></div>
+          <% } %>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <div class="term-empty" style="height:<%= 20 %>px">no pinned repositories</div>
+  <% } %>
+</section>

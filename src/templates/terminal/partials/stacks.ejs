@@ -1,0 +1,16 @@
+<% const BAR_WIDTH = 18 %>
+<section class="plugin-stacks" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-head">
+    <span class="term-prompt">$</span> stacks <span class="term-comment"># <%= data.scanned %> repositories</span>
+  </div>
+  <ul class="term-stack-list">
+    <% for (const item of data.stacks) { %>
+      <% const filled = Math.round((item.percent / 100) * BAR_WIDTH) %>
+      <li class="term-stack-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+        <span class="term-stack-name"><%= item.name %></span>
+        <span class="term-stack-bar"><%= "█".repeat(filled) %><span class="dim"><%= "░".repeat(BAR_WIDTH - filled) %></span></span>
+        <span class="term-stack-percent"><%= item.percent.toFixed(1) %>%</span>
+      </li>
+    <% } %>
+  </ul>
+</section>

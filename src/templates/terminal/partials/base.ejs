@@ -1,0 +1,21 @@
+<section class="plugin-base" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-identity">
+    <div class="term-cmd"><span class="term-prompt">$</span> whoami</div>
+    <div class="term-name">
+      <%= data.name %>
+      <span class="term-login">@<%= data.login %></span>
+      <% if (data.verified) { %><span class="term-badge">verified</span><% } %>
+    </div>
+    <% if (data.bio) { %><div class="term-bio"><%= data.bio %></div><% } %>
+    <% if (data.meta) { %>
+      <div class="term-meta"><%= data.meta %><% if (data.joined) { %> · joined <%= data.joined %><% } %></div>
+    <% } %>
+  </div>
+  <% if (data.showStats) { %>
+    <ul class="term-stats">
+      <% for (const stat of data.stats) { %>
+        <li><b><%= stat.value %></b> <%= stat.label %></li>
+      <% } %>
+    </ul>
+  <% } %>
+</section>

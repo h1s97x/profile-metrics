@@ -1,0 +1,30 @@
+<section class="plugin-calendar" style="height:<%= height %>px;padding:<%= 8 %>px;--cal-cell:<%= data.cell %>px;--cal-gap:<%= data.gap %>px">
+  <div class="term-cal-head">
+    <span class="term-prompt">$</span> activity --metric=<%= data.metric %>
+  </div>
+
+  <div class="term-cal-grid" style="height:<%= data.gridHeight %>px">
+    <% for (const cells of data.grid) { %>
+      <div class="term-cal-week">
+        <% for (const item of cells) { %>
+          <% if (item.future) { %>
+            <i class="cal-cell cal-future"></i>
+          <% } else { %>
+            <i class="cal-cell cal-l<%= item.level %>"></i>
+          <% } %>
+        <% } %>
+      </div>
+    <% } %>
+  </div>
+
+  <div class="term-cal-foot">
+    <span>Less</span>
+    <% for (let i = 0; i <= 4; i++) { %>
+      <i class="cal-cell cal-l<%= i %>"></i>
+    <% } %>
+    <span>More</span>
+    <span class="term-cal-total">
+      <%= data.total.toLocaleString("en-US") %> <%= data.metric %> · <%= data.activeDays %> active days
+    </span>
+  </div>
+</section>
