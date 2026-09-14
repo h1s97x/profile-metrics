@@ -4,16 +4,16 @@ import os from "node:os"
 import path from "node:path"
 import { after, describe, test } from "node:test"
 
-import { cleanEnv, parseSetOutput, runCli } from "./helpers.js"
+import { cleanEnv, parseSetOutput, runCli } from "./helpers.ts"
 
 /** 每次跑在独立临时目录，产物不落进仓库 */
-function tempDir() {
+function tempDir(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cnb-metrics-cli-"))
   after(() => fs.rmSync(dir, { recursive: true, force: true }))
   return dir
 }
 
-const svgHeight = svg => Number(/<svg[^>]*\bheight="(\d+)"/.exec(svg)?.[1])
+const svgHeight = (svg: string): number => Number(/<svg[^>]*\bheight="(\d+)"/.exec(svg)?.[1])
 
 describe("CLI：成功路径", () => {
   test("mock 模式渲染全部插件，输出变量与产物一致", () => {

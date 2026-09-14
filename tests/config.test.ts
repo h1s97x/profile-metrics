@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
-import { loadConfig } from "../src/config.js"
-import { LAYOUT } from "../src/renderer.js"
-import { cleanEnv, withEnv } from "./helpers.js"
+import { loadConfig } from "../src/config.ts"
+import { LAYOUT } from "../src/renderer.ts"
+import { cleanEnv, withEnv } from "./helpers.ts"
 
 describe("loadConfig", () => {
   test("未配置时使用默认值", async () => {

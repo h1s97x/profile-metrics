@@ -3,6 +3,18 @@
  * 本地无访问令牌时（或 PLUGIN_MOCK=true）用于验证渲染链路，字段结构与真实 API 一致。
  */
 
+import type {
+  Activities,
+  ActivityCommit,
+  ActivityRepoDetail,
+  Api,
+  ApiUser,
+  Calendar,
+  CalendarEntry,
+  Person,
+  Repo,
+} from "./api.ts"
+
 const DAY = 24 * 60 * 60 * 1000
 /** 未置顶 / 未 star 时接口返回的零值时间，不是 null */
 const ZERO_TIME = "0001-01-01T00:00:00Z"
@@ -31,7 +43,7 @@ const MOCK_AVATAR = "data:image/svg+xml;base64,"
  * 用空串会让卡片固定显示占位图，反而掩盖问题。
  * 但插件必须假设 avatar 为空的情况 —— 见 base 插件的 `toDataUri` 兜底。
  */
-function mockUser(username) {
+function mockUser(username: string): ApiUser {
   return {
     id: "1800000000000000000",
     username,
@@ -59,8 +71,8 @@ function mockUser(username) {
  * - key 为 YYYYMMDD（无连字符）
  * - 只包含有活动的日期，缺失的日期需由插件补零
  */
-function mockCalendar() {
-  const out = {}
+function mockCalendar(): Calendar {
+  const out: Calendar = {}
   const today = new Date()
   for (let i = 364; i >= 0; i--) {
     const date = new Date(today.getTime() - i * DAY)
@@ -69,7 +81,7 @@ function mockCalendar() {
     const active = Math.random() > (weekend ? 0.65 : 0.35)
     if (!active) continue
 
-    const entry = {
+    const entry: CalendarEntry = {
       commit_count: Math.floor(Math.random() * 12),
       pr_count: Math.random() > 0.85 ? 1 : 0,
       issues_count: Math.random() > 0.9 ? 1 : 0,
@@ -79,11 +91,25 @@ function mockCalendar() {
     }
     // 极端情况下所有字段可能随机出 0，那就与「只返回有活动的日期」矛盾，
     // 也会让依赖该语义的断言时好时坏。补一个最小的非零值。
-    if (Object.values(entry).reduce((sum, n) => sum + n, 0) === 0) entry.score = 0.1
+    if (Object.values(entry).reduce<number>((sum, n) => sum + (n ?? 0), 0) === 0) entry.score = 0.1
 
     out[key] = entry
   }
   return out
+}
+
+interface MockRepoOptions {
+  name: string
+  index?: number
+  language?: string
+  color?: string
+  second?: string
+  secondColor?: string
+  stars?: number
+  forks?: number
+  pinned?: boolean
+  stared?: boolean
+  access?: string
 }
 
 /**
@@ -96,7 +122,7 @@ function mockCalendar() {
  * 语言在 `languages` / `second_languages` 对象里（而非 swagger 声明的 `language` 字段），
  * 且可能为空字符串 —— stacks 插件依赖这点做过滤。
  */
-function mockRepo(username, { index = 1, name, language = "", color = "", second = "", secondColor = "", stars = 0, forks = 0, pinned = false, stared = false, access = "Owner" } = {}) {
+function mockRepo(username: string, { index = 1, name, language = "", color = "", second = "", secondColor = "", stars = 0, forks = 0, pinned = false, stared = false, access = "Owner" }: MockRepoOptions): Repo {
   const path = `${username}/${name}`
   const touched = new Date(Date.now() - index * DAY).toISOString()
 
@@ -139,7 +165,7 @@ function mockRepo(username, { index = 1, name, language = "", color = "", second
 }
 
 /** [主语言, 主色, 次语言, 次色, star 数] */
-const REPO_SPECS = [
+const REPO_SPECS: Array<[string, string, string, string, number]> = [
   ["TypeScript", "#3178c6", "JavaScript", "#f1e05a", 12],
   ["Python", "#3572A5", "", "", 8],
   ["Go", "#00ADD8", "Shell", "#89e051", 5],
@@ -152,17 +178,17 @@ const REPO_SPECS = [
   ["", "", "", "", 0],
 ]
 
-const fromSpec = (username, prefix, extra = {}) =>
+const fromSpec = (username: string, prefix: string, extra: { pinned?: boolean; stared?: boolean } = {}): Repo[] =>
   REPO_SPECS.map(([language, color, second, secondColor, stars], index) =>
     mockRepo(username, { index: index + 1, name: `${prefix}-${index + 1}`, language, color, second, secondColor, stars, ...extra }))
 
 /** 用户自己的仓库列表 */
-function mockRepos(username) {
+function mockRepos(username: string): Repo[] {
   return fromSpec(username, "repo")
 }
 
 /** 置顶仓库：数量少，且 pinned / stared 均为 true */
-function mockPinnedRepos(username) {
+function mockPinnedRepos(username: string): Repo[] {
   return fromSpec(username, "pinned", { pinned: true, stared: true }).slice(0, 3)
 }
 
@@ -171,7 +197,7 @@ function mockPinnedRepos(username) {
  * 关键差异：`path` 的 owner 是**别人**，`access` 为 "Unknown" 而非 "Owner" ——
  * 若 mock 里也写成自己的仓库，插件按 path 归属做的判断就会失真。
  */
-function mockStarredRepos(username) {
+function mockStarredRepos(username: string): Repo[] {
   return REPO_SPECS.slice(0, 4).map(([language, color, second, secondColor, stars], index) =>
     mockRepo(`upstream-${index + 1}`, {
       index: index + 1,
@@ -189,7 +215,7 @@ function mockStarredRepos(username) {
  * 意味着做不出 people 插件那种头像墙
  * （除非对每个用户再单独请求一次 /users/{username}，那是 N+1 请求）。
  */
-function mockPeople(prefix, count) {
+function mockPeople(prefix: string, count: number): Person[] {
   return Array.from({ length: count }, (_, index) => ({
     nickname: `${prefix}-${index + 1}`,
     username: `${prefix}-${index + 1}`,
@@ -205,8 +231,8 @@ function mockPeople(prefix, count) {
  * - `commits[].detail` 里**只有 path**，不是完整 commit 对象；`time` 是数字而非时间戳
  * - `repos[].detail` 比 `/repos` 返回的仓库对象少 `web_url` / `access`
  */
-function mockActivities(username) {
-  const detail = index => {
+function mockActivities(username: string): Activities {
+  const detail = (index: number): ActivityRepoDetail => {
     const [language, color] = REPO_SPECS[index]
     const repo = mockRepo(username, { index: index + 1, name: `repo-${index + 1}`, language, color, stars: index })
     // 与真实接口一致：activities 里的仓库详情不含 web_url 与 access
@@ -232,7 +258,7 @@ function mockActivities(username) {
       freeze: false,
     })),
     groups: [],
-    commits: Array.from({ length: 5 }, (_, index) => ({
+    commits: Array.from({ length: 5 }, (_, index): ActivityCommit => ({
       time: index + 1,
       detail: { path: `${username}/repo-1` },
       exposed_repo_path: "",
@@ -246,16 +272,16 @@ function mockActivities(username) {
   }
 }
 
-export function createMockApi() {
+export function createMockApi(): Api {
   return {
     request: async () => null,
-    user: async username => mockUser(username),
+    user: async (username: string) => mockUser(username),
     calendar: async () => mockCalendar(),
-    activities: async username => mockActivities(username),
-    pinnedRepos: async username => mockPinnedRepos(username),
+    activities: async (username: string) => mockActivities(username),
+    pinnedRepos: async (username: string) => mockPinnedRepos(username),
     followers: async () => mockPeople("follower", 5),
     following: async () => mockPeople("following", 3),
-    repos: async username => mockRepos(username),
-    starredRepos: async username => mockStarredRepos(username),
+    repos: async (username: string) => mockRepos(username),
+    starredRepos: async (username: string) => mockStarredRepos(username),
   }
 }

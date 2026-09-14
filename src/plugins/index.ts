@@ -1,19 +1,21 @@
-import base from "./base/index.js"
-import calendar from "./calendar/index.js"
-import pinned from "./pinned/index.js"
-import stacks from "./stacks/index.js"
+import type { Plugin } from "../types.ts"
+
+import base from "./base/index.ts"
+import calendar from "./calendar/index.ts"
+import pinned from "./pinned/index.ts"
+import stacks from "./stacks/index.ts"
 
 /** 插件注册表：新增插件在此登记，并按 PLUGIN_PLUGINS 顺序渲染 */
-export const registry = {
+export const registry: Record<string, Plugin> = {
   base,
   calendar,
   pinned,
   stacks,
 }
 
-export const available = Object.keys(registry)
+export const available: string[] = Object.keys(registry)
 
-export function resolve(names) {
+export function resolve(names: string[]): Plugin[] {
   const unknown = names.filter(name => !(name in registry))
   if (unknown.length) {
     throw new Error(`未知插件: ${unknown.join(", ")}（可用: ${available.join(", ")}）`)
@@ -23,9 +25,8 @@ export function resolve(names) {
 
 /**
  * 加载全部插件（供文档生成等工具使用）。
- * @returns {Array<{name: string, plugin: object}>}
  */
-export async function loadAll() {
+export async function loadAll(): Promise<Array<{ name: string; plugin: Plugin }>> {
   const entries = Object.entries(registry)
   return entries.map(([name, plugin]) => ({ name, plugin }))
 }

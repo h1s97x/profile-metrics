@@ -18,15 +18,16 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 
-import { loadConfig } from "./config.js"
-import { createApi } from "./api.js"
-import { createMockApi } from "./mock.js"
-import * as utils from "./utils.js"
-import { pluginOptions, describeInputs } from "./inputs.js"
-import { resolve, available } from "./plugins/index.js"
-import { renderSvg, renderPartial, listTemplates } from "./renderer.js"
+import { loadConfig } from "./config.ts"
+import { createApi } from "./api.ts"
+import { createMockApi } from "./mock.ts"
+import * as utils from "./utils.ts"
+import { pluginOptions, describeInputs } from "./inputs.ts"
+import { resolve, available } from "./plugins/index.ts"
+import { renderSvg, renderPartial, listTemplates } from "./renderer.ts"
+import type { Section } from "./types.ts"
 
-async function main() {
+async function main(): Promise<void> {
   const config = loadConfig()
 
   if (!config.username) {
@@ -57,8 +58,8 @@ async function main() {
     }),
   )
 
-  const sections = []
-  const warnings = []
+  const sections: Section[] = []
+  const warnings: string[] = []
 
   // 渲染阶段的失败也要隔离：此前只有 prepare 被包在 try 里，
   // 模板写错会让整个程序崩溃，与「单个插件失败不影响整体」的设计不符。
@@ -76,7 +77,7 @@ async function main() {
     try {
       sections.push(await renderPartial({ template: config.template, plugin, data: result.value }))
     } catch (error) {
-      const message = error?.message ?? String(error)
+      const message = error instanceof Error ? error.message : String(error)
       console.error(`[cnb-metrics] 插件 ${plugin.name} 渲染失败: ${message}`)
       warnings.push(`${plugin.name}: ${message}`)
     }
@@ -111,8 +112,9 @@ async function main() {
   console.log(`##[set-output svg_height=${height}]`)
 }
 
-main().catch(error => {
-  console.error(`[cnb-metrics] 失败: ${error.message}`)
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error)
+  console.error(`[cnb-metrics] 失败: ${message}`)
   console.error(`[cnb-metrics] 可用插件: ${available.join(", ")}`)
   process.exit(1)
 })

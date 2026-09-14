@@ -1,11 +1,12 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
-import { describeInputs, pluginOptions } from "../src/inputs.js"
-import { captureConsole } from "./helpers.js"
+import { describeInputs, pluginOptions } from "../src/inputs.ts"
+import type { InputDeclaringPlugin } from "../src/inputs.ts"
+import { captureConsole } from "./helpers.ts"
 
 /** 覆盖四种参数类型，校验逻辑与真实插件一致 */
-const plugin = {
+const plugin: InputDeclaringPlugin = {
   name: "demo",
   inputs: {
     count: { type: "number", default: 3, min: 1, max: 10, description: "数量" },
@@ -85,12 +86,12 @@ describe("pluginOptions", () => {
   })
 
   test("插件名中的非法字符归一为下划线", () => {
-    const dashed = { name: "my-plugin", inputs: { limit: { type: "number", default: 1 } } }
+    const dashed: InputDeclaringPlugin = { name: "my-plugin", inputs: { limit: { type: "number", default: 1 } } }
     assert.equal(pluginOptions(dashed, { PLUGIN_MY_PLUGIN_LIMIT: "4" }).limit, 4)
   })
 
   test("其他插件的同名参数不会串台", () => {
-    const other = { name: "other", inputs: { count: { type: "number", default: 9 } } }
+    const other: InputDeclaringPlugin = { name: "other", inputs: { count: { type: "number", default: 9 } } }
     assert.equal(pluginOptions(plugin, { PLUGIN_OTHER_COUNT: "42" }).count, 3)
     assert.equal(pluginOptions(other, { PLUGIN_OTHER_COUNT: "42" }).count, 42)
   })

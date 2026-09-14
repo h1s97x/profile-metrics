@@ -8,16 +8,24 @@
  * action.yml / 运行时解析 / Web 表单 / README / 校验五处产物）。
  * 差异：上游用 YAML 是因为要在构建期生成静态 action.yml；
  * 我们是 Docker 插件，参数直接由环境变量注入，没有静态声明文件的需求，
- * 因此用 JS 对象，省掉构建步骤和 js-yaml 依赖。
+ * 因此用 TS 对象，省掉构建步骤和 js-yaml 依赖。
  */
+
+import type { InputSpec, Inputs } from "./types.ts"
 
 const TRUE = /^(?:true|on|yes|1)$/i
 const FALSE = /^(?:false|off|no|0)$/i
 
 /** 环境变量名只保留字母数字，其余归一为下划线 */
-const normalize = text => text.toUpperCase().replace(/[^A-Z0-9]/g, "_")
+const normalize = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9]/g, "_")
 
-function coerce(raw, spec, key) {
+/** 声明了 inputs 的插件（用于参数解析与提示） */
+export interface InputDeclaringPlugin {
+  name: string
+  inputs?: Inputs
+}
+
+function coerce(raw: string, spec: InputSpec, key: string): unknown {
   switch (spec.type) {
     case "number": {
       const value = Number(raw)
@@ -36,7 +44,7 @@ function coerce(raw, spec, key) {
   }
 }
 
-function validate(value, spec, key) {
+function validate(value: unknown, spec: InputSpec, key: string): void {
   if (value === undefined || value === null) return
 
   // array 的 values 表示「每个可选元素」，而非「整个数组的取值」——
@@ -44,14 +52,14 @@ function validate(value, spec, key) {
   // sections 这类多选枚举正是这个场景。
   if (Array.isArray(value) && spec.values?.length) {
     for (const item of value) {
-      if (!spec.values.includes(item)) {
+      if (!spec.values.includes(item as string)) {
         throw new Error(`${key} 含有无效项: "${item}"（可选: ${spec.values.join(", ")}）`)
       }
     }
     return
   }
 
-  if (spec.values?.length && !spec.values.includes(value)) {
+  if (spec.values?.length && !spec.values.includes(value as string)) {
     throw new Error(`${key} 取值无效: "${value}"（可选: ${spec.values.join(", ")}）`)
   }
   if (typeof value === "number") {
@@ -65,11 +73,14 @@ function validate(value, spec, key) {
  * @param plugin 插件模块（含 name 与可选 inputs）
  * @param env 环境变量，默认 process.env
  */
-export function pluginOptions(plugin, env = process.env) {
+export function pluginOptions(
+  plugin: InputDeclaringPlugin,
+  env: Record<string, string | undefined> = process.env,
+): Record<string, any> {
   const declared = plugin.inputs ?? {}
   const prefix = `PLUGIN_${normalize(plugin.name)}_`
-  const options = {}
-  const seen = new Set()
+  const options: Record<string, unknown> = {}
+  const seen = new Set<string>()
 
   for (const [name, spec] of Object.entries(declared)) {
     const envKey = prefix + normalize(name)
@@ -93,7 +104,7 @@ export function pluginOptions(plugin, env = process.env) {
 }
 
 /** 列出插件支持的参数（用于错误信息） */
-export function describeInputs(plugin) {
+export function describeInputs(plugin: InputDeclaringPlugin): string[] {
   const prefix = `PLUGIN_${normalize(plugin.name)}_`
   return Object.entries(plugin.inputs ?? {}).map(([name, spec]) =>
     `${prefix}${normalize(name)} (${spec.type ?? "string"}, 默认: ${JSON.stringify(spec.default)})`)

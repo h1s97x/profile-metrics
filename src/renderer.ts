@@ -3,6 +3,8 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import ejs from "ejs"
 
+import type { LayoutSpec, RenderTarget, Section } from "./types.ts"
+
 export const TEMPLATES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "templates")
 
 const GAP = 12
@@ -12,18 +14,29 @@ const WARNING_CHROME = 18
 const WARNING_ROW = 20
 
 /**
- * 画布布局的默认值与取值范围，导出给 config.js 与测试共用 ——
+ * 画布布局的默认值与取值范围，导出给 config.ts 与测试共用 ——
  * 此前这些常量写死在渲染器里，用户调宽卡片后内边距却固定，比例会失衡。
  * 导出而非各自维护，避免「改了默认值忘了改文档/测试」这类漂移。
  */
-export const LAYOUT = {
+export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
   padding: { min: 0, max: 64, default: 16 },
   gap: { min: 0, max: 48, default: GAP },
 }
 
 /** 告警块高度，无告警时为 0 */
-function warningsHeight(warnings) {
+function warningsHeight(warnings: string[]): number {
   return warnings.length ? WARNING_CHROME + warnings.length * WARNING_ROW : 0
+}
+
+export interface RenderSvgOptions {
+  template?: string
+  sections: Section[]
+  width?: number
+  theme?: string
+  footer?: string
+  warnings?: string[]
+  padding?: number
+  gap?: number
 }
 
 /**
@@ -33,12 +46,21 @@ function warningsHeight(warnings) {
  * 这里不引入浏览器，改为「插件声明高度」契约：每个插件导出 height(data)，
  * partial 用内联 style="height:Npx" 保证 HTML 实际高度与声明一致，累加即得精确总高。
  */
-export async function renderSvg({ template = "classic", sections, width = 480, theme = "light", footer = "", warnings = [], padding = LAYOUT.padding.default, gap = LAYOUT.gap.default }) {
+export async function renderSvg({
+  template = "classic",
+  sections,
+  width = 480,
+  theme = "light",
+  footer = "",
+  warnings = [],
+  padding = LAYOUT.padding.default,
+  gap = LAYOUT.gap.default,
+}: RenderSvgOptions): Promise<{ svg: string; height: number }> {
   const dir = path.join(TEMPLATES_DIR, template)
   const style = await fs.readFile(path.join(dir, "style.css"), "utf8")
 
   // 告警块视作一个普通区块参与排布，保证间距计算一致
-  const blocks = [
+  const blocks: Array<{ height: number }> = [
     ...(warnings.length ? [{ height: warningsHeight(warnings) }] : []),
     ...sections,
   ]
@@ -65,6 +87,12 @@ export async function renderSvg({ template = "classic", sections, width = 480, t
   return { svg, height }
 }
 
+export interface RenderPartialOptions<TData = any> {
+  template: string
+  plugin: RenderTarget<TData>
+  data: TData
+}
+
 /**
  * 渲染单个插件片段，返回 html 与其声明高度。
  *
@@ -72,15 +100,19 @@ export async function renderSvg({ template = "classic", sections, width = 480, t
  * 否则插件就得知道自己会被哪些模板渲染，插件与模板直接耦合，
  * 新增模板时要回头改所有插件。
  */
-export async function renderPartial({ template, plugin, data }) {
+export async function renderPartial<TData>({
+  template,
+  plugin,
+  data,
+}: RenderPartialOptions<TData>): Promise<Section<TData> & { name: string; data: TData }> {
   const file = path.join(TEMPLATES_DIR, template, "partials", `${plugin.name}.ejs`)
   const height = Number(plugin.height(data)) || 0
 
-  let html
+  let html: string
   try {
     html = await ejs.renderFile(file, { data, height, plugin }, { async: false })
   } catch (error) {
-    if (error.code === "ENOENT") {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new Error(`模板 "${template}" 未提供 ${plugin.name} 的渲染片段（缺少 partials/${plugin.name}.ejs）`)
     }
     throw error
@@ -89,7 +121,7 @@ export async function renderPartial({ template, plugin, data }) {
   return { name: plugin.name, html, height, data }
 }
 
-export async function listTemplates() {
+export async function listTemplates(): Promise<string[]> {
   const entries = await fs.readdir(TEMPLATES_DIR, { withFileTypes: true })
   return entries.filter(entry => entry.isDirectory()).map(entry => entry.name)
 }

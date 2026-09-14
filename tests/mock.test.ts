@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
-import { createMockApi } from "../src/mock.js"
+import { createMockApi } from "../src/mock.ts"
+import type { Person, Repo } from "../src/api.ts"
 
 /**
  * 锁定 mock 与真实接口的**结构**一致性。
@@ -28,7 +29,7 @@ describe("仓库对象（/repos 与 /pinned-repos、/stared-repos 同构）", ()
     ["repos", () => api.repos(USER)],
     ["pinnedRepos", () => api.pinnedRepos(USER)],
     ["starredRepos", () => api.starredRepos(USER)],
-  ]) {
+  ] as Array<[string, () => Promise<Repo[]>]>) {
     test(`${name} 返回完整仓库字段`, async () => {
       const list = await call()
       assert.ok(Array.isArray(list) && list.length > 0, `${name} 不应为空，否则覆盖不到插件逻辑`)
@@ -39,7 +40,7 @@ describe("仓库对象（/repos 与 /pinned-repos、/stared-repos 同构）", ()
         }
         // 语言是对象而非 swagger 声明的 language 字符串，且可能为空
         assert.equal(typeof repo.languages, "object")
-        assert.ok("language" in repo.languages && "color" in repo.languages)
+        assert.ok(repo.languages && "language" in repo.languages && "color" in repo.languages)
         assert.equal(typeof repo.languages.language, "string")
       }
     })
@@ -49,7 +50,7 @@ describe("仓库对象（/repos 与 /pinned-repos、/stared-repos 同构）", ()
     const [repo, pinned, starred] = await Promise.all([
       api.repos(USER), api.pinnedRepos(USER), api.starredRepos(USER),
     ])
-    const keys = list => Object.keys(list[0]).sort().join(",")
+    const keys = (list: Repo[]) => Object.keys(list[0]).sort().join(",")
     assert.equal(keys(repo), keys(pinned))
     assert.equal(keys(repo), keys(starred))
   })
@@ -58,7 +59,7 @@ describe("仓库对象（/repos 与 /pinned-repos、/stared-repos 同构）", ()
     const list = await api.pinnedRepos(USER)
     assert.ok(list.every(repo => repo.pinned === true))
     // 真实返回里未置顶时 pinned_time 是零值时间，不是 null
-    assert.ok(list.every(repo => /^\d{4}-\d{2}-\d{2}T/.test(repo.pinned_time)))
+    assert.ok(list.every(repo => /^\d{4}-\d{2}-\d{2}T/.test(repo.pinned_time ?? "")))
   })
 
   test("stared-repos 的 owner 是别人，access 不是 Owner", async () => {
@@ -80,7 +81,7 @@ describe("粉丝 / 关注列表", () => {
   for (const [name, call] of [
     ["followers", () => api.followers(USER)],
     ["following", () => api.following(USER)],
-  ]) {
+  ] as Array<[string, () => Promise<Person[]>]>) {
     test(`${name} 结构与真实接口一致`, async () => {
       const list = await call()
       assert.ok(list.length > 0, `${name} 不应为空数组 —— 此前就是空数组，从未被验证`)
@@ -124,10 +125,11 @@ describe("活跃详情", () => {
       assert.deepEqual(Object.keys(item).sort(), [
         "create_at", "detail", "exposed_repo_path", "freeze", "repo_unaccessible", "visibility_level",
       ])
-      assert.ok(!("web_url" in item.detail), "activities 的仓库详情不含 web_url")
-      assert.ok(!("access" in item.detail), "activities 的仓库详情不含 access")
+      const detail = item.detail as Record<string, unknown>
+      assert.ok(!("web_url" in detail), "activities 的仓库详情不含 web_url")
+      assert.ok(!("access" in detail), "activities 的仓库详情不含 access")
       // 其余字段应与 /repos 一致
-      assert.ok("languages" in item.detail && "path" in item.detail)
+      assert.ok("languages" in detail && "path" in detail)
     }
     assert.ok("web_url" in repo)
   })
@@ -146,7 +148,7 @@ describe("用户信息", () => {
     // 但 mock 要能验证头像渲染链路，故固定在内联成功路径上。
     // 插件侧必须自行兜底空值 —— 见 utils.toDataUri
     const user = await api.user(USER)
-    assert.ok(user.avatar.startsWith("data:image/"))
+    assert.ok(user.avatar?.startsWith("data:image/"))
   })
 })
 
@@ -159,8 +161,8 @@ describe("日历", () => {
     for (const [key, value] of Object.entries(calendar)) {
       assert.match(key, /^\d{8}$/)
       // 与真实接口一致：只返回有活动的日期，插件需自行补零
-      const total = value.commit_count + value.pr_count + value.issues_count
-        + value.valid_pr_count + value.valid_cr_count + value.score
+      const total = (value.commit_count ?? 0) + (value.pr_count ?? 0) + (value.issues_count ?? 0)
+        + (value.valid_pr_count ?? 0) + (value.valid_cr_count ?? 0) + (value.score ?? 0)
       assert.ok(total > 0, `${key} 无活动，不应出现在返回里`)
     }
   })

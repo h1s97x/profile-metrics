@@ -11,6 +11,8 @@
  * - swagger 声明的 language 字段不存在，真实结构仍是 languages 对象
  */
 
+import type { Plugin } from "../../types.ts"
+
 const PADDING = 8
 const TITLE_HEIGHT = 24
 const ROW_GAP = 6
@@ -20,7 +22,32 @@ const ROW_HEIGHT_NO_DESC = 18
 const OTHER_COLOR = "#8b949e"
 const EMPTY_HEIGHT = 20
 
-export default {
+export interface PinnedRow {
+  name: string
+  description: string
+  language: string
+  color: string
+  license: string
+  stars: string
+  forks: string
+  issues: number
+}
+
+export interface PinnedData {
+  repos: PinnedRow[]
+  total: number
+  shown: number
+  description: boolean
+  rowHeight: number
+  height: number
+}
+
+interface PinnedOptions {
+  limit: number
+  description: boolean
+}
+
+const pinned: Plugin<PinnedData> = {
   name: "pinned",
 
   inputs: {
@@ -40,13 +67,14 @@ export default {
 
   height: data => data.height,
 
-  async prepare({ api, config, utils, options }) {
+  async prepare({ api, config, utils, options }): Promise<PinnedData> {
+    const { limit, description } = options as PinnedOptions
     const repos = (await api.pinnedRepos(config.username)) ?? []
 
     // 不做重排：置顶顺序是用户手动安排的，按 star 数重排会覆盖掉这个意图
-    const visible = options.limit > 0 ? repos.slice(0, options.limit) : repos
+    const visible = limit > 0 ? repos.slice(0, limit) : repos
 
-    const rows = visible.map(repo => ({
+    const rows: PinnedRow[] = visible.map(repo => ({
       name: repo.name ?? "",
       description: repo.description ?? "",
       language: repo.languages?.language ?? "",
@@ -58,7 +86,7 @@ export default {
       issues: repo.open_issue_count ?? 0,
     }))
 
-    const rowHeight = options.description ? ROW_HEIGHT_WITH_DESC : ROW_HEIGHT_NO_DESC
+    const rowHeight = description ? ROW_HEIGHT_WITH_DESC : ROW_HEIGHT_NO_DESC
     const bodyHeight = rows.length
       ? rows.length * (rowHeight + ROW_GAP)
       : EMPTY_HEIGHT
@@ -67,9 +95,11 @@ export default {
       repos: rows,
       total: repos.length,
       shown: rows.length,
-      description: options.description,
+      description,
       rowHeight,
       height: PADDING * 2 + TITLE_HEIGHT + bodyHeight,
     }
   },
 }
+
+export default pinned

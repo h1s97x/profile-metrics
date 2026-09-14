@@ -3,7 +3,7 @@
  */
 
 /** 数字缩写：1234 -> 1.2k */
-export function formatNumber(value, digits = 1) {
+export function formatNumber(value: unknown, digits = 1): string {
   const n = Number(value)
   if (!Number.isFinite(n)) return "?"
   if (Math.abs(n) < 1000) return String(n)
@@ -17,12 +17,12 @@ export function formatNumber(value, digits = 1) {
   return `${trimZeros(scaled.toFixed(digits))}${units[unit]}`
 }
 
-function trimZeros(text) {
+function trimZeros(text: string): string {
   return text.replace(/\.0+$/, "").replace(/(\.\d*?)0+$/, "$1")
 }
 
 /** YYYY-MM-DD */
-export function formatDate(value) {
+export function formatDate(value: string | number | Date | null | undefined): string {
   const date = value ? new Date(value) : null
   if (!date || Number.isNaN(date.getTime())) return ""
   return date.toISOString().slice(0, 10)
@@ -32,7 +32,7 @@ export function formatDate(value) {
 const MAX_INLINE_BYTES = 256 * 1024
 
 /** 灰底占位头像，避免外链失效或返回非图片内容时破图 */
-const PLACEHOLDER = "data:image/svg+xml;base64,"
+export const PLACEHOLDER = "data:image/svg+xml;base64,"
   + Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96">`
     + `<rect width="96" height="96" fill="#e6e8eb"/>`
@@ -45,7 +45,10 @@ const PLACEHOLDER = "data:image/svg+xml;base64,"
  * 将远程图片转为 base64 data URI，避免 SVG 外链失效与跨域问题。
  * 非图片响应、超限或请求失败时回退占位图，绝不把 HTML 错误页内联进来。
  */
-export async function toDataUri(url, { timeout = 10000, headers = {} } = {}) {
+export async function toDataUri(
+  url: string | null | undefined,
+  { timeout = 10000, headers = {} }: { timeout?: number; headers?: Record<string, string> } = {},
+): Promise<string> {
   if (!url) return PLACEHOLDER
   if (url.startsWith("data:")) return url
   try {
@@ -60,7 +63,8 @@ export async function toDataUri(url, { timeout = 10000, headers = {} } = {}) {
 
     return `data:${type};base64,${buffer.toString("base64")}`
   } catch (error) {
-    console.warn(`[cnb-metrics] 头像内联失败，使用占位图: ${url} (${error.message})`)
+    const message = error instanceof Error ? error.message : String(error)
+    console.warn(`[cnb-metrics] 头像内联失败，使用占位图: ${url} (${message})`)
     return PLACEHOLDER
   }
 }
@@ -76,13 +80,13 @@ const COLOR_PATTERN = /^#[0-9a-fA-F]{3,8}$/
  * 形如 `red;background:url(https://evil/x)` 的值转义后依然是合法的属性内容。
  * 用白名单从源头收窄，比事后转义更可靠。
  */
-export function safeColor(value, fallback = "#8b949e") {
+export function safeColor(value: unknown, fallback = "#8b949e"): string {
   if (typeof value !== "string") return fallback
   const trimmed = value.trim()
   return COLOR_PATTERN.test(trimmed) ? trimmed : fallback
 }
 
 /** 去除空项 */
-export function compact(list) {
-  return list.filter(Boolean)
+export function compact<T>(list: readonly T[]): Array<NonNullable<T>> {
+  return list.filter(Boolean) as Array<NonNullable<T>>
 }

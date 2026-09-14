@@ -3,9 +3,9 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { describe, test } from "node:test"
 
-import { ROOT, runNode } from "./helpers.js"
+import { ROOT, runNode } from "./helpers.ts"
 
-const DOCS = path.join(ROOT, "scripts", "docs.mjs")
+const DOCS = path.join(ROOT, "scripts", "docs.ts")
 
 /** 会被公开发布的文档：TODO 漏在里面等于把未完成状态留给读者 */
 const PUBLIC_DOCS = [
@@ -13,7 +13,7 @@ const PUBLIC_DOCS = [
 ]
 
 describe("文档生成器", () => {
-  // 参数表由 scripts/docs.mjs 从插件 inputs 生成。
+  // 参数表由 scripts/docs.ts 从插件 inputs 生成。
   // 这条用例等价于 npm run docs:check —— 改了 inputs 却忘了跑 npm run docs 时会失败。
   test("插件文档的参数表与 inputs 保持同步", () => {
     const { code, stdout, stderr } = runNode(DOCS, { args: ["--check"] })
@@ -47,7 +47,7 @@ describe("仓库更名后的对外标识保持一致", () => {
   // 更名前的余留最难靠肉眼发现：文档里还写着旧镜像名，页面标题却已经换了。
   // 这里把「对外自称」固化下来 —— 旧名只允许出现在提及上游 lowlighter/metrics 时，
   // 以及输出文件名 cnb-metrics.svg（其前缀本身就含旧名）。
-  const RENAME_FILES = [...PUBLIC_DOCS, "src/plugins/README.md", "src/templates/README.md", "src/index.js"]
+  const RENAME_FILES = [...PUBLIC_DOCS, "src/plugins/README.md", "src/templates/README.md", "src/index.ts"]
 
   test("包名、bin 与默认输出文件名都用新名", async () => {
     const pkg = JSON.parse(await fs.readFile(path.join(ROOT, "package.json"), "utf8"))

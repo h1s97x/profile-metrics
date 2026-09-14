@@ -1,23 +1,28 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
-import * as utils from "../src/utils.js"
-import { pluginOptions } from "../src/inputs.js"
-import { available, registry, resolve } from "../src/plugins/index.js"
-import { listTemplates, renderPartial } from "../src/renderer.js"
-import { dateKey, defaultOptions, makeApi } from "./helpers.js"
+import * as utils from "../src/utils.ts"
+import type { Api, Repo } from "../src/api.ts"
+import { pluginOptions } from "../src/inputs.ts"
+import { available, registry, resolve } from "../src/plugins/index.ts"
+import { listTemplates, renderPartial } from "../src/renderer.ts"
+import type { Plugin } from "../src/types.ts"
+import { dateKey, defaultOptions, makeApi } from "./helpers.ts"
 
 // 顶层 await：describe 回调是同步的，拿不到异步结果；
 // 放在模块顶层，新增模板后用例会自动覆盖，无需改测试。
 const TEMPLATES = await listTemplates()
 
 const config = { username: "someone", width: 480, timeout: 5000 }
-const prepare = (plugin, { api = makeApi(), options = {}, width = 480 } = {}) =>
+const prepare = (
+  plugin: Plugin,
+  { api = makeApi(), options = {}, width = 480 }: { api?: Api; options?: Record<string, unknown>; width?: number } = {},
+) =>
   plugin.prepare({ api, config: { ...config, width }, utils, options: { ...defaultOptions(plugin), ...options } })
 
 describe("pinned 插件", () => {
   const pinned = registry.pinned
-  const repo = (name, { stars = 0, forks = 0, language = "", color = "", license = "MIT", description = "" } = {}) => ({
+  const repo = (name: string, { stars = 0, forks = 0, language = "", color = "", license = "MIT", description = "" }: { stars?: number; forks?: number; language?: string; color?: string; license?: string; description?: string } = {}): Repo => ({
     name,
     path: `u/${name}`,
     description,
@@ -34,7 +39,7 @@ describe("pinned 插件", () => {
     // 置顶顺序是用户手动安排的意图，按 star 数重排会覆盖掉它
     const repos = [repo("first", { stars: 1 }), repo("second", { stars: 99 })]
     const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
-    assert.deepEqual(data.repos.map(item => item.name), ["first", "second"])
+    assert.deepEqual(data.repos.map((item: { name: string }) => item.name), ["first", "second"])
     assert.equal(data.total, 2)
   })
 
@@ -238,7 +243,7 @@ describe("base 插件", () => {
     assert.equal(data.joined, "")
     assert.equal(data.verified, false)
     assert.equal(data.stats.length, 5)
-    assert.deepEqual([...new Set(data.stats.map(stat => stat.value))], ["0"])
+    assert.deepEqual([...new Set(data.stats.map((stat: { value: string }) => stat.value))], ["0"])
   })
 
   test("大数字按缩写展示", async () => {
@@ -264,11 +269,11 @@ describe("calendar 插件", () => {
     // 网格覆盖 14 天，未来日期（本周今天之后）留空，其余全部补零
     const cells = data.grid.flat()
     assert.equal(cells.length, 14)
-    const future = cells.filter(cell => cell.future)
+    const future = cells.filter((cell: { future: boolean }) => cell.future)
     assert.ok(future.length <= 6, `未来日期最多 6 天，收到 ${future.length}`)
-    assert.ok(future.every(cell => cell.value === 0))
-    assert.equal(cells.filter(cell => cell.value === 5).length, 1)
-    assert.ok(cells.every(cell => /^\d{8}$/.test(cell.key)))
+    assert.ok(future.every((cell: { value: number }) => cell.value === 0))
+    assert.equal(cells.filter((cell: { value: number }) => cell.value === 5).length, 1)
+    assert.ok(cells.every((cell: { key: string }) => /^\d{8}$/.test(cell.key)))
   })
 
   test("metric=all 汇总各类活跃", async () => {
@@ -317,7 +322,7 @@ describe("calendar 插件", () => {
 
 describe("stacks 插件", () => {
   const stacks = registry.stacks
-  const repo = (language, color = "#000000", second = "", secondColor = "") => ({
+  const repo = (language: string, color = "#000000", second = "", secondColor = ""): Repo => ({
     name: "repo", path: "u/repo", description: "",
     languages: { language, color },
     second_languages: { language: second, color: secondColor },
@@ -334,20 +339,20 @@ describe("stacks 插件", () => {
 
   test("按仓库数加权统计，过滤空语言", async () => {
     const data = await prepare(stacks, { api: makeApi({ repos: async () => repos }) })
-    assert.deepEqual(data.stacks.map(item => item.name), ["Go", "Python", "Rust", "TypeScript"])
-    assert.deepEqual(data.stacks.map(item => item.count), [2, 1, 0.5, 0.5])
+    assert.deepEqual(data.stacks.map((item: { name: string }) => item.name), ["Go", "Python", "Rust", "TypeScript"])
+    assert.deepEqual(data.stacks.map((item: { count: number }) => item.count), [2, 1, 0.5, 0.5])
     assert.equal(data.scanned, 5)
   })
 
   test("占比之和为 100%", async () => {
     const data = await prepare(stacks, { api: makeApi({ repos: async () => repos }) })
-    const sum = data.stacks.reduce((total, item) => total + item.percent, 0)
+    const sum = data.stacks.reduce((total: number, item: { percent: number }) => total + item.percent, 0)
     assert.ok(Math.abs(sum - 100) < 1e-6, `占比之和为 ${sum}`)
   })
 
   test("超出 limit 的合并为 Other，避免显示条数与实际不符", async () => {
     const data = await prepare(stacks, { api: makeApi({ repos: async () => repos }), options: { limit: 2 } })
-    assert.deepEqual(data.stacks.map(item => item.name), ["Go", "Python", "Other"])
+    assert.deepEqual(data.stacks.map((item: { name: string }) => item.name), ["Go", "Python", "Other"])
     assert.equal(data.stacks[2].count, 1)
   })
 
@@ -356,7 +361,7 @@ describe("stacks 插件", () => {
       api: makeApi({ repos: async () => repos }),
       options: { include_second: false },
     })
-    assert.deepEqual(data.stacks.map(item => item.name), ["Go", "Python"])
+    assert.deepEqual(data.stacks.map((item: { name: string }) => item.name), ["Go", "Python"])
   })
 
   test("语言色非法时回退默认色，不把原值插进 style 属性", async () => {

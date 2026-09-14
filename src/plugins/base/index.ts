@@ -12,6 +12,8 @@
  * 顺序固定（头像 → 昵称 → bio → 统计），但每一块可关。
  */
 
+import type { Plugin } from "../../types.ts"
+
 // 各区块高度：与 partial 内联样式及 style.css 一一对应，改动需同步
 const PADDING = 8
 const HEIGHT = {
@@ -27,7 +29,32 @@ const META_ROW = 21  // 12px/1.45 + 4px 上边距
 
 const SECTIONS = ["avatar", "stats"]
 
-export default {
+export interface BaseStat {
+  label: string
+  value: string
+}
+
+export interface BaseData {
+  name: string
+  login: string
+  avatar: string
+  bio: string
+  meta: string
+  joined: string
+  verified: boolean
+  stats: BaseStat[]
+  showAvatar: boolean
+  showStats: boolean
+  identityHeight: number
+  height: number
+}
+
+interface BaseOptions {
+  inline_avatar: boolean
+  sections: string[]
+}
+
+const base: Plugin<BaseData> = {
   name: "base",
 
   inputs: {
@@ -46,7 +73,8 @@ export default {
 
   height: data => data.height,
 
-  async prepare({ api, config, utils, options }) {
+  async prepare({ api, config, utils, options }): Promise<BaseData> {
+    const { inline_avatar: inlineAvatar, sections: declared } = options as BaseOptions
     const user = await api.user(config.username)
 
     const stats = [
@@ -57,12 +85,13 @@ export default {
       { label: "groups", value: user.group_count ?? 0 },
     ].filter(({ value }) => Number.isFinite(value))
 
-    const avatar = options.inline_avatar
+    // 关闭内联时保留原始地址；接口可能返回空值，兜底空串避免 undefined 进入模板
+    const avatar = inlineAvatar
       ? await utils.toDataUri(user.avatar, { timeout: config.timeout })
-      : user.avatar
+      : user.avatar ?? ""
 
     // 去重保持幂等：`sections: avatar,avatar` 不应重复计高
-    const sections = [...new Set(options.sections)]
+    const sections = [...new Set(declared)]
     const showAvatar = sections.includes("avatar")
     const showStats = sections.includes("stats")
 
@@ -94,3 +123,5 @@ export default {
     }
   },
 }
+
+export default base

@@ -18,6 +18,8 @@
  * - `/repos` 返回的是「用户可见仓库」，数量会大于用户详情里的 public_repo_count
  */
 
+import type { Plugin } from "../../types.ts"
+
 const TITLE_HEIGHT = 24
 const ROW_HEIGHT = 22
 const ROW_GAP = 2
@@ -28,7 +30,34 @@ const SCAN_LIMIT = 300
 // 次语言权重：用到但非主力，按半权重计入
 const SECOND_WEIGHT = 0.5
 
-export default {
+export interface StackRow {
+  name: string
+  weight: number
+  color: string
+  count: number
+  percent: number
+}
+
+export interface StacksData {
+  stacks: StackRow[]
+  total: number
+  scanned: number
+  height: number
+}
+
+interface StacksOptions {
+  limit: number
+  include_second: boolean
+}
+
+/** 排序 / 合并阶段的行：此时还没有算占比 */
+interface WeightedRow {
+  name: string
+  weight: number
+  color: string
+}
+
+const stacks: Plugin<StacksData> = {
   name: "stacks",
 
   inputs: {
@@ -48,14 +77,15 @@ export default {
 
   height: data => data.height,
 
-  async prepare({ api, config, utils, options }) {
+  async prepare({ api, config, utils, options }): Promise<StacksData> {
+    const { limit, include_second: includeSecond } = options as StacksOptions
     const repos = (await api.repos(config.username, { limit: SCAN_LIMIT })) ?? []
 
-    const weights = {}
-    const colors = {}
+    const weights: Record<string, number> = {}
+    const colors: Record<string, string> = {}
     let total = 0
 
-    const add = (name, color, weight) => {
+    const add = (name: string | undefined, color: string | undefined, weight: number): void => {
       if (!name) return
       weights[name] = (weights[name] ?? 0) + weight
       total += weight
@@ -64,21 +94,21 @@ export default {
 
     for (const repo of repos) {
       add(repo.languages?.language, repo.languages?.color, 1)
-      if (options.include_second) {
+      if (includeSecond) {
         add(repo.second_languages?.language, repo.second_languages?.color, SECOND_WEIGHT)
       }
     }
 
-    const sorted = Object.entries(weights)
+    const sorted: WeightedRow[] = Object.entries(weights)
       .map(([name, weight]) => ({ name, weight, color: colors[name] ?? OTHER_COLOR }))
       .sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name))
 
     // 超出 limit 的合并为 Other，避免"显示 8 条但实际有 13 种"的误导
-    let rows = sorted
-    const rest = []
-    if (options.limit > 0 && sorted.length > options.limit) {
-      rows = sorted.slice(0, options.limit)
-      rest.push(...sorted.slice(options.limit))
+    let rows: WeightedRow[] = sorted
+    const rest: WeightedRow[] = []
+    if (limit > 0 && sorted.length > limit) {
+      rows = sorted.slice(0, limit)
+      rest.push(...sorted.slice(limit))
     }
 
     const restWeight = rest.reduce((sum, item) => sum + item.weight, 0)
@@ -86,7 +116,7 @@ export default {
       rows = [...rows, { name: "Other", weight: restWeight, color: OTHER_COLOR }]
     }
 
-    const rowsOut = rows.map(item => ({
+    const rowsOut: StackRow[] = rows.map(item => ({
       ...item,
       // 颜色会插进 style 属性，必须过白名单
       color: utils.safeColor(item.color, OTHER_COLOR),
@@ -102,3 +132,5 @@ export default {
     }
   },
 }
+
+export default stacks

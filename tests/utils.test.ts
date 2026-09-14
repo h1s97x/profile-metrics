@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
-import { compact, formatDate, formatNumber, toDataUri } from "../src/utils.js"
-import { captureConsole, fakeResponse, stubFetch } from "./helpers.js"
+import { compact, formatDate, formatNumber, toDataUri } from "../src/utils.ts"
+import { captureConsole, fakeResponse, stubFetch } from "./helpers.ts"
 
 const PLACEHOLDER_PREFIX = "data:image/svg+xml;base64,"
 

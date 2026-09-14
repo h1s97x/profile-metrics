@@ -1,14 +1,15 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
-import * as utils from "../src/utils.js"
-import { registry } from "../src/plugins/index.js"
-import { listTemplates, renderPartial, renderSvg } from "../src/renderer.js"
-import { makeApi } from "./helpers.js"
+import * as utils from "../src/utils.ts"
+import { registry } from "../src/plugins/index.ts"
+import { listTemplates, renderPartial, renderSvg } from "../src/renderer.ts"
+import type { Plugin } from "../src/types.ts"
+import { makeApi } from "./helpers.ts"
 
 const TEMPLATES = await listTemplates()
 
-const section = (html, height) => ({ html, height })
+const section = (html: string, height: number) => ({ html, height })
 
 describe("listTemplates", () => {
   test("按目录列出可用模板", async () => {
@@ -20,7 +21,7 @@ describe("listTemplates", () => {
 
 describe("模板与插件解耦", () => {
   const plugins = Object.values(registry)
-  const dataFor = async plugin =>
+  const dataFor = async (plugin: Plugin) =>
     plugin.prepare({
       api: makeApi(),
       config: { username: "someone", width: 480, timeout: 5000 },
