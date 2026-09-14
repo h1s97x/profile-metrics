@@ -60,7 +60,7 @@ export async function toDataUri(url, { timeout = 10000, headers = {} } = {}) {
 
     return `data:${type};base64,${buffer.toString("base64")}`
   } catch (error) {
-    console.warn(`[metrics] 头像内联失败，使用占位图: ${url} (${error.message})`)
+    console.warn(`[cnb-metrics] 头像内联失败，使用占位图: ${url} (${error.message})`)
     return PLACEHOLDER
   }
 }

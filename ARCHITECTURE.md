@@ -205,7 +205,7 @@ inputs 声明 ──┬──> 运行时解析与校验（src/inputs.js）
 
 ## 与 lowlighter/metrics 的差异
 
-| 维度 | lowlighter/metrics | metrics for CNB |
+| 维度 | lowlighter/metrics | cnb-metrics |
 | --- | --- | --- |
 | 数据源 | GitHub GraphQL / REST | CNB Open API（仅 REST） |
 | 渲染 | EJS + Puppeteer 实测高度 | 纯 EJS + 高度契约 |

@@ -1,12 +1,12 @@
 {
-  "name": "metrics",
+  "name": "cnb-metrics",
   "version": "0.1.0",
   "private": true,
-  "description": "Generate a CNB profile metrics card as a SVG image, without Puppeteer.",
+  "description": "CNB profile card generator as a SVG image, without Puppeteer.",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "metrics": "src/index.js"
+    "cnb-metrics": "src/index.js"
   },
   "engines": {
     "node": ">=18"

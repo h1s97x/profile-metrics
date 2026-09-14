@@ -85,8 +85,8 @@ export function pluginOptions(plugin, env = process.env) {
   // 拼写错误提示：插件命名空间下出现未声明的参数
   const unexpected = Object.keys(env).filter(key => key.startsWith(prefix) && !seen.has(key))
   if (unexpected.length) {
-    console.warn(`[metrics] 插件 ${plugin.name} 收到未声明的参数，已忽略: ${unexpected.join(", ")}`)
-    console.warn(`[metrics] 插件 ${plugin.name} 支持: ${Object.keys(declared).map(n => prefix + normalize(n)).join(", ") || "（无）"}`)
+    console.warn(`[cnb-metrics] 插件 ${plugin.name} 收到未声明的参数，已忽略: ${unexpected.join(", ")}`)
+    console.warn(`[cnb-metrics] 插件 ${plugin.name} 支持: ${Object.keys(declared).map(n => prefix + normalize(n)).join(", ") || "（无）"}`)
   }
 
   return options

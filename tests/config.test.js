@@ -15,7 +15,7 @@ describe("loadConfig", () => {
       endpoint: "https://api.cnb.cool",
       template: "classic",
       plugins: ["base"],
-      output: "metrics.svg",
+      output: "cnb-metrics.svg",
       theme: "light",
       width: 480,
       padding: LAYOUT.padding.default,

@@ -1,6 +1,6 @@
-/* metrics for CNB — classic template */
+/* cnb-metrics for CNB — classic template */
 
-.metrics {
+.cnb-metrics {
   --bg: #ffffff;
   --fg: #1f2328;
   --muted: #656d76;
@@ -23,7 +23,7 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.metrics.theme-dark {
+.cnb-metrics.theme-dark {
   --bg: #0d1117;
   --fg: #e6edf3;
   --muted: #8b949e;
@@ -38,15 +38,15 @@
   --cal-4: #39d353;
 }
 
-.metrics > section {
+.cnb-metrics > section {
   box-sizing: border-box;
   background: var(--bg);
   overflow: hidden;
 }
 
 /* 区块间距由渲染器注入，与高度计算用的是同一个值 */
-.metrics > section + section {
-  margin-top: var(--metrics-gap, 12px);
+.cnb-metrics > section + section {
+  margin-top: var(--cnb-metrics-gap, 12px);
 }
 
 /* ---- stacks ---- */

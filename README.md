@@ -1,4 +1,4 @@
-# metrics
+# cnb-metrics
 
 生成 CNB 个人 Profile 数据卡片（SVG）的流水线插件，思路源自
 [lowlighter/metrics](https://github.com/lowlighter/metrics)，针对 CNB Open API 重写。
@@ -7,16 +7,16 @@
 main:
   "crontab: 0 0 * * *":
     - stages:
-        - name: metrics
-          image: docker.cnb.cool/<group>/metrics:latest
+        - name: cnb-metrics
+          image: docker.cnb.cool/<group>/cnb-metrics:latest
           settings:
             username: h1s97x
             plugins: base, calendar, stacks
 ```
 
-> **命名约定**：仓库 / 镜像 / 目录统一叫 `metrics`（在 CNB 内由 `<group>/metrics` 区分，无需前缀）。
-> 需要与外部区分时（文档、issue、生成的图片内）写作 **metrics for CNB**，
-> 提及上游时写全称 `lowlighter/metrics`。
+> **命名约定**：仓库 / 镜像 / 目录统一叫 `cnb-metrics`（全称即完整标识，
+> 在 CNB 内写作 `<group>/cnb-metrics`），因此不需要任何前缀式的区分写法。
+> 提及上游时仍写全称 `lowlighter/metrics`，以免混淆。
 
 ## 目录
 
@@ -44,10 +44,10 @@ main:
 ```yaml
 main:
   "crontab: 0 0 * * *":
-    - name: generate metrics
+    - name: generate cnb-metrics
       stages:
-        - name: metrics
-          image: docker.cnb.cool/<group>/metrics:latest
+        - name: cnb-metrics
+          image: docker.cnb.cool/<group>/cnb-metrics:latest
           settings:
             username: h1s97x
             template: classic
@@ -56,20 +56,20 @@ main:
             calendar_metric: score
             stacks_limit: 6
             theme: dark
-            output: metrics.svg
+            output: cnb-metrics.svg
         - name: commit and push
           script: |
             git config user.name cnb
             git config user.email cnb@cnb.cool
-            git add metrics.svg
-            git diff --quiet --cached || git commit -m "chore: update metrics"
+            git add cnb-metrics.svg
+            git diff --quiet --cached || git commit -m "chore: update cnb-metrics"
             git push
 ```
 
 然后在仓库 README 里引用：
 
 ```markdown
-![metrics](./metrics.svg)
+![cnb-metrics](./cnb-metrics.svg)
 ```
 
 要点：
@@ -89,7 +89,7 @@ main:
 | `token` | string | `CNB_TOKEN` | 访问令牌，流水线内置临时令牌即可 |
 | `template` | string | `classic` | 模板名，`classic` / `terminal` |
 | `plugins` | 数组 | `base` | 插件列表，逗号分隔 |
-| `output` | string | `metrics.svg` | 输出文件（相对工作区） |
+| `output` | string | `cnb-metrics.svg` | 输出文件（相对工作区） |
 | `theme` | string | `light` | `light` / `dark` |
 | `width` | number | `480` | 画布宽度 |
 | `padding` | number | `16` | 画布内边距（0–64） |
@@ -121,8 +121,8 @@ settings:
 出现未声明的参数（拼写错误）**打印警告并忽略**，不会静默生效：
 
 ```
-[metrics] 插件 calendar 失败: calendar.metric 取值无效: "bogus"（可选: commits, pr, issues, score, all）
-[metrics] calendar 参数: PLUGIN_CALENDAR_LIMIT (number, 默认: 0); PLUGIN_CALENDAR_METRIC (string, 默认: "commits")
+[cnb-metrics] 插件 calendar 失败: calendar.metric 取值无效: "bogus"（可选: commits, pr, issues, score, all）
+[cnb-metrics] calendar 参数: PLUGIN_CALENDAR_LIMIT (number, 默认: 0); PLUGIN_CALENDAR_METRIC (string, 默认: "commits")
 ```
 
 ## 输出变量
@@ -136,8 +136,8 @@ settings:
 | `svg_height` | 画布高度（按插件声明高度累加得出） |
 
 ```yaml
-- name: metrics
-  image: docker.cnb.cool/<group>/metrics:latest
+- name: cnb-metrics
+  image: docker.cnb.cool/<group>/cnb-metrics:latest
   settings:
     username: h1s97x
   exports:
@@ -264,20 +264,20 @@ export const registry = { base, calendar, repositories }
 npm install
 
 # 无令牌调试（mock 数据）
-PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true PLUGIN_OUTPUT=./metrics.svg node src/index.js
+PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.js
 
 # 指定插件与参数
 PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true \
   PLUGIN_PLUGINS=base,calendar PLUGIN_CALENDAR_LIMIT=26 \
-  PLUGIN_OUTPUT=./metrics.svg node src/index.js
+  PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.js
 
 # 真实数据（需要访问令牌）
 CNB_TOKEN=<your-token> PLUGIN_USERNAME=h1s97x node src/index.js
 
 # 镜像测试
-docker build -t metrics .
+docker build -t cnb-metrics .
 docker run --rm -e PLUGIN_USERNAME=h1s97x -e PLUGIN_MOCK=true \
-  -v $(pwd):/workspace -w /workspace metrics
+  -v $(pwd):/workspace -w /workspace cnb-metrics
 ```
 
 新增 mock 数据源时注意与真实接口保持一致，否则本地调试通过、线上却出错。
@@ -303,7 +303,7 @@ npm test
 **匿名调用返回 401**
 
 ```
-[metrics] 未检测到 CNB_TOKEN，调用 Open API 将返回 401
+[cnb-metrics] 未检测到 CNB_TOKEN，调用 Open API 将返回 401
 ```
 
 CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；

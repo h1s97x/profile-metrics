@@ -1,6 +1,6 @@
-/* metrics for CNB — terminal template */
+/* cnb-metrics for CNB — terminal template */
 
-.metrics.term {
+.cnb-metrics.term {
   --bg: #ffffff;
   --fg: #1f2328;
   --muted: #656d76;
@@ -30,7 +30,7 @@
   font-variant-ligatures: none;
 }
 
-.metrics.term.theme-dark {
+.cnb-metrics.term.theme-dark {
   --bg: #0d1117;
   --fg: #c9d1d9;
   --muted: #8b949e;
@@ -48,13 +48,13 @@
   --cal-4: #39d353;
 }
 
-.metrics.term > section {
+.cnb-metrics.term > section {
   box-sizing: border-box;
   overflow: hidden;
 }
 
-.metrics.term > section + section {
-  margin-top: var(--metrics-gap, 12px);
+.cnb-metrics.term > section + section {
+  margin-top: var(--cnb-metrics-gap, 12px);
 }
 
 /* ---- 命令行元素 ---- */
@@ -365,7 +365,7 @@
 }
 
 /* ---- footer ---- */
-.metrics.term footer {
+.cnb-metrics.term footer {
   height: 24px;
   line-height: 24px;
   font-size: 10px;

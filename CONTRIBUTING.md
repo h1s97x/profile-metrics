@@ -13,7 +13,7 @@
 
 ```bash
 git clone <repo>
-cd metrics
+cd cnb-metrics
 npm install
 ```
 
@@ -23,13 +23,13 @@ npm install
 
 ```bash
 # 用假数据渲染
-PLUGIN_USERNAME=someone PLUGIN_MOCK=true PLUGIN_OUTPUT=./metrics.svg node src/index.js
+PLUGIN_USERNAME=someone PLUGIN_MOCK=true PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.js
 
 # 指定插件与参数
 PLUGIN_USERNAME=someone PLUGIN_MOCK=true \
   PLUGIN_PLUGINS=base,calendar,stacks \
   PLUGIN_STACKS_LIMIT=5 \
-  PLUGIN_OUTPUT=./metrics.svg node src/index.js
+  PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.js
 ```
 
 涉及真实接口的改动需要访问令牌（CNB Open API 必须鉴权）：
@@ -68,7 +68,7 @@ curl -s -H "accept: application/json" -H "Authorization: Bearer $CNB_TOKEN" \
 建议顺带验证产物合法：
 
 ```bash
-python3 -c "import xml.dom.minidom as m; m.parse('metrics.svg')"
+python3 -c "import xml.dom.minidom as m; m.parse('cnb-metrics.svg')"
 ```
 
 ## 测试

@@ -76,7 +76,7 @@ export function loadConfig() {
     endpoint: process.env.CNB_API_ENDPOINT || "https://api.cnb.cool",
     template: string("PLUGIN_TEMPLATE", "classic"),
     plugins: array("PLUGIN_PLUGINS", ["base"]),
-    output: string("PLUGIN_OUTPUT", "metrics.svg"),
+    output: string("PLUGIN_OUTPUT", "cnb-metrics.svg"),
     theme: string("PLUGIN_THEME", "light"),
     width: number("PLUGIN_WIDTH", 480),
     // 画布布局。此前写死在渲染器里，卡片调宽后内边距却固定，比例会失衡。

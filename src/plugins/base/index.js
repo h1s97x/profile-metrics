@@ -5,7 +5,7 @@
  * 可用字段：nickname/username/avatar/bio/company/location/site/created_at/
  *          follower_count/follow_count/repo_count/public_repo_count/stars_count/group_count/verified
  *
- * 注意：上游 metrics 的 base 依赖 GraphQL 一次拿全，CNB 侧该接口已包含所需统计，无需额外请求。
+ * 注意：上游 lowlighter/metrics 的 base 依赖 GraphQL 一次拿全，CNB 侧该接口已包含所需统计，无需额外请求。
  *
  * 上游的 base 拆成 header / repositories 等多个片段，由 core 的 config_order 决定顺序与启用；
  * 我们不引入 core，改为插件内用 `sections` 参数控制 ——
