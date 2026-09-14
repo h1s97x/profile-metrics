@@ -4,7 +4,7 @@
 
 ```
 src/plugins/<name>/
-├── index.js     插件实现
+├── index.ts     插件实现
 └── README.md    文档（参数表由 npm run docs 生成）
 ```
 
@@ -21,12 +21,12 @@ src/plugins/<name>/
 
 ## 登记新插件
 
-在 [`index.js`](./index.js) 的 `registry` 中注册：
+在 [`index.ts`](./index.ts) 的 `registry` 中注册：
 
-```js
-import repositories from "./repositories/index.js"
+```ts
+import repositories from "./repositories/index.ts"
 
-export const registry = { base, calendar, stacks, repositories }
+export const registry: Record<string, Plugin> = { base, calendar, pinned, stacks, repositories }
 ```
 
 键名即插件名，同时决定：
@@ -34,7 +34,7 @@ export const registry = { base, calendar, stacks, repositories }
 - 参数前缀：`PLUGIN_<NAME>_<KEY>`
 - 模板片段：`src/templates/<template>/partials/<name>.ejs`
 
-登记后请在 `tests/plugins.test.js` 补用例：取数逻辑、边界（空数据 / 非法参数）、
+登记后请在 `tests/plugins.test.ts` 补用例：取数逻辑、边界（空数据 / 非法参数）、
 以及模板是否提供了该插件的片段。
 
 ## 插件接口
@@ -72,7 +72,7 @@ export const registry = { base, calendar, stacks, repositories }
 partial 必须显式写死高度（`style="height:Npx"`）且与 `height(data)` 一致，
 否则会出现空白或裁切。
 
-`tests/plugins.test.js` 会逐插件比对这两个值，改布局常量时这里会立即失败 ——
+`tests/plugins.test.ts` 会逐插件比对这两个值，改布局常量时这里会立即失败 ——
 高度不符只表现为空白或裁切，靠肉眼看不出来。
 
 ## 文档维护

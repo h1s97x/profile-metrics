@@ -46,7 +46,7 @@
 
 ## 参数
 
-从 `src/plugins/calendar/index.js` 的 `inputs` 自动生成，请勿手改本表格：
+从 `src/plugins/calendar/index.ts` 的 `inputs` 自动生成，请勿手改本表格：
 
 <!--options-->
 

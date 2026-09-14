@@ -9,7 +9,10 @@
 
 ## 开发环境
 
-需要 Node.js >= 18（用到原生 `fetch` 与 `AbortSignal.timeout`）。
+需要 Node.js >= 22.18。源码是 TypeScript，但**没有构建步骤** ——
+Node 原生支持类型剥离，`node src/index.ts` 可直接运行；类型检查用
+`npm run typecheck`（`tsc --noEmit`），它同时会保证代码只使用可剥离的语法。
+（运行时还用到原生 `fetch` 与 `AbortSignal.timeout`。）
 
 ```bash
 git clone <repo>
@@ -23,19 +26,19 @@ npm install
 
 ```bash
 # 用假数据渲染
-PLUGIN_USERNAME=someone PLUGIN_MOCK=true PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.js
+PLUGIN_USERNAME=someone PLUGIN_MOCK=true PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.ts
 
 # 指定插件与参数
 PLUGIN_USERNAME=someone PLUGIN_MOCK=true \
   PLUGIN_PLUGINS=base,calendar,stacks \
   PLUGIN_STACKS_LIMIT=5 \
-  PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.js
+  PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.ts
 ```
 
 涉及真实接口的改动需要访问令牌（CNB Open API 必须鉴权）：
 
 ```bash
-CNB_TOKEN=<your-token> PLUGIN_USERNAME=someone node src/index.js
+CNB_TOKEN=<your-token> PLUGIN_USERNAME=someone node src/index.ts
 ```
 
 ### 令牌需要什么权限
@@ -82,19 +85,19 @@ npm test
 
 ```
 tests/
-├── helpers.js      环境隔离、console 捕获、子进程调用等辅助
-├── utils.test.js   工具函数（数字缩写 / 日期 / 头像内联）
-├── config.test.js  全局参数解析与回落
-├── inputs.test.js  插件参数的类型、枚举、范围与拼写检查
-├── plugins.test.js 各插件取数逻辑 + 高度契约
-├── renderer.test.js 渲染与高度累加、HTML 转义
-├── cli.test.js     端到端：子进程跑 src/index.js
-└── docs.test.js    参数表与 inputs 是否同步
+├── helpers.ts      环境隔离、console 捕获、子进程调用等辅助
+├── utils.test.ts   工具函数（数字缩写 / 日期 / 头像内联）
+├── config.test.ts  全局参数解析与回落
+├── inputs.test.ts  插件参数的类型、枚举、范围与拼写检查
+├── plugins.test.ts 各插件取数逻辑 + 高度契约
+├── renderer.test.ts 渲染与高度累加、HTML 转义
+├── cli.test.ts     端到端：子进程跑 src/index.ts
+└── docs.test.ts    参数表与 inputs 是否同步
 ```
 
 几条约定：
 
-- **不访问网络。** 一律用 `src/mock.js` 或 `makeApi()` 覆盖的假数据源，
+- **不访问网络。** 一律用 `src/mock.ts` 或 `makeApi()` 覆盖的假数据源，
   保证离线可跑、结果稳定。
 - **端到端用例以子进程运行。** 插件入口读的是环境变量，
   只有真起一个进程才能覆盖参数注入、退出码与 `##[set-output]`。
@@ -106,6 +109,7 @@ tests/
 
 ```bash
 npm test             # 单元测试 + 端到端测试
+npm run typecheck    # 类型检查（tsc --noEmit）
 npm run docs:check   # 文档参数表是否过期
 ```
 
@@ -120,12 +124,13 @@ npm run docs          # 重新生成参数表
 
 ## CI 会跑什么
 
-推送与 PR 都会触发 [`.cnb.yml`](./.cnb.yml) 中的两项检查；
+推送与 PR 都会触发 [`.cnb.yml`](./.cnb.yml) 中的三项检查；
 推送时检查通过后才会发布镜像。
 
 | 检查 | 作用 | 本地复现 |
 | --- | --- | --- |
 | `docs check` | 参数表是否与 `inputs` 同步 | `npm run docs:check` |
+| `typecheck` | 类型是否正确 | `npm run typecheck` |
 | `test` | 单元测试 + 端到端渲染（mock 数据） | `npm test` |
 
 **注意**：插件失败默认被隔离（只渲染告警块、不影响其他插件、退出码仍为 0），
@@ -134,12 +139,12 @@ npm run docs          # 重新生成参数表
 
 ## 新增插件
 
-1. 建目录 `src/plugins/<name>/`，含 `index.js` 与 `README.md`
-2. 在 `src/plugins/index.js` 的 `registry` 注册
+1. 建目录 `src/plugins/<name>/`，含 `index.ts` 与 `README.md`
+2. 在 `src/plugins/index.ts` 的 `registry` 注册
 3. 建模板片段 `src/templates/classic/partials/<name>.ejs`
 4. 在插件 README 中放入 `<!--options-->` / `<!--/options-->` 标记，然后 `npm run docs`
 5. 在 `src/plugins/README.md` 的插件表中登记
-6. 在 `tests/plugins.test.js` 补用例：取数逻辑、边界（空数据 / 非法参数）、
+6. 在 `tests/plugins.test.ts` 补用例：取数逻辑、边界（空数据 / 非法参数）、
    partial 是否提供了该插件的片段
 
 插件接口与约定见 [插件总览](./src/plugins/README.md)，
@@ -154,7 +159,7 @@ npm run docs          # 重新生成参数表
 - `height(data)` 的计算覆盖了所有行高、间距与内边距
 - partial 上写了 `style="height:Npx"`，没有用 `auto`
 
-**新增 mock 数据要与真实接口一致。** `src/mock.js` 用于无令牌调试，
+**新增 mock 数据要与真实接口一致。** `src/mock.ts` 用于无令牌调试，
 若与真实返回结构不符，会出现"本地正常、线上报错"。例如日历的 key 是 `YYYYMMDD`
 且只返回有活动的日期，mock 也遵循了这一点。
 
@@ -197,7 +202,8 @@ chore: 更新依赖
 
 ## 代码风格
 
-延续现有代码的写法即可：ESM、2 空格缩进、不加分号。
+延续现有代码的写法即可：TypeScript（仅使用可被类型剥离的语法，不用 enum /
+namespace / 参数属性）、ESM、2 空格缩进、不加分号。相对导入需带 `.ts` 扩展名。
 注释用中文，重点解释**为什么**而非是什么 —— 尤其是那些踩过坑的地方。
 
 ## 提问与讨论

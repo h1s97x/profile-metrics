@@ -201,9 +201,9 @@ settings:
 | `utils` | `formatNumber` / `formatDate` / `toDataUri` / `compact` |
 | `options` | 本插件参数（已按 `inputs` 解析并校验） |
 
-以尚未实现的 `repositories` 插件为例（`src/plugins/repositories.js`）：
+以尚未实现的 `repositories` 插件为例（`src/plugins/repositories/index.ts`）：
 
-```js
+```ts
 const ROW_HEIGHT = 20
 
 export default {
@@ -242,10 +242,10 @@ export default {
 </section>
 ```
 
-最后在 `src/plugins/index.js` 注册：
+最后在 `src/plugins/index.ts` 注册：
 
-```js
-import repositories from "./repositories.js"
+```ts
+import repositories from "./repositories/index.ts"
 
 export const registry = { base, calendar, repositories }
 ```
@@ -264,15 +264,15 @@ export const registry = { base, calendar, repositories }
 npm install
 
 # 无令牌调试（mock 数据）
-PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.js
+PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.ts
 
 # 指定插件与参数
 PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true \
   PLUGIN_PLUGINS=base,calendar PLUGIN_CALENDAR_LIMIT=26 \
-  PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.js
+  PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.ts
 
 # 真实数据（需要访问令牌）
-CNB_TOKEN=<your-token> PLUGIN_USERNAME=h1s97x node src/index.js
+CNB_TOKEN=<your-token> PLUGIN_USERNAME=h1s97x node src/index.ts
 
 # 镜像测试
 docker build -t cnb-metrics .
@@ -281,7 +281,7 @@ docker run --rm -e PLUGIN_USERNAME=h1s97x -e PLUGIN_MOCK=true \
 ```
 
 新增 mock 数据源时注意与真实接口保持一致，否则本地调试通过、线上却出错。
-例如日历接口的 key 是 `YYYYMMDD` 且只返回有活动的日期，`src/mock.js` 也遵循了这一点。
+例如日历接口的 key 是 `YYYYMMDD` 且只返回有活动的日期，`src/mock.ts` 也遵循了这一点。
 
 ## 测试
 
@@ -292,7 +292,7 @@ npm test
 用 Node 内置 test runner（`node:test`），无额外依赖，也不需要令牌：
 
 - 单元测试覆盖参数解析、工具函数、渲染器与各插件的取数逻辑
-- 端到端用例以子进程跑 `src/index.js`（mock 数据），校验产物、输出变量与失败隔离
+- 端到端用例以子进程跑 `src/index.ts`（mock 数据），校验产物、输出变量与失败隔离
 - 其中「高度契约」用例会比对插件声明高度与 partial 实际写死的高度，
   这是本项目最容易改坏、也最难在本地肉眼发现的地方
 
@@ -371,7 +371,7 @@ CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；
   `time` 是数字而非时间戳；
   `repos[].detail` 比 `/repos` 返回的仓库对象少 `web_url` 与 `access`。
 
-上述结论已固化为断言，见 `tests/mock.test.js`。改 mock 前请先重新核对接口。
+上述结论已固化为断言，见 `tests/mock.test.ts`。改 mock 前请先重新核对接口。
 
 ## 许可
 

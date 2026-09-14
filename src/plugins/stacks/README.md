@@ -53,7 +53,7 @@ CNB 只提供主/次语言的**名称与颜色**，没有字节数，也没有 L
 
 ## 参数
 
-从 `src/plugins/stacks/index.js` 的 `inputs` 自动生成，请勿手改本表格：
+从 `src/plugins/stacks/index.ts` 的 `inputs` 自动生成，请勿手改本表格：
 
 <!--options-->
 
