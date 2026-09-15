@@ -1,0 +1,197 @@
+# 03 · 核心模块
+
+本章覆盖 `src/index.ts`（入口编排）、`src/types.ts`（共享类型）与 `src/utils.ts`（通用工具）。
+参数解析见 [04 · 参数系统](./04-configuration.md)，数据获取见 [05 · 数据层](./05-data-layer.md)，
+渲染见 [06 · 渲染层](./06-renderer.md)。
+
+---
+
+## `src/index.ts` —— 主流程入口
+
+插件的 `bin` 入口（`"bin": { "cnb-metrics": "src/index.ts" }`），也是 Docker 镜像的 `ENTRYPOINT`。
+
+### `main(): Promise<void>`
+
+编排全流程，步骤如下：
+
+| # | 步骤 | 关键调用 | 失败行为 |
+| --- | --- | --- | --- |
+| 1 | 解析全局参数 | `loadConfig()` | — |
+| 2 | 校验 `username` | — | 抛错：`缺少参数 username：请在 settings 中指定，或使用 CNB 内置变量` |
+| 3 | 校验模板 | `listTemplates()` | 抛错：`未知模板 "<name>"（可用: ...）` |
+| 4 | 解析插件 | `resolve(config.plugins)` | 抛错：`未知插件: ...（可用: ...）` |
+| 5 | 构造数据源 | `config.mock ? createMockApi() : createApi({...})` | 无令牌时打印 warn |
+| 6 | 并发取数 | `Promise.allSettled(plugins.map(...))` | 单插件失败 → warning |
+| 7 | 顺序渲染 | `renderPartial({ template, plugin, data })` | 单插件失败 → warning |
+| 8 | 校验有可渲染区块 | — | 抛错：`没有可渲染的插件（已尝试: ...）` |
+| 9 | 渲染 SVG 外壳 | `renderSvg({...})` | — |
+| 10 | 写文件 | `fs.mkdir` + `fs.writeFile` | — |
+| 11 | 输出流水线变量 | `##[set-output ...]` | — |
+
+### 顶层错误兜底
+
+```typescript
+115:120:src/index.ts
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error)
+  console.error(`[cnb-metrics] 失败: ${message}`)
+  console.error(`[cnb-metrics] 可用插件: ${available.join(", ")}`)
+  process.exit(1)
+})
+```
+
+### 页脚文本
+
+```typescript
+90:90:src/index.ts
+  const footer = `Last updated ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC · cnb-metrics for CNB`
+```
+
+### 输出变量
+
+以 `##[set-output key=value]` 打印，配合流水线 `exports` 导出为环境变量（详见 [11 · 运行与部署](./11-run-and-deploy.md)）：
+
+| 变量 | 含义 |
+| --- | --- |
+| `svg_path` | 输出文件路径（同 `output` 参数） |
+| `svg_width` | 画布宽度 |
+| `svg_height` | 画布高度（按插件声明高度累加得出） |
+
+---
+
+## `src/types.ts` —— 共享类型
+
+**只含类型、不含运行时代码**。各模块用 `import type` 引用，因此不会引入运行时循环依赖，
+也不影响 Node 的类型剥离。
+
+### 类型清单
+
+| 类型 | 说明 |
+| --- | --- |
+| `Config` | 全局参数解析结果（`username` / `token` / `endpoint` / `template` / `plugins` / `output` / `theme` / `width` / `padding` / `gap` / `mock` / `timeout`） |
+| `PluginConfig` | `Pick<Config, "username" \| "width" \| "timeout">`，即 `prepare` 实际依赖的字段；测试里无需构造 token / plugins 等无关字段 |
+| `InputType` | `"string" \| "number" \| "boolean" \| "array"` |
+| `InputSpec` | 插件参数声明：`type` / `default` / `values` / `min` / `max` / `description` |
+| `Inputs` | `Record<string, InputSpec>` |
+| `LayoutSpec` | 布局参数区间 `{ min, max, default }` |
+| `RenderTarget<TData>` | 渲染所需最小契约：`{ name, height(data) }` —— **渲染层只依赖这个接口，不认识具体插件** |
+| `PluginContext` | `prepare` 的入参：`{ api, config, utils, options }` |
+| `Plugin<TData>` | 插件契约：`extends RenderTarget`，加 `inputs?` 与 `prepare()` |
+| `Section<TData>` | 渲染产物：`{ html, height, name?, data? }` |
+
+### 关键定义
+
+```typescript
+55:73:src/types.ts
+/** 渲染所需的最小插件契约：名字 + 声明高度 */
+export interface RenderTarget<TData = any> {
+  name: string
+  height(data: TData): number
+}
+
+export interface PluginContext {
+  api: Api
+  config: PluginConfig
+  utils: typeof Utils
+  options: Record<string, any>
+}
+
+/** 一个插件：自描述参数 + 取数 + 声明高度 */
+export interface Plugin<TData = any> extends RenderTarget<TData> {
+  name: string
+  inputs?: Inputs
+  prepare(context: PluginContext): Promise<TData>
+}
+```
+
+> `InputSpec.values` 对 `array` 类型的语义是「**每个可选元素**」，而非「整个数组的取值」——
+> 后者等价于 `values.includes(数组)`，永远为 `false`。`base.sections` 这类多选枚举正是这个场景。
+
+---
+
+## `src/utils.ts` —— 通用工具
+
+以 `* as utils` 整体注入插件上下文，插件可直接调用。
+
+### 函数一览
+
+| 函数 | 签名 | 说明 |
+| --- | --- | --- |
+| `formatNumber` | `(value: unknown, digits = 1) => string` | 数字缩写：`1234 → "1.2k"`，单位 `k / M / B`；非数字返回 `"?"`（不返回 NaN） |
+| `formatDate` | `(value: string \| number \| Date \| null \| undefined) => string` | 转 `YYYY-MM-DD`；非法输入返回空串（避免模板里出现 `Invalid Date`） |
+| `toDataUri` | `(url, { timeout = 10000, headers = {} }) => Promise<string>` | 远程图片转 base64 data URI；失败回退占位图 |
+| `safeColor` | `(value: unknown, fallback = "#8b949e") => string` | CSS 颜色白名单校验 |
+| `compact` | `<T>(list: readonly T[]) => Array<NonNullable<T>>` | 去除空项 |
+| `PLACEHOLDER`（常量） | `string` | 灰底占位头像的 data URI |
+
+### `formatNumber`
+
+```typescript
+6:18:src/utils.ts
+export function formatNumber(value: unknown, digits = 1): string {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return "?"
+  if (Math.abs(n) < 1000) return String(n)
+  const units = ["k", "M", "B"]
+  let unit = -1
+  let scaled = n
+  while (Math.abs(scaled) >= 1000 && unit < units.length - 1) {
+    scaled /= 1000
+    unit++
+  }
+  return `${trimZeros(scaled.toFixed(digits))}${units[unit]}`
+}
+```
+
+`trimZeros` 负责去掉尾零：`1.0k → 1k`、`1.50k → 1.5k`。
+
+### `toDataUri`
+
+把头像内联进 SVG，避免外链失效与跨域问题。四道防线：
+
+1. 空地址 → 占位图
+2. `data:` 开头 → 原样返回（mock 头像走这条路，因此离线也不会发请求）
+3. `content-type` 非 `image/*` → 占位图（历史上曾误把 190KB 的 HTML 登录页内联进产物）
+4. 体积 > 256KB（`MAX_INLINE_BYTES`）→ 占位图
+
+任何异常都被捕获并回退，**绝不抛出**，也绝不把 HTML 错误页内联进 SVG。
+
+### `safeColor`
+
+```typescript
+72:87:src/utils.ts
+/** 合法 CSS 颜色：#rgb / #rgba / #rrggbb / #rrggbbaa */
+const COLOR_PATTERN = /^#[0-9a-fA-F]{3,8}$/
+...
+export function safeColor(value: unknown, fallback = "#8b949e"): string {
+  if (typeof value !== "string") return fallback
+  const trimmed = value.trim()
+  return COLOR_PATTERN.test(trimmed) ? trimmed : fallback
+}
+```
+
+**为什么需要单独校验**：语言色来自 API，会被插进 `style="background:..."` 属性。
+EJS 的 `<%= %>` 只做 HTML 转义，在 style 属性上下文里**不足以**阻止 CSS 注入 ——
+形如 `red;background:url(https://evil/x)` 的值转义后依然是合法的属性内容。
+用白名单从源头收窄，比事后转义更可靠。
+
+`pinned` 与 `stacks` 插件在把语言色传给模板前都会调用它。
+
+---
+
+## 安全相关约定
+
+产物通过 `foreignObject` 内嵌 HTML，昵称、bio、仓库名、语言名等都来自 API。
+
+| 规则 | 原因 |
+| --- | --- |
+| 用户可控字段一律用 `<%= %>`（转义），**不要**用 `<%- %>` | `<%- %>` 不转义，会引入 SVG 注入。已验证：用户名写作 `<script>alert(1)</script>` 时产物中被转义为 `&lt;script&gt;` |
+| 颜色值必须过 `safeColor` 白名单 | HTML 转义不足以阻止 style 属性内的 CSS 注入 |
+| `CNB_TOKEN` 只用于调用 Open API | 不写入产物或日志；错误信息只含状态码与路径，不含请求头 |
+| 不执行任何外部命令 | 纯 Node 实现，无 `child_process` 调用、不做浏览器渲染 —— 刻意缩小的攻击面 |
+
+## 相关文档
+
+- [参数系统](./04-configuration.md)
+- [数据层](./05-data-layer.md)
+- [渲染层](./06-renderer.md)

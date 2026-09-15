@@ -80,8 +80,8 @@ python3 -c "import xml.dom.minidom as m; m.parse('cnb-metrics.svg')"
 npm test
 ```
 
-用 Node 内置的 `node:test`，**不引入 jest 等测试依赖**（上游用 jest + js-yaml，
-是因为它要跑 50+ 插件 × 多个模板的 YAML 用例矩阵，我们规模小得多）。
+用 Node 内置的 `node:test`，**不引入 jest 等测试依赖** ——
+插件与模板的组合规模不大，内置 runner 足够。
 
 ```
 tests/

@@ -1,0 +1,350 @@
+# 07 · 插件体系
+
+## 插件契约
+
+一个插件是 `src/plugins/<name>/index.ts` 的默认导出，类型为 `Plugin<TData>`：
+
+| 字段 | 必填 | 说明 |
+| --- | --- | --- |
+| `name` | ✅ | 插件名，须与 `registry` 的键一致；决定参数前缀与 partial 文件名 |
+| `prepare(ctx)` | ✅ | 拉取并整理数据，返回传给模板的对象 `TData` |
+| `height(data)` | ✅ | 声明渲染高度（px） |
+| `inputs` | — | 参数自描述（`Record<string, InputSpec>`），文档参数表由此生成 |
+
+### `prepare` 的上下文（`PluginContext`）
+
+| 字段 | 说明 |
+| --- | --- |
+| `api` | `Api` 客户端（`mock: true` 时为假数据源） |
+| `config` | `PluginConfig` = `Pick<Config, "username" \| "width" \| "timeout">` |
+| `utils` | `utils.ts` 全量：`formatNumber` / `formatDate` / `toDataUri` / `safeColor` / `compact` / `PLACEHOLDER` |
+| `options` | 本插件参数（已按 `inputs` 解析并校验） |
+
+> 只暴露 `PluginConfig` 子集而非完整 `Config`，测试中就无需构造 token / plugins 等无关字段。
+
+### 模块结构
+
+```
+src/plugins/<name>/
+├── index.ts     插件实现
+└── README.md    文档（参数表由 npm run docs 生成，勿手改）
+```
+
+---
+
+## `src/plugins/index.ts` —— 注册表
+
+```typescript
+9:32:src/plugins/index.ts
+/** 插件注册表：新增插件在此登记，并按 PLUGIN_PLUGINS 顺序渲染 */
+export const registry: Record<string, Plugin> = {
+  base,
+  calendar,
+  pinned,
+  stacks,
+}
+
+export const available: string[] = Object.keys(registry)
+
+export function resolve(names: string[]): Plugin[] {
+  const unknown = names.filter(name => !(name in registry))
+  if (unknown.length) {
+    throw new Error(`未知插件: ${unknown.join(", ")}（可用: ${available.join(", ")}）`)
+  }
+  return [...new Set(names)].map(name => registry[name])
+}
+
+/**
+ * 加载全部插件（供文档生成等工具使用）。
+ */
+export async function loadAll(): Promise<Array<{ name: string; plugin: Plugin }>> {
+  const entries = Object.entries(registry)
+  return entries.map(([name, plugin]) => ({ name, plugin }))
+}
+```
+
+| 导出 | 说明 |
+| --- | --- |
+| `registry` | 插件名 → 插件模块。键名同时决定 `PLUGIN_<NAME>_*` 参数前缀与 `partials/<name>.ejs` |
+| `available` | 全部插件名，用于错误信息 |
+| `resolve(names)` | 按 `PLUGIN_PLUGINS` 解析；**保序且去重**（`sections: a,a` 不会渲染两次）；未知插件抛错 |
+| `loadAll()` | 返回 `{ name, plugin }[]`；当前代码中未被引用（注册表本身是静态导入，无需异步加载） |
+
+### 执行模型
+
+**并发拉取，按声明顺序渲染。** 插件间无数据依赖，`Promise.allSettled` 并发取数
+（总耗时为最大值而非累加和）；渲染仍按 `plugins` 的声明顺序，卡片顺序不因完成快慢而抖动。
+
+**单个插件失败不影响整体。** 失败插件被隔离，其余正常渲染；失败原因以告警块显示在卡片顶部并打印到日志。
+
+### 高度契约
+
+每个插件必须声明高度，累加即为总高。partial 必须显式写死高度且与 `height(data)` 一致，
+否则出现空白或裁切。`tests/plugins.test.ts` 逐插件比对这两个值，改布局常量时立即失败。
+
+---
+
+## 内置插件一览
+
+| 插件 | 数据源 | 高度公式（默认参数） | 默认高度 |
+| --- | --- | --- | --- |
+| [`base`](#base) | `GET /users/{username}` | `16 + 身份区 + (showStats ? 60 : 0)` | 180 |
+| [`calendar`](#calendar) | `GET /users/{username}/calendar` | `16 + 12 + gridHeight + 14` | 90（53 列） |
+| [`pinned`](#pinned) | `GET /users/{username}/pinned-repos` | `16 + 24 + Σ(行高 + 6)` | 160（3 条带描述） |
+| [`stacks`](#stacks) | `GET /users/{username}/repos` | `16 + 24 + 行数 × 24` | 256（8 项 + Other） |
+
+---
+
+## `base`
+
+**用户基础信息卡**：头像、昵称、bio、公司 / 所在地 / 站点，以及 followers / following / repositories / stars / groups 统计。
+
+数据源 `GET /users/{username}` —— 该接口一个请求就包含了所需统计。
+
+### 参数
+
+| 参数 | 环境变量 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- | --- |
+| `inline_avatar` | `PLUGIN_BASE_INLINE_AVATAR` | boolean | `true` | 头像转 base64 内联 |
+| `sections` | `PLUGIN_BASE_SECTIONS` | array | `avatar,stats` | 启用的区块，可选 `avatar` / `stats` |
+
+### 高度
+
+```
+height = 8×2(内边距) + 身份区 + (showStats ? 8(上边距) + 52 : 0)
+```
+
+身份区高度取决于 `sections`：
+
+| `sections` | 身份区 | 总高（mock） |
+| --- | --- | --- |
+| `avatar,stats` | 104（头像区） | 180 |
+| `avatar` | 104 | 120 |
+| `stats` | 按文字行估算 | 171 |
+| 空 | 按文字行估算 | 111 |
+
+无头像时按文字行估算：名称 48 + bio 26 + 元信息 21，至少 48（估算偏保守，宁可留白也不裁切）。
+
+### 要点
+
+- `sections` 会**去重**后再判断，`sections: avatar,avatar` 不会重复计高
+- 统计项用 `public_repo_count ?? repo_count ?? 0`，并过滤非有限数
+- `inline_avatar: false` 时保留原始外链地址；接口返回空时用 `""` 兜底，避免 `undefined` 进入模板
+- 顺序固定（头像 → 昵称 → bio → 统计），但每一块可关
+
+### 数据结构（`BaseData`）
+
+```typescript
+37:50:src/plugins/base/index.ts
+export interface BaseData {
+  name: string
+  login: string
+  avatar: string
+  bio: string
+  meta: string
+  joined: string
+  verified: boolean
+  stats: BaseStat[]        // { label, value }[]
+  showAvatar: boolean
+  showStats: boolean
+  identityHeight: number
+  height: number
+}
+```
+
+---
+
+## `calendar`
+
+**活跃度热力图**：按周列 × 星期行排布，5 级色阶。
+
+数据源 `GET /users/{username}/calendar`。
+
+### 参数
+
+| 参数 | 环境变量 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- | --- |
+| `limit` | `PLUGIN_CALENDAR_LIMIT` | number | `0` | 显示的周数，`0` = 按可用宽度自动填满（最多 53） |
+| `metric` | `PLUGIN_CALENDAR_METRIC` | string | `"commits"` | 统计口径：`commits` / `pr` / `issues` / `score` / `all` |
+
+### 指标口径
+
+```typescript
+32:40:src/plugins/calendar/index.ts
+/** 各指标取值方式。all 为各类活跃之和 */
+const METRICS: Record<string, (d: CalendarEntry) => number> = {
+  commits: d => d.commit_count ?? 0,
+  pr: d => d.pr_count ?? 0,
+  issues: d => d.issues_count ?? 0,
+  score: d => d.score ?? 0,
+  all: d => (d.commit_count ?? 0) + (d.pr_count ?? 0) + (d.issues_count ?? 0)
+    + (d.valid_pr_count ?? 0) + (d.valid_cr_count ?? 0),
+}
+```
+
+色阶 5 级，阈值 `LEVELS = [0, 1, 3, 6, 11]`（与 GitHub 贡献图观感一致）。
+
+### 布局与高度
+
+```
+可用宽度 = width - 画布内边距(16×2) - 插件内边距(8×2) - 星期标签(24)
+fitColumns = floor(可用宽度 / (5 + 1))        // 按最小格子估算
+columns    = limit > 0 ? min(limit, fitColumns) : min(53, fitColumns)
+cell       = clamp(floor(可用宽度 / columns) - 1, 5, 12)
+gridHeight = 7 × cell + 6 × gap(1)
+height     = 8×2 + 12(月份行) + gridHeight + 14(图例)
+```
+
+以本周为最后一列（列从周日起），超出今天的格子标记 `future` 并留空。
+
+| `limit` | 列数 | 高度 |
+| --- | --- | --- |
+| `0`（默认） | 53 | 90 |
+| `26` | 26 | 132 |
+| `40` | 40 | 111 |
+
+### 要点
+
+- 接口 key 归一为 `YYYYMMDD`（`normalizeKey` 去掉所有非数字，兼容 `YYYY-MM-DD`）
+- `buildGrid` 先按 `commits` 建结构，再按选定 `metric` 重新取值 —— **建网格与取指标解耦**
+- 缺失日期天然补零（网格是连续生成的，取不到就是 0），不会出现「全是洞」
+- 接口返回 `{}`（历史年份）时不报错
+
+### 数据结构（`CalendarData`）
+
+```typescript
+62:75:src/plugins/calendar/index.ts
+export interface CalendarData {
+  grid: CalendarGrid      // CalendarCell[][]，列 × 7
+  cell: number
+  gap: number
+  columns: number
+  weekdays: string[]      // ["", "Mon", "", "Wed", "", "Fri", ""]
+  months: MonthLabel[]    // { column, text }
+  todayKey: string
+  total: number
+  activeDays: number
+  metric: string
+  gridHeight: number
+  height: number
+}
+```
+
+---
+
+## `pinned`
+
+**置顶仓库**：展示用户手动置顶的仓库，含描述、语言、许可证与 star / fork 数。
+
+数据源 `GET /users/{username}/pinned-repos`。
+
+### 参数
+
+| 参数 | 环境变量 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- | --- |
+| `limit` | `PLUGIN_PINNED_LIMIT` | number | `3` | 展示数量，`0` 表示全部（上限 20） |
+| `description` | `PLUGIN_PINNED_DESCRIPTION` | boolean | `true` | 是否显示描述（关闭后行高更小） |
+
+### 高度
+
+```
+height = 8×2(内边距) + 24(标题) + 行数 × (行高 + 6)
+行高   = description ? 34 : 18
+无仓库时：8×2 + 24 + 20(提示行)
+```
+
+### 要点
+
+- **不做重排**：置顶顺序是用户手动安排的意图，按 star 数重排会覆盖掉它
+- 默认 `limit` 只有 3（实测置顶数量通常很少）
+- 描述可能很长（实测 100+ 字），渲染时按单行截断 —— 高度契约要求行高固定，不能让内容撑高
+- 语言色经 `utils.safeColor` 白名单校验后才传给模板
+
+### 数据结构（`PinnedData`）
+
+```typescript
+36:43:src/plugins/pinned/index.ts
+export interface PinnedData {
+  repos: PinnedRow[]   // { name, description, language, color, license, stars, forks, issues }
+  total: number
+  shown: number
+  description: boolean
+  rowHeight: number
+  height: number
+}
+```
+
+---
+
+## `stacks`
+
+**技术栈分布**：按仓库数统计使用的语言，横向条形图展示。
+
+数据源 `GET /users/{username}/repos`（分页，最多扫描 300 个）。
+
+> **为什么不叫 `languages`**：`languages` 通常指**代码字节数占比**。CNB 只提供主 / 次语言的
+> 名称与颜色，没有字节数也没有 Linguist 类接口，算不出该口径。本插件统计**仓库数分布**，
+> 回答的是「我主要在哪些技术栈上工作」，而非「我写了多少代码」。
+
+### 参数
+
+| 参数 | 环境变量 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- | --- |
+| `limit` | `PLUGIN_STACKS_LIMIT` | number | `8` | 展示数量，`0` 表示全部（上限 20，超出合并为 Other） |
+| `include_second` | `PLUGIN_STACKS_INCLUDE_SECOND` | boolean | `true` | 是否按半权重计入次语言 |
+
+### 统计口径
+
+| 来源 | 权重 |
+| --- | --- |
+| 主语言 `languages` | `1` |
+| 次语言 `second_languages` | `0.5` |
+
+排序：权重降序，权重相同按名称 `localeCompare`。超出 `limit` 的部分合并为 `Other`，
+避免「显示 8 条但实际有 13 种」的误导。
+
+### 高度
+
+```
+height = 8×2(内边距) + 24(标题) + 行数 × (22 + 2)
+行数   = min(语言种类数, limit)，有溢出时 +1（Other 行）
+```
+
+### 要点
+
+- 空语言名（空仓库）被 `add()` 的 `if (!name) return` 过滤
+- 颜色直接取自接口返回的官方语言色，无需维护色表
+- `/repos` 返回「用户可见仓库」，数量大于用户详情里的 `public_repo_count`，卡片显示的是扫描数
+
+### 数据结构（`StacksData`）
+
+```typescript
+41:46:src/plugins/stacks/index.ts
+export interface StacksData {
+  stacks: StackRow[]   // { name, weight, color, count, percent }
+  total: number
+  scanned: number
+  height: number
+}
+```
+
+---
+
+## 新增插件检查清单
+
+1. 建 `src/plugins/<name>/`，含 `index.ts` 与 `README.md`
+2. 在 `src/plugins/index.ts` 的 `registry` 注册（键名 = 插件名）
+3. 为每个模板建 `src/templates/<template>/partials/<name>.ejs`
+4. 在插件 README 放入 `<!--options-->` / `<!--/options-->` 标记，然后 `npm run docs`
+5. 在 `src/plugins/README.md` 的插件表登记
+6. 在 `tests/plugins.test.ts` 补用例：取数逻辑、边界（空数据 / 非法参数）、partial 是否存在
+
+> 高度相关的两个注意事项：
+> 1. partial 必须显式声明高度（`style="height:Npx"`），且 N 与 `height(data)` 一致
+> 2. 宽度也要自行把控 —— 可用宽度为 `width - 32`（画布左右内边距各 16）
+
+## 相关文档
+
+- [模板体系](./08-templates.md)
+- [整体架构（执行模型 / 高度契约）](./02-architecture.md)
+- [数据层](./05-data-layer.md)

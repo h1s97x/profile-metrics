@@ -14,10 +14,6 @@ main:
             plugins: base, calendar, stacks
 ```
 
-> **命名约定**：仓库 / 镜像 / 目录统一叫 `cnb-metrics`（全称即完整标识，
-> 在 CNB 内写作 `<group>/cnb-metrics`），因此不需要任何前缀式的区分写法。
-> 提及上游时仍写全称 `lowlighter/metrics`，以免混淆。
-
 ## 目录
 
 - [快速开始](#快速开始)
@@ -33,6 +29,8 @@ main:
 面向维护者的文档：[ARCHITECTURE.md](./ARCHITECTURE.md)（设计与约定）、
 [插件总览](./src/plugins/README.md)、[模板总览](./src/templates/README.md)、
 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+
+结构化项目文档：[Code Wiki](./wiki/README.md)（架构、模块职责、关键类与函数、依赖关系、运行方式）。
 
 社区文档：[行为准则](./CODE_OF_CONDUCT.md)、[安全策略](./SECURITY.md)。
 发现安全漏洞请**不要**开公开 Issue，参见[报告漏洞](./SECURITY.md#报告漏洞)。
@@ -164,9 +162,9 @@ settings:
 ## 架构
 
 一句话：**插件并发取数 → 按声明顺序渲染 → 累加各插件声明的高度 → 写出 SVG**。
-本项目不引入 Puppeteer，高度由插件自行声明（高度契约），因此镜像与耗时都远低于上游。
+不做浏览器实测，高度由插件自行声明（高度契约），因此镜像体积小、渲染在毫秒级完成。
 
-设计细节、约定原因与和上游的差异见 **[ARCHITECTURE.md](./ARCHITECTURE.md)**：
+设计细节与约定原因见 **[ARCHITECTURE.md](./ARCHITECTURE.md)**：
 
 - [目录结构](./ARCHITECTURE.md#目录结构)
 - [数据流](./ARCHITECTURE.md#数据流)
@@ -174,7 +172,6 @@ settings:
 - [参数系统](./ARCHITECTURE.md#参数系统)
 - [执行模型](./ARCHITECTURE.md#执行模型)
 - [模板与插件解耦](./ARCHITECTURE.md#模板与插件解耦)
-- [与 lowlighter/metrics 的差异](./ARCHITECTURE.md#与-lowlightermetrics-的差异)
 
 模板相关见 [模板总览](./src/templates/README.md)。
 
@@ -362,7 +359,7 @@ CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；
 - `/users/{username}` 的 `avatar` **可能是空字符串**（并非所有账号都设了头像），
   此时 `toDataUri` 走占位图分支。
 - `/followers` 与 `/following` 只返回 `nickname`、`username`、`is_following`、`freeze`
-  四个字段，**不含 `avatar`**。做不出上游 people 插件那种头像墙，
+  四个字段，**不含 `avatar`**。做不出头像墙，
   除非对每个用户再单独请求一次（N+1）。
 - `/pinned-repos`、`/stared-repos` 与 `/repos` **同构**，
   额外带 `pinned` / `pinned_time` / `stared` / `star_time` / `access`。
@@ -376,9 +373,6 @@ CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；
 ## 许可
 
 [MIT](./LICENSE) © 2026 h1s97x
-
-本项目借鉴了 [lowlighter/metrics](https://github.com/lowlighter/metrics)（同为 MIT）的
-架构思路，但未复用其代码，是针对 CNB Open API 的独立实现。
 
 ## 参考
 

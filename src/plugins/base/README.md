@@ -4,8 +4,6 @@
 
 **数据源**：`GET /users/{username}`
 
-上游 lowlighter/metrics 的 `base` 需要多次 GraphQL 查询才能凑齐这些数据
-（历史上它是 web 实例仅有的内容，与插件处理方式不同）。
 CNB 的 `/users/{username}` 一个接口就包含了所需统计，因此本插件只需一次请求。
 
 ## 渲染内容
@@ -43,17 +41,11 @@ CNB 的 `/users/{username}` 一个接口就包含了所需统计，因此本插�
 
 <!--/options-->
 
-## 区块（与上游 core 的差异）
+## 区块
 
-上游的 `base` 拆成 `base.header` / `base.repositories` 等多个片段，
-由 core 插件的 `config_order` 决定顺序与启用项。
+区块的启用项由插件内的 `sections` 参数控制：
 
-我们不引入 core（它的主要职责是提交产物、格式转换与 Web 实例配置，
-这些在流水线插件形态下都不需要，详见 [架构文档](../../ARCHITECTURE.md)），
-改为在插件内用 `sections` 参数控制：
-
-- **顺序固定**：头像 → 昵称 → bio → 统计。顺序本身不是需要配置的维度，
-  上游需要 `config_order` 是因为插件数量多（40+），我们是 4 个。
+- **顺序固定**：头像 → 昵称 → bio → 统计。顺序本身不是需要配置的维度（插件只有 4 个）。
 - **每一块可关**：只想要身份信息、不想要那 5 个统计数字时，用 `sections: avatar`。
 
 关闭 `avatar` 后不再有左侧留白，布局改为纯文本（`.base-identity`）。

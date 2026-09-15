@@ -98,7 +98,7 @@ CNB 的 Issue 附件可公开访问，因此**不要**通过 Issue 附件传递�
 **不执行外部命令**
 
 插件为纯 Node.js 实现，不含 `child_process` 调用，也不做 HTML 抓取
-（不使用 Puppeteer）。这是相比 lowlighter/metrics 刻意缩小的攻击面。
+（不使用浏览器渲染）。这是刻意缩小的攻击面。
 
 ## 依赖安全
 
