@@ -205,6 +205,169 @@
   color: var(--muted);
 }
 
+/* ---- people：接口不含 avatar，用文本行而非头像墙 ---- */
+.plugin-people {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.people-head {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.people-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.people-subtitle {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.people-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.people-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--border);
+}
+
+.people-dot.is-mutual {
+  background: var(--accent);
+}
+
+.people-name {
+  max-width: 120px;
+  flex: none;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.people-login {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.people-badge {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.people-empty {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ---- stars：显示 path 而非 name，因为 owner 通常是别人 ---- */
+.plugin-stars {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.stars-head {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stars-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.stars-subtitle {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.stars-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stars-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.stars-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.stars-path {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stars-lang {
+  flex: none;
+  max-width: 76px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stars-count {
+  flex: none;
+  width: 44px;
+  text-align: right;
+  color: var(--muted);
+}
+
+.stars-empty {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
 /* ---- calendar ---- */
 .plugin-calendar {
   display: flex;

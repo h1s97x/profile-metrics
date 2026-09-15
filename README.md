@@ -155,6 +155,7 @@ settings:
 | `people` | 粉丝 / 关注 / 互关名单 | [→](./src/plugins/people/README.md) |
 | `pinned` | 置顶仓库 | [→](./src/plugins/pinned/README.md) |
 | `stacks` | 技术栈分布（按仓库数，非代码字节） | [→](./src/plugins/stacks/README.md) |
+| `stars` | Star 过的仓库 | [→](./src/plugins/stars/README.md) |
 
 各插件的参数、统计口径、接口实测行为与示例见对应文档。
 插件参数表由 `npm run docs` 从插件 `inputs` 生成，始终与代码一致。

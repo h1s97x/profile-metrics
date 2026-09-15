@@ -110,6 +110,7 @@ interface MockRepoOptions {
   pinned?: boolean
   stared?: boolean
   access?: string
+  starTime?: string
 }
 
 /**
@@ -122,7 +123,7 @@ interface MockRepoOptions {
  * 语言在 `languages` / `second_languages` 对象里（而非 swagger 声明的 `language` 字段），
  * 且可能为空字符串 —— stacks 插件依赖这点做过滤。
  */
-function mockRepo(username: string, { index = 1, name, language = "", color = "", second = "", secondColor = "", stars = 0, forks = 0, pinned = false, stared = false, access = "Owner" }: MockRepoOptions): Repo {
+function mockRepo(username: string, { index = 1, name, language = "", color = "", second = "", secondColor = "", stars = 0, forks = 0, pinned = false, stared = false, access = "Owner", starTime = "" }: MockRepoOptions): Repo {
   const path = `${username}/${name}`
   const touched = new Date(Date.now() - index * DAY).toISOString()
 
@@ -158,7 +159,7 @@ function mockRepo(username: string, { index = 1, name, language = "", color = ""
     last_update_nickname: username,
     access,
     stared,
-    star_time: stared ? touched : ZERO_TIME,
+    star_time: starTime || (stared ? touched : ZERO_TIME),
     pinned,
     pinned_time: pinned ? touched : ZERO_TIME,
   }
@@ -198,7 +199,8 @@ function mockPinnedRepos(username: string): Repo[] {
  * 若 mock 里也写成自己的仓库，插件按 path 归属做的判断就会失真。
  */
 function mockStarredRepos(username: string): Repo[] {
-  return REPO_SPECS.slice(0, 4).map(([language, color, second, secondColor, stars], index) =>
+  const specs = REPO_SPECS.slice(0, 4)
+  return specs.map(([language, color, second, secondColor, stars], index) =>
     mockRepo(`upstream-${index + 1}`, {
       index: index + 1,
       name: `starred-${index + 1}`,
@@ -206,6 +208,9 @@ function mockStarredRepos(username: string): Repo[] {
       stars: stars * 10,
       access: "Unknown",
       stared: true,
+      // 刻意让返回顺序与 Star 时间相反：真实接口同样不保证二者一致，
+      // 这样 stars 插件的 recent 排序在 mock 下能看出来是真的生效了
+      starTime: new Date(Date.now() - (specs.length - index) * DAY).toISOString(),
     }))
 }
 

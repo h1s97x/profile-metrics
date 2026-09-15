@@ -94,6 +94,7 @@ export async function loadAll(): Promise<Array<{ name: string; plugin: Plugin }>
 | [`people`](#people) | `GET /users/{username}/followers`、`/following` | `16 + 24 + 行数 × 24` | 136（5 人） |
 | [`pinned`](#pinned) | `GET /users/{username}/pinned-repos` | `16 + 24 + Σ(行高 + 6)` | 160（3 条带描述） |
 | [`stacks`](#stacks) | `GET /users/{username}/repos` | `16 + 24 + 行数 × 24` | 256（8 项 + Other） |
+| [`stars`](#stars) | `GET /users/{username}/stared-repos` | `16 + 24 + 行数 × 24` | 136（5 个） |
 
 ---
 
@@ -233,6 +234,42 @@ export interface CalendarData {
 ```
 
 ---
+
+## `people`
+
+**关系链**：粉丝 / 关注 / 互关数量，并列出具体的用户（昵称 + `@username`，互关带 `mutual` 标签）。
+
+数据源 `GET /users/{username}/followers` 与 `/following`，计数另取 `GET /users/{username}`。
+
+接口只返回 `nickname` / `username` / `is_following` / `freeze` 四个字段，**不含 avatar**，
+因此是文本列表而非头像墙 —— 后者需要对每个用户再请求一次用户接口（N+1）。
+
+### 参数
+
+| 参数 | 环境变量 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- | --- |
+| `limit` | `PLUGIN_PEOPLE_LIMIT` | number | `5` | 展示的用户数，0 表示不展示列表 |
+| `source` | `PLUGIN_PEOPLE_SOURCE` | array | `mutual,followers` | 列表来源与顺序，可选 `mutual` / `followers` / `following` |
+
+### 要点
+
+- 计数取用户接口的 `follower_count` / `follow_count`，**不用列表长度**：关系接口只拉第一页，粉丝过百时长度 ≠ 总数
+- 互关 = 关注集合 ∩ 粉丝集合，不看 `is_following`（该字段在两个列表里语义不对称）
+- 用户接口失败时回退为列表长度，不让整个插件因为缺一个 scope 就消失
+- 列表为空（`limit: 0` 或无关注关系）时渲染一行提示，高度 20
+
+### 数据结构（`PeopleData`）
+
+```typescript
+34:40:src/plugins/people/index.ts
+export interface PeopleData {
+  rows: PeopleRow[]  // { name, login, mutual }
+  followers: number
+  following: number
+  mutual: number
+  height: number
+}
+```
 
 ## `contributions`
 
@@ -396,6 +433,42 @@ export interface StacksData {
   stacks: StackRow[]   // { name, weight, color, count, percent }
   total: number
   scanned: number
+  height: number
+}
+```
+
+---
+
+## `stars`
+
+**Star 过的仓库**：每行 `owner/name` + 语言 + ★ 数。
+
+数据源 `GET /users/{username}/stared-repos`，与 `/repos`、`/pinned-repos` **同构**，
+额外带 `stared` / `star_time` / `access`。
+
+### 参数
+
+| 参数 | 环境变量 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- | --- |
+| `limit` | `PLUGIN_STARS_LIMIT` | number | `5` | 展示的仓库数，0 表示不展示列表 |
+| `sort` | `PLUGIN_STARS_SORT` | string | `recent` | `recent` 按 Star 时间倒序，`stars` 按 Star 数倒序 |
+
+### 要点
+
+- 展示用 **`path` 而非 `name`**：Star 的仓库 owner 通常是别人，只显示仓库名会丢掉归属
+  （`pinned` 用 `name` 是因为那里 owner 必然是自己）
+- `star_time` **不保证存在**，缺该字段的仓库排在最后而非被丢弃
+- 接口不保证返回顺序与时间一致，所以 `recent` 自己排一遍
+- 语言颜色要插进 `style` 属性，过 `utils.safeColor` 白名单
+
+### 数据结构（`StarsData`）
+
+```typescript
+31:36:src/plugins/stars/index.ts
+export interface StarsData {
+  repos: StarsRow[]  // { path, language, color, stars }
+  total: number
+  shown: number
   height: number
 }
 ```

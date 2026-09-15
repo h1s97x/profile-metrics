@@ -1,0 +1,19 @@
+<section class="plugin-stars" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-head">
+    <span class="term-prompt">$</span> stars
+    <span class="term-comment"># <%= data.total %> starred</span>
+  </div>
+
+  <% if (data.repos.length) { %>
+    <ul class="term-stars-list">
+      <% for (const repo of data.repos) { %>
+        <li class="term-stars-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+          <span class="term-stars-path"><%= repo.path %></span>
+          <span class="term-stars-count">★ <%= repo.stars %></span>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <div class="term-stars-empty" style="height:<%= 20 %>px">no starred repositories</div>
+  <% } %>
+</section>

@@ -6,6 +6,7 @@ import contributions from "./contributions/index.ts"
 import people from "./people/index.ts"
 import pinned from "./pinned/index.ts"
 import stacks from "./stacks/index.ts"
+import stars from "./stars/index.ts"
 
 /** 插件注册表：新增插件在此登记，并按 PLUGIN_PLUGINS 顺序渲染 */
 export const registry: Record<string, Plugin> = {
@@ -15,6 +16,7 @@ export const registry: Record<string, Plugin> = {
   people,
   pinned,
   stacks,
+  stars,
 }
 
 export const available: string[] = Object.keys(registry)

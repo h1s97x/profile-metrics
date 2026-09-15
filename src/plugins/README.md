@@ -18,6 +18,7 @@ src/plugins/<name>/
 | `people` | `GET /users/{username}/followers`、`/following` | [→](./people/README.md) |
 | `pinned` | `GET /users/{username}/pinned-repos` | [→](./pinned/README.md) |
 | `stacks` | `GET /users/{username}/repos` | [→](./stacks/README.md) |
+| `stars` | `GET /users/{username}/stared-repos` | [→](./stars/README.md) |
 
 参数以各插件文档为准。
 

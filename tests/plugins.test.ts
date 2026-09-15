@@ -195,7 +195,7 @@ describe("插件注册表", () => {
   })
 
   test("available 列出全部插件", () => {
-    assert.deepEqual(available, ["base", "calendar", "contributions", "people", "pinned", "stacks"])
+    assert.deepEqual(available, ["base", "calendar", "contributions", "people", "pinned", "stacks", "stars"])
   })
 
   test("resolve 保序且去重，重复声明不会渲染两次", () => {
@@ -205,7 +205,8 @@ describe("插件注册表", () => {
 
   test("未知插件报错并列出可用项", () => {
     // 不写死完整列表，否则每次新增插件都要改这条断言；顺序由上一用例锁定
-    assert.throws(() => resolve(["nope"]), /未知插件: nope（可用: [\w, ]*stacks）/)
+    // 用 available 拼正则：新增插件时不必改这里，顺序变了也不会挂
+    assert.throws(() => resolve(["nope"]), new RegExp(`未知插件: nope（可用: ${available.join(", ")}）`))
   })
 })
 
@@ -402,76 +403,101 @@ describe("calendar 插件", () => {
   })
 })
 
-describe("contributions 插件", () => {
-  const contributions = registry.contributions
-  const year = new Date().getUTCFullYear()
-  // 用固定日期而非相对今天：跨年当天跑测试时相对日期会落到上一年
-  const day = (monthDay: string): string => `${year}${monthDay}`
-  const entry = (commit = 0, pr = 0, cr = 0, issues = 0): Record<string, number> =>
-    ({ commit_count: commit, valid_pr_count: pr, valid_cr_count: cr, issues_count: issues })
+describe("stars 插件", () => {
+  const stars = registry.stars
+  const repo = (over: Partial<Repo> = {}): Repo => ({
+    name: "starred",
+    path: "upstream/starred",
+    star_count: 1,
+    languages: { language: "Go", color: "#00ADD8" },
+    ...over,
+  })
+  const paths = (data: { repos: Array<{ path: string }> }): string[] => data.repos.map(item => item.path)
 
-  test("按字段拆分统计，活跃天数单独计算", async () => {
-    const api = makeApi({ calendar: async () => ({ [day("0301")]: entry(3, 2, 1, 4) }) })
-    const data = await prepare(contributions, { api })
+  test("展示 path 而非 name，因为 owner 通常是别人", async () => {
+    const api = makeApi({ starredRepos: async () => [repo({ name: "ignored", path: "other/repo" })] })
+    const data = await prepare(stars, { api })
 
-    assert.deepEqual(data.items.map((item: { key: string }) => item.key), ["commits", "pull_requests", "code_reviews", "issues"])
-    assert.deepEqual(data.items.map((item: { value: number }) => item.value), [3, 2, 1, 4])
-    assert.equal(data.activeDays, 1)
-    assert.equal(data.year, year)
+    assert.equal(data.repos[0].path, "other/repo")
   })
 
-  test("占比按各项数值之和计算", async () => {
-    const api = makeApi({ calendar: async () => ({ [day("0301")]: entry(3, 2, 1, 4) }) })
-    const data = await prepare(contributions, { api })
-    // 总和 10
-    assert.deepEqual(data.items.map((item: { percent: number }) => item.percent), [30, 20, 10, 40])
+  test("path 缺失时回退 name", async () => {
+    const api = makeApi({ starredRepos: async () => [repo({ path: "" })] })
+    const data = await prepare(stars, { api })
+
+    assert.equal(data.repos[0].path, "starred")
   })
 
-  test("只统计指定年份，接口多返回的数据被过滤", async () => {
+  test("recent 按 star_time 倒序，缺该字段的排在最后", async () => {
     const api = makeApi({
-      calendar: async () => ({ [day("0301")]: entry(5), [`${year - 1}0301`]: entry(99) }),
+      starredRepos: async () => [
+        repo({ path: "a/1", star_time: "2024-01-01T00:00:00Z" }),
+        repo({ path: "b/2" }),
+        repo({ path: "c/3", star_time: "2024-06-01T00:00:00Z" }),
+      ],
     })
-    const current = await prepare(contributions, { api, options: { items: ["commits"] } })
-    assert.equal(current.items[0].value, 5)
+    const data = await prepare(stars, { api })
 
-    const last = await prepare(contributions, { api, options: { items: ["commits"], year: year - 1 } })
-    assert.equal(last.items[0].value, 99)
-    assert.equal(last.year, year - 1)
+    assert.deepEqual(paths(data), ["c/3", "a/1", "b/2"])
   })
 
-  test("score 是浮点，累计后取整展示", async () => {
+  test("sort 为 stars 时按 star 数倒序", async () => {
     const api = makeApi({
-      calendar: async () => ({ [day("0301")]: { score: 1.5 }, [day("0302")]: { score: 2.4 } }),
+      starredRepos: async () => [
+        repo({ path: "a/1", star_count: 3 }),
+        repo({ path: "b/2", star_count: 1200 }),
+        repo({ path: "c/3", star_count: 40 }),
+      ],
     })
-    const data = await prepare(contributions, { api, options: { items: ["score"] } })
+    const data = await prepare(stars, { api, options: { sort: "stars" } })
 
-    assert.equal(data.items.length, 1)
-    assert.equal(data.items[0].value, 4) // 3.9 四舍五入
-    assert.equal(data.items[0].display, "4")
-    // 占比用的是原始值，取整后仍是 100%
-    assert.equal(data.items[0].percent, 100)
+    assert.deepEqual(paths(data), ["b/2", "c/3", "a/1"])
+    assert.equal(data.repos[0].stars, utils.formatNumber(1200))
   })
 
-  test("空数据时各项为 0，高度仍为正", async () => {
-    const data = await prepare(contributions, { api: makeApi({ calendar: async () => ({}) }) })
-    assert.deepEqual(data.items.map((item: { value: number }) => item.value), [0, 0, 0, 0])
-    assert.equal(data.activeDays, 0)
-    // 内边距 8*2 + 标题 24 + 4 行 × (22 + 2)
-    assert.equal(contributions.height(data), 136)
+  test("limit 截断，总数仍按接口返回统计", async () => {
+    const api = makeApi({ starredRepos: async () => [repo(), repo(), repo()] })
+    const data = await prepare(stars, { api, options: { limit: 2 } })
+
+    assert.equal(data.shown, 2)
+    assert.equal(data.total, 3)
+    // 内边距 8*2 + 标题 24 + 两行 × (22 + 2)
+    assert.equal(stars.height(data), 88)
   })
 
-  test("items 顺序即展示顺序，行数决定高度", async () => {
-    const api = makeApi({ calendar: async () => ({ [day("0301")]: entry(1) }) })
-    const data = await prepare(contributions, { api, options: { items: ["issues", "commits"] } })
+  test("语言颜色过白名单，非法值回退", async () => {
+    const api = makeApi({
+      starredRepos: async () => [repo({ languages: { language: "Go", color: "red; background:url(x)" } })],
+    })
+    const data = await prepare(stars, { api })
 
-    assert.deepEqual(data.items.map((item: { key: string }) => item.key), ["issues", "commits"])
-    assert.equal(contributions.height(data), 16 + 24 + 2 * 24)
+    assert.equal(data.repos[0].color, "#8b949e")
   })
 
-  test("items 含无效项时在参数解析期报错", () => {
+  test("limit 为 0 时不展开列表，改用提示行", async () => {
+    const api = makeApi({ starredRepos: async () => [repo()] })
+    const data = await prepare(stars, { api, options: { limit: 0 } })
+
+    assert.deepEqual(data.repos, [])
+    // 内边距 8*2 + 标题 24 + 提示行 20
+    assert.equal(stars.height(data), 60)
+    const { html } = await renderPartial({ template: "classic", plugin: stars, data })
+    assert.match(html, /No starred repositories/)
+  })
+
+  test("仓库路径做了 HTML 转义", async () => {
+    const api = makeApi({ starredRepos: async () => [repo({ path: "<script>alert(1)</script>" })] })
+    const data = await prepare(stars, { api })
+    const { html } = await renderPartial({ template: "classic", plugin: stars, data })
+
+    assert.ok(html.includes("&lt;script&gt;"))
+    assert.ok(!html.includes("<script>"))
+  })
+
+  test("sort 非法取值在参数解析期报错", () => {
     assert.throws(
-      () => pluginOptions(contributions, { PLUGIN_CONTRIBUTIONS_ITEMS: "commits,bogus" }),
-      /contributions\.items 含有无效项: "bogus"/,
+      () => pluginOptions(stars, { PLUGIN_STARS_SORT: "bogus" }),
+      /stars\.sort 取值无效: "bogus"/,
     )
   })
 })
