@@ -207,6 +207,47 @@
   color: var(--muted);
 }
 
+/* ---- contributions：与 stacks 同样用 █ / ░ ---- */
+.term-contrib-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.term-contrib-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.term-contrib-name {
+  width: 88px;
+  flex: none;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-contrib-bar {
+  flex: none;
+  letter-spacing: -0.5px;
+  color: var(--bar);
+}
+
+.term-contrib-bar .dim {
+  color: var(--bar-bg);
+}
+
+.term-contrib-value {
+  width: 44px;
+  flex: none;
+  text-align: right;
+  color: var(--muted);
+}
+
 /* ---- pinned ---- */
 .term-pinned-list {
   margin: 0;

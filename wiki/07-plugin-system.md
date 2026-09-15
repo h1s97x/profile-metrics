@@ -90,6 +90,7 @@ export async function loadAll(): Promise<Array<{ name: string; plugin: Plugin }>
 | --- | --- | --- | --- |
 | [`base`](#base) | `GET /users/{username}` | `16 + 身份区 + (showStats ? 60 : 0)` | 180 |
 | [`calendar`](#calendar) | `GET /users/{username}/calendar` | `16 + 12 + gridHeight + 14` | 90（53 列） |
+| [`contributions`](#contributions) | `GET /users/{username}/calendar` | `16 + 24 + 行数 × 24` | 136（4 项） |
 | [`pinned`](#pinned) | `GET /users/{username}/pinned-repos` | `16 + 24 + Σ(行高 + 6)` | 160（3 条带描述） |
 | [`stacks`](#stacks) | `GET /users/{username}/repos` | `16 + 24 + 行数 × 24` | 256（8 项 + Other） |
 
@@ -226,6 +227,40 @@ export interface CalendarData {
   activeDays: number
   metric: string
   gridHeight: number
+  height: number
+}
+```
+
+---
+
+## `contributions`
+
+**贡献构成**：把一年的活跃拆成提交 / PR / Code Review / Issue 四类计数，色条展示各項占比。
+
+数据源 `GET /users/{username}/calendar`，与 `calendar` 同源 —— 同一个接口，热力图看分布，本插件看总量。
+
+### 参数
+
+| 参数 | 环境变量 | 类型 | 默认 | 说明 |
+| --- | --- | --- | --- | --- |
+| `year` | `PLUGIN_CONTRIBUTIONS_YEAR` | number | `0` | 统计年份，0 表示当前年份 |
+| `items` | `PLUGIN_CONTRIBUTIONS_ITEMS` | array | `commits,pull_requests,code_reviews,issues` | 展示项，顺序即展示顺序，可选 `score` |
+
+### 要点
+
+- 取 `valid_pr_count` / `valid_cr_count` 而非 `pr_count` / `cr_count`：后者含未通过校验的记录，与平台活跃分口径不一致
+- `score` 是浮点累计，展示前 `Math.round`；占比的分母仍是原始值
+- 请求带 `year` 只是优化，**不依赖它**：拿到数据后按 key 的年份前缀再过滤一次，因为不传 `year` 时接口返回哪一年没有保证
+- 活跃天数与勾选的 `items` 无关，口径是「任意字段非 0」，与 `calendar` 一致
+
+### 数据结构（`ContributionsData`）
+
+```typescript
+57:62:src/plugins/contributions/index.ts
+export interface ContributionsData {
+  items: ContributionRow[]  // { key, label, value, display, percent, color }
+  year: number
+  activeDays: number
   height: number
 }
 ```

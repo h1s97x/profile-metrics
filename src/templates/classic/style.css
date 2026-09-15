@@ -127,6 +127,84 @@
   color: var(--muted);
 }
 
+/* ---- contributions：与 stacks 同构，右侧显示数值而非百分比 ---- */
+.plugin-contributions {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.contrib-head {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.contrib-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.contrib-subtitle {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.contrib-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contrib-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.contrib-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.contrib-name {
+  width: 84px;
+  flex: none;
+  font-size: 11px;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.contrib-bar {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.contrib-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.contrib-value {
+  width: 38px;
+  flex: none;
+  text-align: right;
+  font-size: 10px;
+  color: var(--muted);
+}
+
 /* ---- calendar ---- */
 .plugin-calendar {
   display: flex;

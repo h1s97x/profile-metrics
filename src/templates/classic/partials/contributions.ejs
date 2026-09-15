@@ -1,0 +1,19 @@
+<section class="plugin-contributions" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="contrib-head">
+    <span class="contrib-title">Contributions · <%= data.year %></span>
+    <span class="contrib-subtitle"><%= data.activeDays %> active days</span>
+  </div>
+
+  <ul class="contrib-list">
+    <% for (const item of data.items) { %>
+      <li class="contrib-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+        <i class="contrib-dot" style="background:<%= item.color %>"></i>
+        <span class="contrib-name"><%= item.label %></span>
+        <span class="contrib-bar">
+          <i style="width:<%= item.percent.toFixed(2) %>%;background:<%= item.color %>"></i>
+        </span>
+        <span class="contrib-value"><%= item.display %></span>
+      </li>
+    <% } %>
+  </ul>
+</section>

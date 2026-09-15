@@ -113,7 +113,7 @@ describe("插件注册表", () => {
   })
 
   test("available 列出全部插件", () => {
-    assert.deepEqual(available, ["base", "calendar", "pinned", "stacks"])
+    assert.deepEqual(available, ["base", "calendar", "contributions", "pinned", "stacks"])
   })
 
   test("resolve 保序且去重，重复声明不会渲染两次", () => {
@@ -317,6 +317,80 @@ describe("calendar 插件", () => {
     const data = await prepare(calendar, { options: { limit: 12 } })
     assert.equal(data.columns, 12)
     assert.equal(data.grid.length, 12)
+  })
+})
+
+describe("contributions 插件", () => {
+  const contributions = registry.contributions
+  const year = new Date().getUTCFullYear()
+  // 用固定日期而非相对今天：跨年当天跑测试时相对日期会落到上一年
+  const day = (monthDay: string): string => `${year}${monthDay}`
+  const entry = (commit = 0, pr = 0, cr = 0, issues = 0): Record<string, number> =>
+    ({ commit_count: commit, valid_pr_count: pr, valid_cr_count: cr, issues_count: issues })
+
+  test("按字段拆分统计，活跃天数单独计算", async () => {
+    const api = makeApi({ calendar: async () => ({ [day("0301")]: entry(3, 2, 1, 4) }) })
+    const data = await prepare(contributions, { api })
+
+    assert.deepEqual(data.items.map((item: { key: string }) => item.key), ["commits", "pull_requests", "code_reviews", "issues"])
+    assert.deepEqual(data.items.map((item: { value: number }) => item.value), [3, 2, 1, 4])
+    assert.equal(data.activeDays, 1)
+    assert.equal(data.year, year)
+  })
+
+  test("占比按各项数值之和计算", async () => {
+    const api = makeApi({ calendar: async () => ({ [day("0301")]: entry(3, 2, 1, 4) }) })
+    const data = await prepare(contributions, { api })
+    // 总和 10
+    assert.deepEqual(data.items.map((item: { percent: number }) => item.percent), [30, 20, 10, 40])
+  })
+
+  test("只统计指定年份，接口多返回的数据被过滤", async () => {
+    const api = makeApi({
+      calendar: async () => ({ [day("0301")]: entry(5), [`${year - 1}0301`]: entry(99) }),
+    })
+    const current = await prepare(contributions, { api, options: { items: ["commits"] } })
+    assert.equal(current.items[0].value, 5)
+
+    const last = await prepare(contributions, { api, options: { items: ["commits"], year: year - 1 } })
+    assert.equal(last.items[0].value, 99)
+    assert.equal(last.year, year - 1)
+  })
+
+  test("score 是浮点，累计后取整展示", async () => {
+    const api = makeApi({
+      calendar: async () => ({ [day("0301")]: { score: 1.5 }, [day("0302")]: { score: 2.4 } }),
+    })
+    const data = await prepare(contributions, { api, options: { items: ["score"] } })
+
+    assert.equal(data.items.length, 1)
+    assert.equal(data.items[0].value, 4) // 3.9 四舍五入
+    assert.equal(data.items[0].display, "4")
+    // 占比用的是原始值，取整后仍是 100%
+    assert.equal(data.items[0].percent, 100)
+  })
+
+  test("空数据时各项为 0，高度仍为正", async () => {
+    const data = await prepare(contributions, { api: makeApi({ calendar: async () => ({}) }) })
+    assert.deepEqual(data.items.map((item: { value: number }) => item.value), [0, 0, 0, 0])
+    assert.equal(data.activeDays, 0)
+    // 内边距 8*2 + 标题 24 + 4 行 × (22 + 2)
+    assert.equal(contributions.height(data), 136)
+  })
+
+  test("items 顺序即展示顺序，行数决定高度", async () => {
+    const api = makeApi({ calendar: async () => ({ [day("0301")]: entry(1) }) })
+    const data = await prepare(contributions, { api, options: { items: ["issues", "commits"] } })
+
+    assert.deepEqual(data.items.map((item: { key: string }) => item.key), ["issues", "commits"])
+    assert.equal(contributions.height(data), 16 + 24 + 2 * 24)
+  })
+
+  test("items 含无效项时在参数解析期报错", () => {
+    assert.throws(
+      () => pluginOptions(contributions, { PLUGIN_CONTRIBUTIONS_ITEMS: "commits,bogus" }),
+      /contributions\.items 含有无效项: "bogus"/,
+    )
   })
 })
 

@@ -1,0 +1,18 @@
+<% const BAR_WIDTH = 18 %>
+<section class="plugin-contributions" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-head">
+    <span class="term-prompt">$</span> contributions --year=<%= data.year %>
+    <span class="term-comment"># <%= data.activeDays %> active days</span>
+  </div>
+
+  <ul class="term-contrib-list">
+    <% for (const item of data.items) { %>
+      <% const filled = Math.round((item.percent / 100) * BAR_WIDTH) %>
+      <li class="term-contrib-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+        <span class="term-contrib-name"><%= item.label %></span>
+        <span class="term-contrib-bar"><%= "█".repeat(filled) %><span class="dim"><%= "░".repeat(BAR_WIDTH - filled) %></span></span>
+        <span class="term-contrib-value"><%= item.display %></span>
+      </li>
+    <% } %>
+  </ul>
+</section>
