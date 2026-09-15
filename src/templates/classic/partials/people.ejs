@@ -1,0 +1,21 @@
+<section class="plugin-people" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="people-head">
+    <span class="people-title">People</span>
+    <span class="people-subtitle"><%= data.followers %> followers · <%= data.following %> following</span>
+  </div>
+
+  <% if (data.rows.length) { %>
+    <ul class="people-list">
+      <% for (const person of data.rows) { %>
+        <li class="people-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+          <i class="people-dot<%= person.mutual ? " is-mutual" : "" %>"></i>
+          <span class="people-name"><%= person.name %></span>
+          <span class="people-login">@<%= person.login %></span>
+          <% if (person.mutual) { %><span class="people-badge">mutual</span><% } %>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <div class="people-empty" style="height:<%= 20 %>px">No people to show</div>
+  <% } %>
+</section>

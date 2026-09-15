@@ -3,6 +3,7 @@ import type { Plugin } from "../types.ts"
 import base from "./base/index.ts"
 import calendar from "./calendar/index.ts"
 import contributions from "./contributions/index.ts"
+import people from "./people/index.ts"
 import pinned from "./pinned/index.ts"
 import stacks from "./stacks/index.ts"
 
@@ -11,6 +12,7 @@ export const registry: Record<string, Plugin> = {
   base,
   calendar,
   contributions,
+  people,
   pinned,
   stacks,
 }

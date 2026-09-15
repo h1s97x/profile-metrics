@@ -1,0 +1,20 @@
+<section class="plugin-people" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-head">
+    <span class="term-prompt">$</span> people
+    <span class="term-comment"># <%= data.followers %> followers · <%= data.following %> following</span>
+  </div>
+
+  <% if (data.rows.length) { %>
+    <ul class="term-people-list">
+      <% for (const person of data.rows) { %>
+        <li class="term-people-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+          <span class="term-people-name"><%= person.name %></span>
+          <span class="term-people-login">@<%= person.login %></span>
+          <% if (person.mutual) { %><span class="term-people-badge">mutual</span><% } %>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <div class="term-people-empty" style="height:<%= 20 %>px">no people to show</div>
+  <% } %>
+</section>

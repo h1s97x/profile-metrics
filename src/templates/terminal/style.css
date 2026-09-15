@@ -415,3 +415,45 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ---- people：同样受限于接口无 avatar，只出文本行 ---- */
+.term-people-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.term-people-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.term-people-name {
+  max-width: 120px;
+  flex: none;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-people-login {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-people-badge {
+  flex: none;
+  color: var(--comment);
+}
+
+.term-people-empty {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}

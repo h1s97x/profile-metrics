@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
 import * as utils from "../src/utils.ts"
-import type { Api, Repo } from "../src/api.ts"
+import type { Api, Person, Repo } from "../src/api.ts"
 import { pluginOptions } from "../src/inputs.ts"
 import { available, registry, resolve } from "../src/plugins/index.ts"
 import { listTemplates, renderPartial } from "../src/renderer.ts"
@@ -19,6 +19,88 @@ const prepare = (
   { api = makeApi(), options = {}, width = 480 }: { api?: Api; options?: Record<string, unknown>; width?: number } = {},
 ) =>
   plugin.prepare({ api, config: { ...config, width }, utils, options: { ...defaultOptions(plugin), ...options } })
+
+describe("people 插件", () => {
+  const people = registry.people
+  const person = (username: string, nickname = username): Person => ({
+    username, nickname, is_following: true, freeze: false,
+  })
+
+  test("计数取用户接口，列表长度只作兜底", async () => {
+    const api = makeApi({
+      user: async () => ({ username: "x", follower_count: 128, follow_count: 64 }),
+      followers: async () => [person("a")],
+      following: async () => [person("b")],
+    })
+    const data = await prepare(people, { api })
+
+    assert.equal(data.followers, 128)
+    assert.equal(data.following, 64)
+    assert.equal(data.mutual, 0)
+  })
+
+  test("用户接口取不到时回退列表长度，不让整个插件消失", async () => {
+    const api = makeApi({
+      user: async () => ({ username: "" }),
+      followers: async () => [person("a"), person("b")],
+      following: async () => [person("c")],
+    })
+    const data = await prepare(people, { api })
+
+    assert.equal(data.followers, 2)
+    assert.equal(data.following, 1)
+  })
+
+  test("互关按两边集合的交集判定", async () => {
+    const api = makeApi({
+      followers: async () => [person("a"), person("b"), person("c")],
+      following: async () => [person("b"), person("c"), person("d")],
+    })
+    const data = await prepare(people, { api, options: { source: ["mutual"] } })
+
+    assert.deepEqual(data.rows.map((row: { login: string }) => row.login), ["b", "c"])
+    assert.equal(data.mutual, 2)
+    assert.ok(data.rows.every((row: { mutual: boolean }) => row.mutual))
+  })
+
+  test("source 决定顺序，跨来源去重", async () => {
+    const api = makeApi({
+      followers: async () => [person("a"), person("b")],
+      following: async () => [person("b"), person("d")],
+    })
+    const data = await prepare(people, { api, options: { source: ["following", "followers"], limit: 10 } })
+
+    // following 的 b、d 先出现，followers 里的 b 已出现过则跳过
+    assert.deepEqual(data.rows.map((row: { login: string }) => row.login), ["b", "d", "a"])
+  })
+
+  test("limit 为 0 时不展开列表，改用提示行", async () => {
+    const api = makeApi({ followers: async () => [person("a")] })
+    const data = await prepare(people, { api, options: { limit: 0 } })
+
+    assert.deepEqual(data.rows, [])
+    // 内边距 8*2 + 标题 24 + 提示行 20
+    assert.equal(people.height(data), 60)
+    const { html } = await renderPartial({ template: "classic", plugin: people, data })
+    assert.match(html, /No people to show/)
+  })
+
+  test("昵称与用户名做了 HTML 转义", async () => {
+    const api = makeApi({ followers: async () => [person("<script>alert(1)</script>")] })
+    const data = await prepare(people, { api, options: { source: ["followers"] } })
+    const { html } = await renderPartial({ template: "classic", plugin: people, data })
+
+    assert.ok(html.includes("&lt;script&gt;"))
+    assert.ok(!html.includes("<script>"))
+  })
+
+  test("source 含无效项时在参数解析期报错", () => {
+    assert.throws(
+      () => pluginOptions(people, { PLUGIN_PEOPLE_SOURCE: "followers,bogus" }),
+      /people\.source 含有无效项: "bogus"/,
+    )
+  })
+})
 
 describe("pinned 插件", () => {
   const pinned = registry.pinned
@@ -113,7 +195,7 @@ describe("插件注册表", () => {
   })
 
   test("available 列出全部插件", () => {
-    assert.deepEqual(available, ["base", "calendar", "contributions", "pinned", "stacks"])
+    assert.deepEqual(available, ["base", "calendar", "contributions", "people", "pinned", "stacks"])
   })
 
   test("resolve 保序且去重，重复声明不会渲染两次", () => {

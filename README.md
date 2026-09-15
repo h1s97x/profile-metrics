@@ -152,6 +152,7 @@ settings:
 | `base` | 头像 / 昵称 / bio / 关注数 / 仓库数 / Star 数 | [→](./src/plugins/base/README.md) |
 | `calendar` | 活跃度热力图 | [→](./src/plugins/calendar/README.md) |
 | `contributions` | 提交 / PR / Code Review / Issue 四类贡献计数 | [→](./src/plugins/contributions/README.md) |
+| `people` | 粉丝 / 关注 / 互关名单 | [→](./src/plugins/people/README.md) |
 | `pinned` | 置顶仓库 | [→](./src/plugins/pinned/README.md) |
 | `stacks` | 技术栈分布（按仓库数，非代码字节） | [→](./src/plugins/stacks/README.md) |
 
@@ -317,8 +318,8 @@ CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；
 
 | scope | 用于 |
 | --- | --- |
-| `account-profile:r` | `base` |
-| `account-engage:r` | `calendar`、`contributions`、`stacks` |
+| `account-profile:r` | `base`、`people` |
+| `account-engage:r` | `calendar`、`contributions`、`people`、`stacks` |
 
 入口：`个人设置` → [访问令牌](https://cnb.cool/profile/token)。
 详见 [CONTRIBUTING.md](./CONTRIBUTING.md#令牌需要什么权限)。

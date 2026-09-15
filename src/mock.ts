@@ -280,7 +280,9 @@ export function createMockApi(): Api {
     activities: async (username: string) => mockActivities(username),
     pinnedRepos: async (username: string) => mockPinnedRepos(username),
     followers: async () => mockPeople("follower", 5),
-    following: async () => mockPeople("following", 3),
+    // 前两条复用粉丝：真实账号里互关很常见，若两组数据毫无交集，
+    // people 插件的互关分支就永远覆盖不到（此前正是如此）
+    following: async () => [...mockPeople("follower", 2), ...mockPeople("following", 3)],
     repos: async (username: string) => mockRepos(username),
     starredRepos: async (username: string) => mockStarredRepos(username),
   }
