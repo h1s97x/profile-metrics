@@ -1,6 +1,6 @@
 <section class="plugin-calendar" style="height:<%= height %>px;--cal-cell:<%= data.cell %>px;--cal-gap:<%= data.gap %>px">
   <div class="calendar-head">
-    <span class="calendar-title"><%= data.total.toLocaleString("en-US") %> <%= data.metric %> · <%= data.activeDays %> active days</span>
+    <span class="calendar-title"><%- include("../icons.ejs", { name: "calendar" }) %><%= data.total.toLocaleString("en-US") %> <%= data.metricLabel %> · <%= data.activeDays %> active days</span>
   </div>
 
   <div class="calendar-body">
@@ -21,11 +21,8 @@
         <% for (const cells of data.grid) { %>
           <div class="calendar-week">
             <% for (const item of cells) { %>
-              <% if (item.future) { %>
-                <i class="cal-cell cal-future"></i>
-              <% } else { %>
-                <i class="cal-cell cal-l<%= item.level %>"></i>
-              <% } %>
+              <% if (item.future) continue %>
+              <i class="cal-cell cal-l<%= item.level %><%= item.key === data.todayKey ? " cal-today" : "" %>"></i>
             <% } %>
           </div>
         <% } %>

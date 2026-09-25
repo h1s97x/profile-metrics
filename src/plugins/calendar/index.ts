@@ -42,6 +42,15 @@ const METRICS: Record<string, (d: CalendarEntry) => number> = {
 // 5 级色阶，与 GitHub 贡献图观感一致
 const LEVELS = [0, 1, 3, 6, 11]
 
+// 标题里用更自然的词（all 在上游叫 contributions）
+const METRIC_LABELS: Record<string, string> = {
+  commits: "commits",
+  pr: "PRs",
+  issues: "issues",
+  score: "score",
+  all: "contributions",
+}
+
 export interface CalendarCell {
   key: string
   date: Date
@@ -70,6 +79,7 @@ export interface CalendarData {
   total: number
   activeDays: number
   metric: string
+  metricLabel: string
   gridHeight: number
   height: number
 }
@@ -127,13 +137,13 @@ function buildGrid(calendar: Calendar, columns: number, today: Date) {
   return { grid: columnsOut, todayKey, startDate: start, endDate: lastDay }
 }
 
-/** 月份标签：仅在跨月且非首列时标注，避免标签重叠 */
+/** 月份标签：首列标注起始月，之后每逢跨月标注一次（对齐上游 GitHub 风格） */
 function monthLabels(grid: CalendarGrid): MonthLabel[] {
   const labels: MonthLabel[] = []
   let previous = grid[0]?.[0]?.month
   for (const [index, cells] of grid.entries()) {
     const month = cells[0].month
-    if (index > 0 && month !== previous) {
+    if (index === 0 || month !== previous) {
       labels.push({ column: index, text: MONTHS[month] })
       previous = month
     }
@@ -219,6 +229,7 @@ const calendar: Plugin<CalendarData> = {
       total,
       activeDays,
       metric,
+      metricLabel: METRIC_LABELS[metric] ?? metric,
       gridHeight,
       height: PADDING * 2 + MONTH_HEIGHT + gridHeight + LEGEND_HEIGHT,
     }

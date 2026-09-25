@@ -7,6 +7,7 @@
   --border: #d0d7de;
   --accent: #0969da;
   --card: #f6f8fa;
+  --track: #eaeef2;
   --radius: 8px;
   /* 热力图色阶，light */
   --cal-0: #ebedf0;
@@ -21,6 +22,15 @@
   font-size: 14px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+
+  /* 整张卡片：圆角 + 细边框。border-box 让边框落在画布内而不是撑出去，
+     否则画布高度是插件高度累加出来的，多 2px 就会把页脚挤出可视区。 */
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  /* 顶部渐变色带：挂在 background-image 上而非加一层元素，
+     区块高度是插件写死的，任何新增的盒子都会挤掉内容。 */
+  background-image: linear-gradient(180deg, rgba(9, 105, 218, 0.1), rgba(9, 105, 218, 0) 150px);
 }
 
 .cnb-metrics.theme-dark {
@@ -30,6 +40,8 @@
   --border: #30363d;
   --accent: #58a6ff;
   --card: #161b22;
+  --track: #21262d;
+  background-image: linear-gradient(180deg, rgba(88, 166, 255, 0.14), rgba(88, 166, 255, 0) 150px);
   /* 热力图色阶，dark */
   --cal-0: #161b22;
   --cal-1: #0e4429;
@@ -46,7 +58,92 @@
 
 /* 区块间距由渲染器注入，与高度计算用的是同一个值 */
 .cnb-metrics > section + section {
+  position: relative;
   margin-top: var(--cnb-metrics-gap, 12px);
+}
+
+/*
+ * 分隔线：画在上一个区块与当前区块的间距正中。
+ * 不能给 section 加 border-top / padding-top —— 高度由插件声明且 section 是 border-box，
+ * 任何额外的盒子尺寸都会挤压内容（表现为文字被裁），这里用绝对定位的伪元素绕开高度契约。
+ * 两端渐隐，避免一条硬线横贯整张卡片显得割裂。
+ */
+.cnb-metrics > section + section::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--cnb-metrics-gap, 12px) / -2);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent) 18%, var(--accent) 82%, transparent);
+  opacity: 0.45;
+}
+
+/* ---- 区块标题：各插件结构相同，合并排版以免逐个漂移 ---- */
+.stacks-head,
+.contrib-head,
+.people-head,
+.pinned-head,
+.stars-head {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.calendar-head {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stacks-title,
+.contrib-title,
+.people-title,
+.pinned-title,
+.stars-title,
+.calendar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.stacks-subtitle,
+.contrib-subtitle,
+.people-subtitle,
+.pinned-subtitle,
+.stars-subtitle {
+  flex: none;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* 标题图标：描边色继承，靠 color 跟随主题，不写死颜色 */
+.head-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--accent);
+}
+
+/* ---- 列表：stacks / contributions / people / pinned / stars 共用节奏 ---- */
+.stacks-list,
+.contrib-list,
+.people-list,
+.pinned-list,
+.stars-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* ---- stacks ---- */
@@ -57,34 +154,10 @@
   overflow: hidden;
 }
 
-.stacks-head {
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.stacks-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fg);
-}
-
-.stacks-subtitle {
-  font-size: 10px;
-  color: var(--muted);
-}
-
-.stacks-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .stacks-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .stacks-dot {
@@ -107,16 +180,20 @@
 .stacks-bar {
   flex: 1;
   min-width: 0;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--card);
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
   overflow: hidden;
 }
 
-.stacks-bar i {
+/* 填充色由插件按语言/类型内联给出，这里只叠一层高光，
+   因此不必知道具体色值，两种主题下都不会发灰。 */
+.stacks-bar i,
+.contrib-bar i {
   display: block;
   height: 100%;
-  border-radius: 4px;
+  border-radius: 999px;
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0));
 }
 
 .stacks-percent {
@@ -125,6 +202,7 @@
   text-align: right;
   font-size: 10px;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- contributions：与 stacks 同构，右侧显示数值而非百分比 ---- */
@@ -135,34 +213,10 @@
   overflow: hidden;
 }
 
-.contrib-head {
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.contrib-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fg);
-}
-
-.contrib-subtitle {
-  font-size: 10px;
-  color: var(--muted);
-}
-
-.contrib-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .contrib-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .contrib-dot {
@@ -185,24 +239,19 @@
 .contrib-bar {
   flex: 1;
   min-width: 0;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--card);
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
   overflow: hidden;
 }
 
-.contrib-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-}
-
 .contrib-value {
-  width: 38px;
+  width: 42px;
   flex: none;
   text-align: right;
   font-size: 10px;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- people：接口不含 avatar，用文本行而非头像墙 ---- */
@@ -213,34 +262,10 @@
   overflow: hidden;
 }
 
-.people-head {
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.people-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fg);
-}
-
-.people-subtitle {
-  font-size: 10px;
-  color: var(--muted);
-}
-
-.people-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .people-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 11px;
 }
 
@@ -274,16 +299,22 @@
   text-overflow: ellipsis;
 }
 
-.people-badge {
+/* 徽标统一成胶囊：此前 people / pinned 各写一份圆角与内边距，改一处漏一处 */
+.people-badge,
+.pinned-lang,
+.pinned-license {
   flex: none;
-  padding: 0 5px;
+  padding: 0 6px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 9px;
+  line-height: 1.5;
   color: var(--muted);
+  white-space: nowrap;
 }
 
-.people-empty {
+.people-empty,
+.stars-empty {
   display: flex;
   align-items: center;
   font-size: 11px;
@@ -298,34 +329,10 @@
   overflow: hidden;
 }
 
-.stars-head {
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.stars-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fg);
-}
-
-.stars-subtitle {
-  font-size: 10px;
-  color: var(--muted);
-}
-
-.stars-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .stars-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 11px;
 }
 
@@ -359,13 +366,7 @@
   width: 44px;
   text-align: right;
   color: var(--muted);
-}
-
-.stars-empty {
-  display: flex;
-  align-items: center;
-  font-size: 11px;
-  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- calendar ---- */
@@ -374,18 +375,6 @@
   flex-direction: column;
   box-sizing: border-box;
   overflow: hidden;
-}
-
-.calendar-head {
-  height: 22px;
-  display: flex;
-  align-items: center;
-}
-
-.calendar-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fg);
 }
 
 .calendar-body {
@@ -415,7 +404,6 @@
 .calendar-months {
   position: relative;
   height: 12px;
-  margin-left: -24px;
   font-size: 8px;
   color: var(--muted);
 }
@@ -437,6 +425,10 @@
   margin-right: var(--cal-gap);
 }
 
+.calendar-week:last-child {
+  margin-right: 0;
+}
+
 /* 色阶：light 5 级 */
 .cal-cell {
   display: block;
@@ -448,20 +440,29 @@
   background: var(--cal-0);
 }
 
+/* 末格不保留行间距，否则整列会比 gridHeight 多出一个 gap，底部被裁 */
+.calendar-week .cal-cell:last-child,
+.calendar-weekdays span:last-child {
+  margin-bottom: 0;
+}
+
 .cal-l0 { background: var(--cal-0); }
 .cal-l1 { background: var(--cal-1); }
 .cal-l2 { background: var(--cal-2); }
 .cal-l3 { background: var(--cal-3); }
 .cal-l4 { background: var(--cal-4); }
 
-.cal-future {
-  background: transparent;
-  border: 1px solid var(--border);
+/* 今天：内描边高亮，贴合上游 GitHub 风格（不占布局） */
+.cal-today {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
+/* 图例靠右，与左上角的标题形成对角平衡 */
 .calendar-legend {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 3px;
   height: 14px;
   font-size: 8px;
@@ -479,30 +480,6 @@
   flex-direction: column;
   box-sizing: border-box;
   overflow: hidden;
-}
-
-.pinned-head {
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.pinned-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--fg);
-}
-
-.pinned-subtitle {
-  font-size: 10px;
-  color: var(--muted);
-}
-
-.pinned-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .pinned-row {
@@ -527,7 +504,7 @@
 
 .pinned-title-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   height: 16px;
   line-height: 16px;
@@ -540,14 +517,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.pinned-lang,
-.pinned-license {
-  flex: none;
-  font-size: 9px;
-  color: var(--muted);
-  white-space: nowrap;
 }
 
 /* 描述强制单行，长文本截断而非撑高 —— 高度契约要求行高固定 */
@@ -573,6 +542,7 @@
   font-size: 10px;
   color: var(--muted);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .pinned-empty {
@@ -625,6 +595,8 @@
   flex: none;
   background: var(--card);
   object-fit: cover;
+  /* 用阴影而非 border 画描边：border 会改变盒子尺寸，阴影不会 */
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .base-id {
@@ -645,12 +617,14 @@
 }
 
 .base-badge {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 500;
   color: var(--accent);
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 1px 6px;
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
 .base-login {
@@ -697,7 +671,8 @@
   padding: 10px 0 0;
   list-style: none;
   display: flex;
-  gap: 18px;
+  justify-content: space-between;
+  gap: 16px;
   border-top: 1px solid var(--border);
   height: 52px;
   box-sizing: border-box;
@@ -706,100 +681,544 @@
 .base-stats li {
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  min-width: 0;
   line-height: 1.25;
 }
 
 .base-stats b {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
 }
 
 .base-stats span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* ---- people：接口不含 avatar，用文本行而非头像墙 ---- */
-.plugin-people {
+/* ---- repositories / activity / groups：同构的「色点 + 名称 + 元信息」行 ---- */
+.plugin-repositories,
+.plugin-activity,
+.plugin-groups,
+.plugin-streaks,
+.plugin-score,
+.plugin-habits,
+.plugin-achievements,
+.plugin-steam {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   overflow: hidden;
 }
 
-.people-head {
+.repos-head,
+.activity-head,
+.groups-head,
+.streak-head,
+.score-head,
+.habits-head,
+.achv-head {
   height: 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
 }
 
-.people-title {
+.repos-title,
+.activity-title,
+.groups-title,
+.streak-title,
+.score-title,
+.habits-title,
+.achv-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
   font-size: 12px;
   font-weight: 600;
-  color: var(--fg);
+  letter-spacing: 0.01em;
+  color: var(--accent);
+  white-space: nowrap;
 }
 
-.people-subtitle {
+.repos-subtitle,
+.activity-subtitle,
+.groups-subtitle,
+.streak-subtitle,
+.score-subtitle,
+.habits-subtitle,
+.achv-subtitle {
+  flex: none;
   font-size: 10px;
   color: var(--muted);
+  white-space: nowrap;
 }
 
-.people-list {
+.repos-list,
+.activity-list,
+.groups-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.people-row {
+.repos-row,
+.activity-row,
+.groups-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 11px;
 }
 
-.people-dot {
+.repos-dot,
+.activity-dot,
+.groups-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   flex: none;
-  background: var(--border);
 }
 
-.people-dot.is-mutual {
+/* 团队接口不返回颜色，统一用强调色 */
+.groups-dot {
   background: var(--accent);
 }
 
-.people-name {
-  max-width: 120px;
-  flex: none;
+.repos-name,
+.activity-name,
+.groups-name {
+  flex: 1;
+  min-width: 0;
   color: var(--fg);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.people-login {
-  flex: 1;
-  min-width: 0;
+.repos-lang,
+.activity-lang {
+  flex: none;
+  max-width: 72px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 9px;
+  line-height: 1.5;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.people-badge {
+.groups-slug {
   flex: none;
-  padding: 0 5px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 9px;
+  max-width: 96px;
+  font-size: 10px;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.people-empty {
+.repos-stats,
+.activity-stats,
+.groups-repos {
+  flex: none;
+  width: 46px;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.repos-updated,
+.activity-created {
+  flex: none;
+  width: 62px;
+  text-align: right;
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.repos-empty,
+.activity-empty,
+.groups-empty,
+.achv-empty {
   display: flex;
   align-items: center;
   font-size: 11px;
   color: var(--muted);
+}
+
+/* ---- streaks：三个标量，与 base 的统计条同构 ---- */
+.streak-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.streak-list li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.streak-list b {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.streak-list span {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- score / habits：柱状图，柱高按「占峰值的比例」 ---- */
+.score-chart,
+.habits-chart {
+  height: 56px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.score-col,
+.habits-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.score-bar,
+.habits-bar {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.score-bar i,
+.habits-bar i {
+  display: block;
+  width: 100%;
+  min-height: 1px;
+  border-radius: 3px;
+  background: var(--accent);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0));
+}
+
+.score-label,
+.habits-label {
+  height: 12px;
+  line-height: 12px;
+  font-size: 8px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ---- achievements：徽章墙，4 列 ---- */
+.achv-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.achv-cell {
+  height: 42px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.achv-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+}
+
+.achv-icon .head-icon {
+  width: 14px;
+  height: 14px;
+  color: #ffffff;
+}
+
+.achv-label {
+  height: 12px;
+  line-height: 12px;
+  max-width: 100%;
+  font-size: 9px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 未达成的徽章保留位置但压暗，与已达成的形成对比 */
+.achv-cell.is-locked {
+  opacity: 0.45;
+}
+
+/* ---- steam：玩家信息行 + 游戏块（图标 + 名称 + 元信息 + 成就明细） ---- */
+.steam-head {
+  height: 24px;
+  display: flex;
+  align-items: center;
+}
+
+.steam-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.steam-hint {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* 玩家信息：两列，每列两个「图标 + 文字」行（对齐上游 .row / .field） */
+.steam-player {
+  display: flex;
+  gap: 16px;
+}
+
+.steam-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.steam-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.steam-field .head-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+}
+
+/* 小节标题：上游用强调色 + 小图标 */
+.steam-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.steam-sub .head-icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* 游戏块：左侧图标，右侧名称 + 元信息行 + 成就明细 */
+.steam-block {
+  margin-left: 24px;
+}
+
+/* 游戏块：左侧图标，右侧名称 + 元信息行 + 成就明细 */
+.steam-game {
+  display: flex;
+  gap: 10px;
+}
+
+.steam-game-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  flex: none;
+  object-fit: cover;
+}
+
+/* 无图标时的兜底色块 */
+.steam-game-fallback {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  flex: none;
+  background: var(--card);
+}
+
+.steam-game-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.steam-game-name {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.steam-game-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.steam-game-meta .head-icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+/* 成就明细：图标 + 名称/解锁日期 + 描述（一行省略） */
+.steam-ach {
+  display: flex;
+  gap: 8px;
+  margin-left: 4px;
+}
+
+.steam-ach-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  flex: none;
+  object-fit: cover;
+}
+
+.steam-ach-fallback {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  flex: none;
+  background: var(--card);
+}
+
+.steam-ach-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.steam-ach-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.steam-ach-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.steam-ach-date {
+  flex: none;
+  font-size: 10px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.steam-ach-desc {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.steam-ach-more {
+  display: flex;
+  align-items: center;
+  margin-left: 36px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.steam-empty {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ---- footer ----
+   高度由渲染器固定预留 24px，因此这里不能加 margin / padding，
+   否则内容会被 foreignObject 裁掉。 */
+.cnb-metrics footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 24px;
+  box-sizing: border-box;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
