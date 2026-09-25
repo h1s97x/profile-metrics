@@ -18,7 +18,7 @@ src/templates/<name>/
 
 | 模板 | 风格 | 特色 | 文档 |
 | --- | --- | --- | --- |
-| `classic` | 单列纵向，类 GitHub 卡片 | light / dark 双主题，头像卡片、div 进度条、色块热力图 | [→](../src/templates/classic/README.md) |
+| `classic` | 单列纵向，类 GitHub 卡片 | light / dark 双主题，圆角描边卡片、区块分隔线、标题图标、div 进度条、色块热力图 | [→](../src/templates/classic/README.md) |
 | `terminal` | 等宽字体 + `$` 提示符，命令行输出风格 | `█` / `░` 字符条、`$ ls ~/pinned` 式命令标题 | [→](../src/templates/terminal/README.md) |
 
 ## 外壳模板 `image.svg.ejs`
@@ -40,10 +40,13 @@ src/templates/<name>/
 
 ### 结构
 
+背景矩形的圆角 `rx` 需与容器 `.cnb-metrics` 的 `border-radius` 一致，否则描边会戳出底色：
+classic 为 `rx="10"`，terminal 仍是 `rx="0"`（直角，符合命令行观感）。
+
 ```ejs
 <svg width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>" role="img" aria-label="cnb-metrics for <%= username %>">
   <style><![CDATA[<%- style %>]]></style>
-  <rect width="100%" height="100%" fill="<%= background %>" rx="0" />
+  <rect width="100%" height="100%" fill="<%= background %>" rx="10" />
   <foreignObject x="0" y="0" width="100%" height="100%">
     <div xmlns="http://www.w3.org/1999/xhtml" class="cnb-metrics theme-<%= theme %>" style="padding:<%= padding %>px;--cnb-metrics-gap:<%= gap %>px">
       <!-- 告警块（可选） -->
@@ -143,8 +146,35 @@ terminal  -> 480x778
 | `--muted` | 次要文字 | `#656d76` | `#8b949e` |
 | `--border` | 边框 | `#d0d7de` | `#30363d` |
 | `--accent` | 强调色 | `#0969da` | `#58a6ff` |
-| `--card` | 卡片底色 / 进度条槽 | `#f6f8fa` | `#161b22` |
+| `--card` | 头像底色 / 告警块底色 | `#f6f8fa` | `#161b22` |
+| `--track` | 进度条槽 | `#eaeef2` | `#21262d` |
 | `--cal-0` ~ `--cal-4` | 热力图色阶 | 见 `style.css` | 见 `style.css` |
+
+### classic 的视觉约定
+
+整张卡片画成一张圆角描边卡片：容器 `.cnb-metrics` 用 `border` + `border-radius`，
+配合背景矩形的 `rx`。容器是 `border-box`，边框落在画布内而不撑高盒子 ——
+画布高度是插件声明值累加出来的，多 2px 就会把页脚挤出可视区。
+
+区块之间用一条分隔线而非纯留白。分隔线**不能**写成 `section` 的 `border-top` 或 `padding-top`：
+`section` 是 `border-box` 且高度由插件写死，任何额外的盒子尺寸都会挤压内容（表现为文字被裁）。
+因此用绝对定位的伪元素画在间距正中，两端渐隐：
+
+```css
+.cnb-metrics > section + section::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--cnb-metrics-gap, 12px) / -2);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border) 15%, var(--border) 85%, transparent);
+}
+```
+
+区块标题的线性图标集中在 `classic/icons.ejs`，partial 只声明要哪个图标：
+`include("../icons.ejs", { name: "calendar" })`。
+图标走 `stroke="currentColor"`，颜色由 `.head-icon` 的 `color` 跟随主题，不硬编码。
 
 ### `terminal`
 
@@ -166,6 +196,17 @@ terminal 的 class 名带 `term-` 前缀，与 classic 的样式互不干扰。
 | `pinned` | 卡片列表 + 语言色点 | `$ ls ~/pinned` + 单行条目 |
 | `calendar` | 色块热力图 + 月份标签 | `$ activity --metric=x` + 色块 + 图例 |
 | `stacks` | div 进度条 | `███░░░` 字符条 |
+| `repositories` | 仓库行 + 语言胶囊 + 更新时间 | `$ ls ~/repos` + 单行条目 |
+| `activity` | 计数副标题 + 仓库行 | `$ activity` + 单行条目 |
+| `achievements` | 4 列徽章墙（图标块 + 标签） | 两列文本 + `✓` / `·` 标记 |
+| `streaks` | 三个大数字横排 | 单行 `current 12d · longest 45d` |
+| `score` | 12 根月度柱子 | `▁▃▇…` 字符柱 |
+| `habits` | 7 根星期柱子 | `▁▃▇…` 字符柱 |
+| `groups` | 团队名 + slug | `$ ls ~/groups`（拿不到列表时只报计数） |
+| `steam` | 玩家信息行 + 每款游戏一块（图标/类型/时长/成就） | `$ steam` + 文本行 |
+
+高度由插件声明，因此上表每一行在两个模板下**高度相同**、呈现不同 ——
+`achievements` 尤其明显：classic 排 4 列，terminal 必须排 2 列才装得下同一个高度。
 
 ## 新增模板
 

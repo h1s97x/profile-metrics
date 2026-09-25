@@ -36,10 +36,14 @@ settings:
 | `token` | `PLUGIN_TOKEN` | string | `CNB_TOKEN` → `""` | 流水线内置临时令牌可直接用 |
 | `endpoint` | —（`CNB_API_ENDPOINT`） | string | `https://api.cnb.cool` | 流水线内置变量优先 |
 | `template` | `PLUGIN_TEMPLATE` | string | `classic` | 由 `listTemplates()` 校验 |
-| `plugins` | `PLUGIN_PLUGINS` | array | `["base"]` | 逗号分隔，顺序即渲染顺序 |
-| `output` | `PLUGIN_OUTPUT` | string | `cnb-metrics.svg` | 相对工作区 |
+| `plugins` | `PLUGIN_PLUGINS` | array | `["base"]` | 逗号分隔，顺序即渲染顺序；单卡片模式用 |
+| `cards` | `PLUGIN_CARDS` | array | `[]` | 多卡片模式的卡片名，顺序即拼图顺序；为空表示单卡片模式 |
+| `card_<名>_plugins` | `PLUGIN_CARD_<名>_PLUGINS` | array | `[]` | 该卡片的插件列表 |
+| `output` | `PLUGIN_OUTPUT` | string | `cnb-metrics.svg` | 单卡片模式的输出文件，相对工作区 |
+| `output_dir` | `PLUGIN_OUTPUT_DIR` | string | `cnb-metrics` | 多卡片模式的输出目录 |
+| `align_height` | `PLUGIN_ALIGN_HEIGHT` | boolean | `true` | 同批卡片统一高度（取最大值，短的补白） |
 | `theme` | `PLUGIN_THEME` | string | `light` | `light` / `dark` |
-| `width` | `PLUGIN_WIDTH` | number | `480` | 画布宽度 |
+| `width` | `PLUGIN_WIDTH` | number | `390` | 画布宽度，默认取自 `renderer.DEFAULT_WIDTH` |
 | `padding` | `PLUGIN_PADDING` | number | `16` | 画布内边距，夹到 `[0, 64]` |
 | `gap` | `PLUGIN_GAP` | number | `12` | 区块间距，夹到 `[0, 48]` |
 | `mock` | `PLUGIN_MOCK` | boolean | `false` | 使用假数据，便于本地无令牌调试 |
@@ -47,6 +51,33 @@ settings:
 
 > `username` 的回落链依赖两个 CNB 内置变量，因此在**个人资料仓库**（`<username>/<username>`）里
 > 甚至可以完全不写 `username`。
+
+### `loadCards(): Card[]`
+
+输出单位是**卡片**（一张卡 = 一个 SVG）。`cards` 给出顺序，每张卡的插件从
+`PLUGIN_CARD_<名>_PLUGINS` 读取：
+
+```typescript
+80:87:src/config.ts
+function loadCards(): Card[] {
+  return array("PLUGIN_CARDS").map(name => {
+    if (!CARD_NAME.test(name)) {
+      throw new Error(`卡片名 "${name}" 不合法：只允许字母数字与 . _ -，且不能以符号开头（它同时用作输出文件名）`)
+    }
+    return { name, plugins: array(`PLUGIN_CARD_${normalize(name)}_PLUGINS`) }
+  })
+}
+```
+
+两个决定：
+
+- **用扁平环境变量而非 JSON**：CNB 的 `settings` 是 key→`PLUGIN_*` 的扁平映射，
+  嵌套对象的序列化方式依赖平台实现、本地无法验证；扁平字符串则一定有定义。
+- **卡片名非法直接抛错**：它是布局参数里唯一会抛错的 —— 写错会把文件写到目录之外，
+  属于「必须立刻知道」而非「夹一下就行」。
+
+未配置 `cards` 时返回空数组，入口据此退回单卡片模式（`plugins` + `output`），
+旧配置无需改动。
 
 ### 为什么布局参数「夹取」而插件参数「报错」
 
@@ -135,6 +166,37 @@ const normalize = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9
 [cnb-metrics] 插件 calendar 失败: calendar.metric 取值无效: "bogus"（可选: commits, pr, issues, score, all）
 [cnb-metrics] calendar 参数: PLUGIN_CALENDAR_LIMIT (number, 默认: 0); PLUGIN_CALENDAR_METRIC (string, 默认: "commits")
 ```
+
+### `cardEnv(cardName, env = process.env)`
+
+多卡片模式下，同一插件在不同卡片里可能需要不同参数。覆盖链是
+**卡片 > 全局 > `inputs` 默认值**：
+
+```
+PLUGIN_CARD_<卡片>_<插件>_<参数>  →  PLUGIN_<插件>_<参数>  →  spec.default
+```
+
+```typescript
+115:127:src/inputs.ts
+export function cardEnv(cardName: string, env: Record<string, string | undefined> = process.env): Record<string, string | undefined> {
+  const prefix = `PLUGIN_CARD_${normalize(cardName)}_`
+  const layered: Record<string, string | undefined> = { ...env }
+
+  for (const [key, value] of Object.entries(env)) {
+    if (!key.startsWith(prefix)) continue
+    if (value === undefined || value === "") continue
+    layered["PLUGIN_" + key.slice(prefix.length)] = value
+  }
+
+  return layered
+}
+```
+
+返回的是 env 的**副本**（把卡片前缀剥掉后叠加到全局同名参数上），而不是 Proxy ——
+`pluginOptions` 会扫描 `Object.keys(env)` 找该插件命名空间下的拼写错误，
+副本上 `PLUGIN_CARD_X_CALENDAR_*` 不以 `PLUGIN_CALENDAR_` 开头，因此不会被误报为拼错的键。
+
+空串视为「未设置」：否则 `card_x_calendar_limit: ""` 会把全局值抹成默认值。
 
 ### `describeInputs(plugin): string[]`
 

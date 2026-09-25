@@ -16,22 +16,35 @@
 
 | # | 步骤 | 关键调用 | 失败行为 |
 | --- | --- | --- | --- |
-| 1 | 解析全局参数 | `loadConfig()` | — |
+| 1 | 解析全局参数 | `loadConfig()` | 卡片名非法 → 抛错 |
 | 2 | 校验 `username` | — | 抛错：`缺少参数 username：请在 settings 中指定，或使用 CNB 内置变量` |
 | 3 | 校验模板 | `listTemplates()` | 抛错：`未知模板 "<name>"（可用: ...）` |
-| 4 | 解析插件 | `resolve(config.plugins)` | 抛错：`未知插件: ...（可用: ...）` |
+| 4 | 确定卡片 | `selectCards(config)` | 未配置 `cards` → 单卡片模式；卡片都没配插件 → 抛错 |
 | 5 | 构造数据源 | `config.mock ? createMockApi() : createApi({...})` | 无令牌时打印 warn |
-| 6 | 并发取数 | `Promise.allSettled(plugins.map(...))` | 单插件失败 → warning |
-| 7 | 顺序渲染 | `renderPartial({ template, plugin, data })` | 单插件失败 → warning |
-| 8 | 校验有可渲染区块 | — | 抛错：`没有可渲染的插件（已尝试: ...）` |
-| 9 | 渲染 SVG 外壳 | `renderSvg({...})` | — |
-| 10 | 写文件 | `fs.mkdir` + `fs.writeFile` | — |
-| 11 | 输出流水线变量 | `##[set-output ...]` | — |
+| 6 | 解析卡片插件与参数 | `resolve` + `pluginOptions(plugin, cardEnv(card))` | 单插件参数错 → 该卡片 warning |
+| 7 | 去重后并发取数 | `Promise.allSettled(tasks.map(...))` | 单插件失败 → warning，只影响用到它的卡片 |
+| 8 | 逐卡顺序渲染 | `renderPartial({ template, plugin, data })` | 单插件失败 → warning |
+| 9 | 校验有可渲染卡片 | — | 抛错：`没有可渲染的卡片（已尝试: ...）` |
+| 10 | 量高度 | `canvasHeight(...)` | 等高对齐时取最大值 |
+| 11 | 渲染 SVG 外壳 | `renderSvg({..., minHeight})` | — |
+| 12 | 写文件 | `fs.mkdir` + `fs.writeFile` | 多卡片模式另写 `placeholder.svg` 与 `embed.md` |
+| 13 | 输出流水线变量 | `##[set-output ...]` | — |
+
+「先汇总去重、再逐卡渲染」是多卡片模式的关键：同一插件被多张卡用到时只 prepare 一次，
+按 `插件名 + 参数 JSON` 做 key。参数解析因此被提到了并发之外，
+它抛出的错误要落成 `PlanItem.error` 而不是中断整轮：
+
+```typescript
+48:50:src/index.ts
+type PlanItem =
+  | { kind: "task"; plugin: Plugin; key: string }
+  | { kind: "error"; plugin: Plugin; message: string }
+```
 
 ### 顶层错误兜底
 
 ```typescript
-115:120:src/index.ts
+270:275:src/index.ts
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error)
   console.error(`[cnb-metrics] 失败: ${message}`)
@@ -43,9 +56,12 @@ main().catch((error: unknown) => {
 ### 页脚文本
 
 ```typescript
-90:90:src/index.ts
+199:199:src/index.ts
   const footer = `Last updated ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC · cnb-metrics for CNB`
 ```
+
+多卡片模式下只有**最后一张**卡片带页脚：每张都印时间戳，拼在一起会重复 N 遍。
+它同时影响高度（非空计 24px），因此等高对齐要在页脚归属确定后再算。
 
 ### 输出变量
 
@@ -53,9 +69,11 @@ main().catch((error: unknown) => {
 
 | 变量 | 含义 |
 | --- | --- |
-| `svg_path` | 输出文件路径（同 `output` 参数） |
+| `svg_path` | 第一张卡片的路径（单卡片模式下同 `output` 参数） |
+| `svg_paths` | 全部卡片路径，逗号分隔 |
+| `svg_path_<卡片名>` | 每张卡片的路径 |
 | `svg_width` | 画布宽度 |
-| `svg_height` | 画布高度（按插件声明高度累加得出） |
+| `svg_height` | 画布高度（等高对齐时为公共高度） |
 
 ---
 
@@ -68,7 +86,8 @@ main().catch((error: unknown) => {
 
 | 类型 | 说明 |
 | --- | --- |
-| `Config` | 全局参数解析结果（`username` / `token` / `endpoint` / `template` / `plugins` / `output` / `theme` / `width` / `padding` / `gap` / `mock` / `timeout`） |
+| `Card` | 一张卡片：`name`（同时是输出文件名与卡片级参数前缀）+ `plugins` |
+| `Config` | 全局参数解析结果（`username` / `token` / `endpoint` / `template` / `plugins` / `cards` / `output` / `outputDir` / `alignHeight` / `theme` / `width` / `padding` / `gap` / `mock` / `timeout`） |
 | `PluginConfig` | `Pick<Config, "username" \| "width" \| "timeout">`，即 `prepare` 实际依赖的字段；测试里无需构造 token / plugins 等无关字段 |
 | `InputType` | `"string" \| "number" \| "boolean" \| "array"` |
 | `InputSpec` | 插件参数声明：`type` / `default` / `values` / `min` / `max` / `description` |

@@ -7,9 +7,30 @@
 ```
 src/templates/classic/
 ├── image.svg.ejs         SVG 外壳：根元素、样式、foreignObject、告警块、页脚
+├── icons.ejs             区块标题用的线性图标（被各 partial include）
 ├── style.css             样式（含主题变量）
 └── partials/<插件名>.ejs  每个插件一个渲染片段
 ```
+
+## 视觉约定
+
+整张图是一张**圆角描边卡片**：容器 `.cnb-metrics` 用 `border` + `border-radius`，
+背景矩形的 `rx` 与之保持一致（当前 10），否则描边会戳出底色。
+
+区块之间用**分隔线**而非纯留白。分隔线不能写成 `section` 的 `border-top` / `padding-top` ——
+`section` 是 `border-box` 且高度由插件写死，多出来的盒子尺寸会挤压内容（表现为文字被裁）。
+因此用绝对定位的伪元素画在间距正中，两端渐隐，不占高度。
+
+标题图标集中在 `icons.ejs`，partial 只声明要哪个：
+
+```ejs
+<span class="stacks-title"><%- include("../icons.ejs", { name: "layers" }) %>Stacks</span>
+```
+
+图标是线性图标，`stroke="currentColor"`，颜色由 `.head-icon` 的 `color` 跟随主题。
+
+> 写 `icons.ejs` 时注意：EJS 找脚本结束符时不看 JS 注释，
+> 注释里出现结束标记会让整段模板解析失败，且报错指向引用它的 partial（include 在编译期内联展开）。
 
 ## 主题变量
 
@@ -22,7 +43,8 @@ src/templates/classic/
 | `--muted` | 次要文字 | `#656d76` | `#8b949e` |
 | `--border` | 边框 | `#d0d7de` | `#30363d` |
 | `--accent` | 强调色 | `#0969da` | `#58a6ff` |
-| `--card` | 卡片底色 / 进度条槽 | `#f6f8fa` | `#161b22` |
+| `--card` | 头像底色 / 告警块底色 | `#f6f8fa` | `#161b22` |
+| `--track` | 进度条槽 | `#eaeef2` | `#21262d` |
 | `--cal-0` ~ `--cal-4` | 热力图色阶 | 见 `style.css` | 见 `style.css` |
 
 主题由根元素上的 `theme-light` / `theme-dark` 类切换（`theme` 参数）。

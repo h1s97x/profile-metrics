@@ -45,9 +45,11 @@ graph TD
   IDX --> UTILS["utils.ts"]
   IDX --> REG["plugins/index.ts"]
   IDX --> REN["renderer.ts"]
+  IDX --> EMB["embed.ts"]
   IDX --> TYPES["types.ts（type-only）"]
 
   CFG --> REN
+  CFG --> INP
   CFG --> TYPES
   INP --> TYPES
   REN --> TYPES
@@ -86,19 +88,30 @@ graph TD
 
 | 模块 | 内部依赖 | 外部 / Node 依赖 |
 | --- | --- | --- |
-| `src/index.ts` | `config` `inputs` `api` `mock` `utils` `plugins/index` `renderer` `types`(type) | `node:fs/promises` `node:path` |
-| `src/config.ts` | `renderer`（`LAYOUT`） `types`(type) | — |
+| `src/index.ts` | `config` `inputs` `api` `mock` `utils` `plugins/index` `renderer` `embed` `types`(type) | `node:fs/promises` `node:path` |
+| `src/config.ts` | `inputs`（`normalize`） `renderer`（`LAYOUT`、`DEFAULT_WIDTH`） `types`(type) | — |
 | `src/inputs.ts` | `types`(type) | — |
+| `src/embed.ts` | — | — |
 | `src/api.ts` | — | 原生 `fetch`、`AbortSignal` |
 | `src/mock.ts` | `api`(type) | `node:buffer`（`Buffer`） |
 | `src/utils.ts` | — | 原生 `fetch`、`Buffer` |
 | `src/renderer.ts` | `types`(type) | `ejs` `node:fs/promises` `node:path` `node:url` |
 | `src/types.ts` | `utils`(type) `api`(type) | — |
-| `src/plugins/index.ts` | `types`(type) + 4 个插件 | — |
+| `src/plugins/index.ts` | `types`(type) + 15 个插件 | — |
+| `src/plugins/shared.ts` | `api`(type) | — |
+| `src/plugins/steam/index.ts` | `client` `mock` `types`(type) | 原生 `fetch` |
+| `src/plugins/steam/client.ts` | — | 原生 `fetch`、`AbortSignal` |
 | `src/plugins/base/index.ts` | `types`(type) | — |
 | `src/plugins/calendar/index.ts` | `api`(type) `types`(type) | — |
 | `src/plugins/pinned/index.ts` | `types`(type) | — |
 | `src/plugins/stacks/index.ts` | `types`(type) | — |
+| `src/plugins/repositories/index.ts` | `types`(type) | — |
+| `src/plugins/activity/index.ts` | `api`(type) `types`(type) | — |
+| `src/plugins/achievements/index.ts` | `shared` `types`(type) | — |
+| `src/plugins/streaks/index.ts` | `shared` `types`(type) | — |
+| `src/plugins/score/index.ts` | `shared` `types`(type) | — |
+| `src/plugins/habits/index.ts` | `shared` `types`(type) | — |
+| `src/plugins/groups/index.ts` | `types`(type) | — |
 | `scripts/docs.ts` | `plugins/index` `types`(type) | `node:fs/promises` `node:path` `node:url` |
 | `tests/*.test.ts` | `helpers` + 被测模块 | `node:test` `node:assert` `node:child_process` |
 

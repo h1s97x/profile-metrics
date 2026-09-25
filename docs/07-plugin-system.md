@@ -89,12 +89,20 @@ export async function loadAll(): Promise<Array<{ name: string; plugin: Plugin }>
 | 插件 | 数据源 | 高度公式（默认参数） | 默认高度 |
 | --- | --- | --- | --- |
 | [`base`](#base) | `GET /users/{username}` | `16 + 身份区 + (showStats ? 60 : 0)` | 180 |
+| `achievements` | `/users/{username}` + `/calendar` + `/activities` | `16 + 24 + 行数 × 42 + (行数 - 1) × 4`，每行 4 列 | 128（8 枚） |
+| `activity` | `GET /users/{username}/activities` | `16 + 24 + 行数 × 24` | 136（5 条） |
 | [`calendar`](#calendar) | `GET /users/{username}/calendar` | `16 + 12 + gridHeight + 14` | 90（53 列） |
 | [`contributions`](#contributions) | `GET /users/{username}/calendar` | `16 + 24 + 行数 × 24` | 136（4 项） |
+| `groups` | `/users/{username}` + `/users/{username}/groups` | `16 + 24 + 行数 × 24` | 60（拿不到列表时） |
+| `habits` | `GET /users/{username}/calendar` | `16 + 24 + 图表 56` | 96 |
 | [`people`](#people) | `GET /users/{username}/followers`、`/following` | `16 + 24 + 行数 × 24` | 136（5 人） |
 | [`pinned`](#pinned) | `GET /users/{username}/pinned-repos` | `16 + 24 + Σ(行高 + 6)` | 160（3 条带描述） |
+| `repositories` | `GET /users/{username}/repos` | `16 + 24 + 行数 × 24` | 136（5 条） |
+| `score` | `GET /users/{username}/calendar` | `16 + 24 + 图表 56` | 96 |
 | [`stacks`](#stacks) | `GET /users/{username}/repos` | `16 + 24 + 行数 × 24` | 256（8 项 + Other） |
 | [`stars`](#stars) | `GET /users/{username}/stared-repos` | `16 + 24 + 行数 × 24` | 136（5 个） |
+| `steam` | Steam Web API | `16 + 24 + Σ(区块 + 10)`；游戏块 = max(32, 16 + 14×行数 + 成就明细) | 318（player + 1 + 1） |
+| `streaks` | `GET /users/{username}/calendar` | `16 + 24 + 数字区 48` | 88 |
 
 ---
 

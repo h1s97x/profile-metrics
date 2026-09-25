@@ -4,7 +4,7 @@
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ 入口层   src/index.ts        编排：校验 → 取数 → 渲染 → 写盘        │
+│ 入口层   src/index.ts        编排：校验 → 去重取数 → 逐卡渲染 → 写盘  │
 ├──────────────────────────────────────────────────────────────┤
 │ 参数层   config.ts            全局参数（PLUGIN_*）                 │
 │          inputs.ts            插件参数（PLUGIN_<插件>_<参数>）      │
@@ -15,6 +15,7 @@
 │ 插件层   plugins/<name>/      name + inputs + prepare + height     │
 │          plugins/index.ts     注册表与解析                         │
 ├──────────────────────────────────────────────────────────────┤
+│ 拼图层   embed.ts             README 拼图片段、行间占位图             │
 │ 渲染层   renderer.ts          EJS 渲染、高度累加、模板发现           │
 │          templates/<tpl>/     image.svg.ejs + style.css + partials │
 └──────────────────────────────────────────────────────────────┘
@@ -22,6 +23,10 @@
 
 依赖方向**自上而下**：入口依赖全部，插件只依赖数据层与工具，
 渲染层不认识任何具体插件（只认 `RenderTarget` 接口）。
+
+**输出单位是卡片**：一张卡片 = 一个 SVG。配了 `cards` 就一次产出多张，
+每张卡自己声明插件，README 里用 `align=left/right` 拼成两列；
+未配置时退回单卡片模式，产物与旧版一致。
 
 ## 数据流
 
@@ -32,15 +37,19 @@ flowchart TD
   CFG --> VALID{"username 存在？<br/>模板存在？<br/>插件名合法？"}
   VALID -->|否| FAIL["throw → 退出码 1"]
   VALID -->|是| API["createApi() / createMockApi()"]
-  API --> PREP["Promise.allSettled(plugins.map(prepare))"]
-  PREP -->|fulfilled| RP["renderPartial()"]
-  PREP -->|rejected| W["收集 warning"]
+  API --> CARDS["selectCards()：cards 或单卡片模式"]
+  CARDS --> DEDUP["按「插件 + 参数」去重成 tasks"]
+  DEDUP --> PREP["Promise.allSettled(tasks.map(prepare))"]
+  PREP -->|fulfilled| RP["逐卡 renderPartial()"]
+  PREP -->|rejected| W["收集 warning（只影响用到它的卡片）"]
   RP -->|异常| W
-  RP --> SEC["sections[]（html + height）"]
-  SEC --> SVG["renderSvg()：渲染外壳 + 累加高度"]
+  RP --> SEC["每卡 sections[]（html + height）"]
+  SEC --> H["canvasHeight()：先量高度"]
+  H -->|"align_height：取最大值"| SVG["renderSvg(minHeight)：渲染外壳"]
   W --> SVG
-  SVG --> OUT["fs.writeFile(output)"]
-  OUT --> SO["##[set-output svg_path/svg_width/svg_height]"]
+  SVG --> OUT["fs.writeFile：每卡一个 SVG"]
+  OUT --> EMB["多卡片另写 placeholder.svg + embed.md"]
+  EMB --> SO["##[set-output svg_path(s)/svg_width/svg_height"]
 ```
 
 ### 三个贯穿全链路的设计约束
@@ -54,17 +63,27 @@ flowchart TD
 ### 并发拉取，按声明顺序渲染
 
 插件间无数据依赖，因此用 `Promise.allSettled` 并发取数，总耗时为**最大值**而非累加和。
-`allSettled` 保证结果与 `plugins` 同序，后续按声明顺序渲染，卡片顺序不因完成快慢而抖动。
+`allSettled` 保证结果与入参同序，后续按声明顺序渲染，卡片顺序不因完成快慢而抖动。
+
+多卡片模式下并发的是**去重后的任务**而非「每张卡的插件」：同一插件 + 同一参数只 prepare 一次，
+多张卡共用同一份结果。key 取 `插件名 + 参数 JSON`：
 
 ```typescript
-54:59:src/index.ts
+141:148:src/index.ts
+  const entries = [...tasks.entries()]
   const prepared = await Promise.allSettled(
-    plugins.map(async plugin => {
-      console.log(`[cnb-metrics] 插件 ${plugin.name} 开始拉取数据`)
-      return plugin.prepare({ api, config, utils, options: pluginOptions(plugin) })
+    entries.map(([, task]) => {
+      console.log(`[cnb-metrics] 插件 ${task.plugin.name} 开始拉取数据`)
+      return task.plugin.prepare({ api, config, utils, options: task.options })
     }),
   )
+  const results = new Map(entries.map(([key], index) => [key, prepared[index]]))
 ```
+
+> 去重只能消除「同一插件同一参数」的重复。**不同插件常共用同一个接口**
+> （`calendar` / `contributions` / `habits` / `score` / `streaks` 都是 `/users/{u}/calendar`），
+> 把它们拆到不同卡片仍会各拉一遍。这部分由 `api.ts` 的请求级缓存兜住，
+> 参数不同导致 URL 不同时缓存不命中，运行时会提示合并卡片。
 
 ### 两阶段失败隔离
 

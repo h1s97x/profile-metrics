@@ -31,6 +31,13 @@ CNB_TOKEN=<your-token> PLUGIN_USERNAME=h1s97x node src/index.ts
 
 # 指定模板与主题
 PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true PLUGIN_TEMPLATE=terminal PLUGIN_THEME=dark node src/index.ts
+
+# 多卡片：一次产出多张 SVG + 拼图片段
+PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true PLUGIN_THEME=dark \
+  PLUGIN_CARDS=general,repos \
+  PLUGIN_CARD_GENERAL_PLUGINS=base,calendar \
+  PLUGIN_CARD_REPOS_PLUGINS=repositories,stacks \
+  PLUGIN_OUTPUT_DIR=./cnb-metrics node src/index.ts
 ```
 
 产物合法性可顺带验证：
@@ -79,17 +86,19 @@ main:
           settings:
             username: h1s97x
             template: classic
-            plugins: base, calendar, stacks
+            theme: dark
+            cards: general, repos, social
+            card_general_plugins: base, calendar, stacks
+            card_repos_plugins: repositories, pinned
+            card_social_plugins: people, stars, achievements
             calendar_limit: 26
             calendar_metric: score
             stacks_limit: 6
-            theme: dark
-            output: cnb-metrics.svg
         - name: commit and push
           script: |
             git config user.name cnb
             git config user.email cnb@cnb.cool
-            git add cnb-metrics.svg
+            git add cnb-metrics
             git diff --quiet --cached || git commit -m "chore: update cnb-metrics"
             git push
 ```
@@ -98,10 +107,23 @@ main:
 
 - 定时任务的配置 key 为 `"crontab: <POSIX cron>"`，时区 `Asia/Shanghai`，最小间隔 5 分钟
 - 执行身份是**最后修改该 crontab 配置并推送**的用户
-- 插件容器默认把工作区映射为工作目录，`output` 写相对路径即可落在仓库里
+- 插件容器默认把工作区映射为工作目录，`output` / `output_dir` 写相对路径即可落在仓库里
 - **无需配置令牌**：流水线内置的 `CNB_TOKEN` 自动生效
+- 不配 `cards` 就是单卡片模式（`plugins` + `output`），产物与旧版一致
 
-然后在 README 里引用：
+多卡片模式的产物在 `output_dir`（默认 `cnb-metrics/`）：每张卡一个 SVG，外加
+`placeholder.svg`（行间占位图）与 `embed.md`（拼图片段）。把 `embed.md` 整段粘进 README：
+
+```html
+[<img align="left" width="390" src="cnb-metrics/general.svg">](#)
+[<img align="right" width="390" src="cnb-metrics/repos.svg">](#)
+
+[<img width="100%" height="1" src="cnb-metrics/placeholder.svg">](#)
+
+[<img align="left" width="390" src="cnb-metrics/social.svg">](#)
+```
+
+单卡片模式则直接引用：
 
 ```markdown
 ![cnb-metrics](./cnb-metrics.svg)
@@ -116,10 +138,14 @@ main:
 | `username` | string | `CNB_BUILD_USER` → `CNB_REPO_SLUG` owner | 目标用户名 |
 | `token` | string | `CNB_TOKEN` | 访问令牌 |
 | `template` | string | `classic` | `classic` / `terminal` |
-| `plugins` | 数组 | `base` | 插件列表，逗号分隔 |
-| `output` | string | `cnb-metrics.svg` | 输出文件（相对工作区） |
+| `plugins` | 数组 | `base` | 插件列表，逗号分隔（单卡片模式） |
+| `cards` | 数组 | — | 多卡片模式的卡片名列表，顺序即拼图顺序 |
+| `card_<名>_plugins` | 数组 | — | 该卡片的插件列表 |
+| `output` | string | `cnb-metrics.svg` | 输出文件（相对工作区，单卡片模式） |
+| `output_dir` | string | `cnb-metrics` | 多卡片模式的输出目录 |
+| `align_height` | bool | `true` | 同批卡片统一高度（取最大值，短的补白） |
 | `theme` | string | `light` | `light` / `dark` |
-| `width` | number | `480` | 画布宽度 |
+| `width` | number | `390` | 画布宽度（两列拼图的半宽） |
 | `padding` | number | `16` | 画布内边距（0–64，越界夹取） |
 | `gap` | number | `12` | 区块间距（0–48，越界夹取） |
 | `mock` | bool | `false` | 用假数据渲染，便于本地无令牌调试 |
@@ -134,9 +160,11 @@ main:
 
 | 变量 | 说明 |
 | --- | --- |
-| `svg_path` | 输出文件路径（同 `output`） |
+| `svg_path` | 第一张卡片的路径（单卡片模式下同 `output`） |
+| `svg_paths` | 全部卡片路径，逗号分隔 |
+| `svg_path_<卡片名>` | 每张卡片的路径 |
 | `svg_width` | 画布宽度 |
-| `svg_height` | 画布高度（按插件声明高度累加得出） |
+| `svg_height` | 画布高度（等高对齐时为公共高度） |
 
 ```yaml
 - name: cnb-metrics

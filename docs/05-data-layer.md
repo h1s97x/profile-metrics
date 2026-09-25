@@ -41,22 +41,60 @@ config.mock ── true ──> createMockApi()   （离线，不发起任何请
 | `following(username?, page?, pageSize?)` | `GET /users/{username}/following` | 关注列表，分页 |
 | `repos(username, { limit?, pageSize?, orderBy? })` | `GET /users/{username}/repos` | **分页拉取**直到达到 `limit` |
 | `starredRepos(username?, page?, pageSize?)` | `GET /users/{username}/stared-repos` | star 过的仓库，分页 |
+| `usage?()` | — | 各接口的调用次数；可选，`mock` 不实现 |
+
+> 多个插件共用一个端点是常态：
+> `calendar` / `contributions` / `habits` / `score` / `streaks` / `achievements` 都读 `/calendar`，
+> `repositories` 与 `stacks` 都读 `/repos`，`base` / `people` / `groups` 都读 `/users/{username}`。
+> 因此「不同插件」不等于「不同请求」，见下面的请求级缓存。
 
 ### `createApi({ endpoint, token, timeout = 15000 }): Api`
 
 构造客户端。`endpoint` 由 `CNB_API_ENDPOINT`（流水线内置）或默认值 `https://api.cnb.cool` 提供。
 
+### 请求级缓存与调用统计
+
+```typescript
+193:210:src/api.ts
+  async function request(pathname: string, options: ApiRequestOptions = {}): Promise<any> {
+    const url = buildUrl(pathname, options.query).toString()
+    const entry = stats.get(pathname) ?? { pathname, calls: 0, fetches: 0 }
+    entry.calls += 1
+
+    let pending = cache.get(url)
+    if (!pending) {
+      entry.fetches += 1
+      // 失败不入缓存：否则一次超时会让后续所有调用方拿到同一个错误对象
+      pending = uncachedRequest(pathname, options).catch(error => {
+        cache.delete(url)
+        throw error
+      })
+      cache.set(url, pending)
+    }
+    stats.set(pathname, entry)
+    return pending
+  }
+```
+
+> 命名上把带缓存的版本叫 `request`（真正发请求的版本叫 `uncachedRequest`），
+> 这样各便捷方法（`calendar` / `repos` …）引用的都是带缓存的版本，
+> 以后新增方法不会漏掉缓存。
+
+多个插件常打到同一个接口：`calendar` / `contributions` / `habits` / `score` / `streaks`
+全是 `/users/{u}/calendar`，`repositories` 与 `stacks` 全是 `/users/{u}/repos`。
+多卡片模式下它们又很容易被分到不同卡片，因此对外暴露的 `request` 是带缓存的版本：
+
+- 按**完整 URL**（含 query）缓存 Promise；失败**不入缓存**，否则一次超时会让后续调用方拿到同一个错误
+- 只在本次运行内有效 —— 渲染是一次性的，没有跨运行缓存的意义
+- `usage()` 返回每个 pathname 的 `calls`（逻辑调用）与 `fetches`（真实网络请求）；
+  入口据此打印统计，`fetches > 1` 表示参数不同导致缓存未命中，会提示合并卡片
+
 ### `request()` —— 底层实现
 
 ```typescript
-140:162:src/api.ts
-  async function request(pathname: string, { query = {} }: ApiRequestOptions = {}): Promise<any> {
-    const url = new URL(pathname.replace(/^\//, ""), endpoint.endsWith("/") ? endpoint : `${endpoint}/`)
-    for (const [key, value] of Object.entries(query)) {
-      if (value !== undefined && value !== null && value !== "") {
-        url.searchParams.set(key, String(value))
-      }
-    }
+173:190:src/api.ts
+  async function uncachedRequest(pathname: string, { query = {} }: ApiRequestOptions = {}): Promise<any> {
+    const url = buildUrl(pathname, query)
 
     const response = await fetch(url, {
       headers: {
@@ -85,7 +123,7 @@ config.mock ── true ──> createMockApi()   （离线，不发起任何请
 ### `repos()` —— 唯一带分页的方法
 
 ```typescript
-196:207:src/api.ts
+240:251:src/api.ts
     async repos(username: string, { limit = 100, pageSize = 100, orderBy = "last_updated_at" } = {}) {
       const out: Repo[] = []
       for (let page = 1; out.length < limit; page++) {

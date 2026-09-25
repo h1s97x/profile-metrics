@@ -18,15 +18,17 @@
 
 ```
 src/
-├── index.ts        主流程：并发拉取插件数据 → 按声明顺序渲染 → 写文件
-├── types.ts        跨模块共享的类型（Config / Plugin / InputSpec …）
-├── config.ts       全局参数解析（PLUGIN_* 环境变量）
-├── inputs.ts       插件参数解析（PLUGIN_<插件名>_<参数名>）
-├── api.ts          CNB Open API 客户端（含分页）
+├── index.ts        主流程：去重取数 → 逐卡渲染 → 等高对齐 → 写 N 张卡片
+├── types.ts        跨模块共享的类型（Config / Card / Plugin / InputSpec …）
+├── config.ts       全局参数解析（PLUGIN_* 环境变量，含 cards）
+├── inputs.ts       插件参数解析（PLUGIN_<插件名>_<参数名>，卡片级可覆盖）
+├── api.ts          CNB Open API 客户端（含分页、请求级缓存）
 ├── mock.ts         无令牌调试用的假数据源
 ├── utils.ts        数字缩写 / 图片内联 / 占位图
 ├── renderer.ts     EJS 渲染 + 高度累加
+├── embed.ts        README 拼图片段与行间占位图
 ├── plugins/        插件，每个一个目录（代码 + 文档）
+│   ├── shared.ts    多个插件共用的纯函数（当前是日历汇总）
 │   └── README.md   插件总览与接口约定
 └── templates/      模板，每个一个目录
     ├── README.md   模板总览
@@ -52,22 +54,29 @@ tsconfig.json       TypeScript 配置（noEmit，仅做类型检查）
 | `inputs.ts` | 按插件 `inputs` 解析与校验 | 具体插件的默认值 |
 | `api.ts` | HTTP 调用与分页 | 数据整理（属插件职责） |
 | `renderer.ts` | 渲染与高度累加 | 数据获取 |
+| `embed.ts` | 拼图片段与占位图 | 任何取数 / 渲染 |
 | `types.ts` | 共享类型定义 | 任何运行时代码 |
 
 ## 数据流
 
+**输出单位是卡片**：一张卡片 = 一个 SVG。配了 `cards` 就一次产出多张，
+每张卡自己声明插件，README 里用 `align=left/right` 拼成两列；
+未配置时退回单卡片模式，产物与旧版一致。
+
 ```
 settings → PLUGIN_* 环境变量
               ↓
-         config.ts 解析全局参数
+         config.ts 解析全局参数（含 cards）
               ↓
-    plugins 并发 prepare()  ← api.ts / mock.ts
+    汇总所有卡片的「插件 + 参数」并去重
               ↓
-     按声明顺序渲染 partial
+    并发 prepare()  ← api.ts / mock.ts（带请求级缓存）
               ↓
-   累加各插件 height 得总高
+     逐卡按声明顺序渲染 partial
               ↓
-         writeFile(output)
+   canvasHeight() 量高度 → 等高对齐取最大值
+              ↓
+    writeFile：每卡一个 SVG + embed.md + 占位图
 ```
 
 三个设计约束贯穿全链路：
@@ -98,6 +107,10 @@ settings → PLUGIN_* 环境变量
 此前这些值写死在渲染器里，卡片调宽后内边距却固定，比例会失衡。
 
 例（默认布局）：`base(180) + calendar(90)` → `32 + 180 + 12 + 90 + 24 = 338`
+
+多卡片模式下每张卡先按自身高度渲染，再由 `align_height`（默认开）取同批的**最大值**补白：
+高度不够就把画布抬高，容器是顶对齐的，多出来的空间留在底部，内容不会被拉伸。
+页脚只给最后一张卡片，因此要在页脚归属确定后再量高度。
 
 | | 浏览器实测高度 | 高度契约（本项目） |
 | --- | --- | --- |
@@ -137,7 +150,12 @@ inputs 声明 ──┬──> 运行时解析与校验（src/inputs.ts）
 **并发拉取，按声明顺序渲染。**
 
 插件间无数据依赖，`Promise.allSettled` 并发拉取，总耗时为最大值而非累加和。
-渲染仍按 `plugins` 的声明顺序进行，卡片顺序不因完成快慢而抖动。
+渲染仍按声明顺序进行，卡片顺序不因完成快慢而抖动。
+
+多卡片模式下并发的是**去重后的任务**：所有卡片需要的「插件 + 参数」先汇总，
+按 `插件名 + 参数 JSON` 去重，同一插件被多张卡用到时只 prepare 一次。
+注意不同插件常共用同一个接口（`calendar` / `contributions` / `habits` / `score` / `streaks`
+都是 `/users/{u}/calendar`），这种重复由 `api.ts` 的请求级缓存兜住。
 
 **单个插件失败不影响整体。**
 
@@ -145,12 +163,17 @@ inputs 声明 ──┬──> 运行时解析与校验（src/inputs.ts）
 
 | 阶段 | 失败原因 | 处理 |
 | --- | --- | --- |
+| `pluginOptions()` | 取值非法、类型不符 | 记为 `PlanItem.error` |
 | `prepare()` | API 报错、参数非法、数据整理异常 | 记为 rejected 项 |
 | `renderPartial()` | 模板语法错误、模板缺少片段 | `try/catch` 捕获 |
 
 失败插件不参与渲染，其余插件正常；失败原因以告警块显示在卡片顶部，
 并打印到日志（取数失败还会列出该插件支持的全部参数）。
 告警块作为一个普通区块参与高度计算。
+
+多卡片模式下失败只影响**用到该插件的卡片**：参数解析被提到了并发取数之外
+（不去重就无从知道哪些卡片能共用一份数据），所以它抛出的错误必须落成一项
+而不是中断整轮运行。某张卡的全部插件都失败时，该卡不产出文件。
 
 > 最初只有 `prepare` 阶段被隔离，渲染阶段没有 —— 模板写错会让整个程序崩溃，
 > 与"失败不影响整体"的设计不符。是补端到端用例时暴露了这个缺口。

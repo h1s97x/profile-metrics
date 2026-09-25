@@ -11,6 +11,8 @@
 | --- | --- | --- |
 | `TEMPLATES_DIR` | `string` | `src/templates` 的绝对路径（由 `import.meta.url` 推导） |
 | `LAYOUT` | `{ padding: LayoutSpec; gap: LayoutSpec }` | 布局参数区间与默认值，供 `config.ts`、渲染与测试共用 |
+| `DEFAULT_WIDTH` | `number` | 默认画布宽度（390），配置层与渲染器共用 |
+| `canvasHeight(options)` | `(CanvasHeightOptions) => number` | 只算高度不渲染，供多卡片对齐「先量后画」 |
 | `renderSvg(options)` | `(RenderSvgOptions) => Promise<{ svg, height }>` | 渲染整张卡片 |
 | `renderPartial(options)` | `(RenderPartialOptions) => Promise<Section & { name, data }>` | 渲染单个插件片段 |
 | `listTemplates()` | `() => Promise<string[]>` | 列出可用模板（读取 `TEMPLATES_DIR` 下的目录） |
@@ -41,6 +43,31 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 }
 ```
 
+### `DEFAULT_WIDTH`
+
+默认宽度 390：两列 390×2 能放进 README 内容区（约 830px），与上游的拼图宽度一致。
+`config.ts` 与 `renderSvg` 共用这一个常量，避免两处各写一份。
+
+---
+
+## `canvasHeight(options): number`
+
+多卡片并排时要先知道所有卡片的高度才能取最大值；若只能靠 `renderSvg` 的返回值，
+就得把每张卡渲染两遍。因此把高度公式单独导出：
+
+```typescript
+74:81:src/renderer.ts
+  // 告警块视作一个普通区块参与排布，保证间距计算一致
+  const blocks: Array<{ height: number }> = [
+    ...(warnings.length ? [{ height: warningsHeight(warnings) }] : []),
+    ...sections,
+  ]
+  const bodyHeight = blocks.reduce((total, block) => total + block.height, 0)
+    + gap * Math.max(0, blocks.length - 1)
+  return Math.ceil(padding * 2 + bodyHeight + (footer ? FOOTER_HEIGHT : 0))
+}
+```
+
 ---
 
 ## `renderSvg(options): Promise<{ svg, height }>`
@@ -51,34 +78,27 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 | --- | --- | --- |
 | `template` | `"classic"` | 模板目录名 |
 | `sections` | 必填 | `renderPartial` 的产物数组 |
-| `width` | `480` | 画布宽度 |
+| `width` | `DEFAULT_WIDTH`（390） | 画布宽度 |
 | `theme` | `"light"` | `light` / `dark`，决定背景色 |
 | `footer` | `""` | 页脚文本；非空则计入 24px |
 | `warnings` | `[]` | 告警文本数组 |
 | `padding` | `LAYOUT.padding.default` | 画布内边距 |
 | `gap` | `LAYOUT.gap.default` | 区块间距 |
+| `minHeight` | `0` | 画布最小高度，用于多卡片等高对齐 |
 
 ### 高度公式
-
-```typescript
-62:69:src/renderer.ts
-  // 告警块视作一个普通区块参与排布，保证间距计算一致
-  const blocks: Array<{ height: number }> = [
-    ...(warnings.length ? [{ height: warningsHeight(warnings) }] : []),
-    ...sections,
-  ]
-  const bodyHeight = blocks.reduce((total, block) => total + block.height, 0)
-    + gap * Math.max(0, blocks.length - 1)
-  const height = Math.ceil(padding * 2 + bodyHeight + (footer ? FOOTER_HEIGHT : 0))
-```
 
 ```
 告警块高度 = warnings.length ? 18 + 20 × warnings.length : 0
 区块总高   = Σ 各区块高度 + gap × (区块数 - 1)
-画布总高   = ceil(padding × 2 + 区块总高 + (footer ? 24 : 0))
+自然高度   = ceil(padding × 2 + 区块总高 + (footer ? 24 : 0))
+画布总高   = max(自然高度, ceil(minHeight))
 ```
 
 `padding` / `gap` 由 `config.ts` 从 `LAYOUT` 夹取后传入。
+
+`minHeight` 只抬高画布，不拉伸内容：容器是顶对齐的，多出来的空间留在底部。
+多卡片模式下它由 `index.ts` 取同批卡片的**最大**高度后传入（`align_height`）。
 
 ### 传给外壳模板的变量
 

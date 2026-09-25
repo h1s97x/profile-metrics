@@ -8,19 +8,36 @@ src/plugins/<name>/
 └── README.md    文档（参数表由 npm run docs 生成）
 ```
 
+另有 `shared.ts`：多个插件共用的纯函数（当前是日历汇总）。
+它不是插件 —— 不进 `registry`，不参与参数解析，也不生成文档。
+
 ## 可用插件
 
 | 插件 | 数据源 | 文档 |
 | --- | --- | --- |
 | `base` | `GET /users/{username}` | [→](./base/README.md) |
+| `achievements` | `/users/{username}` + `/calendar` + `/activities` | [→](./achievements/README.md) |
+| `activity` | `GET /users/{username}/activities` | [→](./activity/README.md) |
 | `calendar` | `GET /users/{username}/calendar` | [→](./calendar/README.md) |
 | `contributions` | `GET /users/{username}/calendar` | [→](./contributions/README.md) |
+| `groups` | `/users/{username}` + `/users/{username}/groups` | [→](./groups/README.md) |
+| `habits` | `GET /users/{username}/calendar` | [→](./habits/README.md) |
 | `people` | `GET /users/{username}/followers`、`/following` | [→](./people/README.md) |
 | `pinned` | `GET /users/{username}/pinned-repos` | [→](./pinned/README.md) |
+| `repositories` | `GET /users/{username}/repos` | [→](./repositories/README.md) |
+| `score` | `GET /users/{username}/calendar` | [→](./score/README.md) |
 | `stacks` | `GET /users/{username}/repos` | [→](./stacks/README.md) |
 | `stars` | `GET /users/{username}/stared-repos` | [→](./stars/README.md) |
+| `steam` | Steam Web API（第三方数据源） | [→](./steam/README.md) |
+| `streaks` | `GET /users/{username}/calendar` | [→](./streaks/README.md) |
 
 参数以各插件文档为准。
+
+### 多个插件共用同一份数据时
+
+`streaks` / `score` / `habits` / `achievements` 都要从日历算「连续天数 / 月度分布 / 星期分布」。
+这类共用口径放在 `shared.ts`，**不要各写一份** —— 最易漂移的是「什么算活跃」，
+一旦不一致，卡片上两块数字会互相打架。
 
 ## 登记新插件
 
@@ -29,7 +46,7 @@ src/plugins/<name>/
 ```ts
 import repositories from "./repositories/index.ts"
 
-export const registry: Record<string, Plugin> = { base, calendar, pinned, stacks, repositories }
+export const registry: Record<string, Plugin> = { base, calendar, pinned, stacks, repositories, streaks }
 ```
 
 键名即插件名，同时决定：

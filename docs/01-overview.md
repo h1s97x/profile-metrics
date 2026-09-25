@@ -42,6 +42,7 @@ cnb-metrics/
 │   ├── mock.ts            无令牌调试用的假数据源
 │   ├── utils.ts           数字缩写 / 日期 / 图片内联 / 颜色白名单
 │   ├── renderer.ts        EJS 渲染 + 高度累加 + 模板发现
+│   ├── embed.ts           README 拼图片段与行间占位图
 │   ├── plugins/           插件（每插件一个目录：代码 + README）
 │   │   ├── index.ts       注册表 registry / resolve / available
 │   │   ├── README.md      插件总览与接口约定

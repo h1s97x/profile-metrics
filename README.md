@@ -3,6 +3,8 @@
 生成 CNB 个人 Profile 数据卡片（SVG）的流水线插件，思路源自
 [lowlighter/metrics](https://github.com/lowlighter/metrics)，针对 CNB Open API 重写。
 
+一次运行产出**多张卡片**，每张卡自己挑插件，README 里用 `align=left/right` 拼成两列：
+
 ```yaml
 main:
   "crontab: 0 0 * * *":
@@ -11,12 +13,19 @@ main:
           image: docker.cnb.cool/<group>/cnb-metrics:latest
           settings:
             username: h1s97x
-            plugins: base, calendar, stacks
+            theme: dark
+            cards: general, repos, social
+            card_general_plugins: base, calendar, contributions
+            card_repos_plugins: repositories, stacks, pinned
+            card_social_plugins: people, stars, achievements
 ```
+
+> 不配 `cards` 时就退回单卡片模式（`plugins` + `output`），行为与旧版一致。
 
 ## 目录
 
 - [快速开始](#快速开始)
+- [多卡片与拼图](#多卡片与拼图)
 - [参数](#参数)
 - [输出变量](#输出变量)
 - [插件](#插件)
@@ -77,6 +86,70 @@ main:
 - 插件容器默认把工作区映射为工作目录，`output` 写相对路径即可落在仓库里。
 - 无需配置令牌：流水线内置的 `CNB_TOKEN` 自动生效。
 
+## 多卡片与拼图
+
+一张长卡片会把所有区块纵向堆到底，内容一多就很难看。上游的做法是**分成多张独立的卡片**，
+每张 ~390px，在 README 里两两并排拼成两列 —— 想看什么就配什么插件。
+
+```yaml
+- name: cnb-metrics
+  image: docker.cnb.cool/<group>/cnb-metrics:latest
+  settings:
+    username: h1s97x
+    theme: dark
+    cards: general, repos, social, habits
+    card_general_plugins: base, calendar, contributions
+    card_repos_plugins: repositories, stacks, pinned
+    card_social_plugins: people, stars, achievements
+    card_habits_plugins: habits, score, streaks
+    # 同一插件在不同卡片里可以要不同的参数
+    card_general_calendar_limit: 26
+  exports:
+    svg_paths: SVG_PATHS
+- name: commit and push
+  script: |
+    git config user.name cnb
+    git config user.email cnb@cnb.cool
+    git add cnb-metrics
+    git diff --quiet --cached || git commit -m "chore: update cnb-metrics"
+    git push
+```
+
+产物落在 `output_dir`（默认 `cnb-metrics/`）：
+
+```
+cnb-metrics/
+├── general.svg        每张卡片一个 SVG
+├── repos.svg
+├── social.svg
+├── habits.svg
+├── placeholder.svg    行间占位图（清浮动用）
+└── embed.md           可直接粘进 README 的拼图片段
+```
+
+把 `embed.md` 的内容整段粘进 README 就是两列拼图：
+
+```html
+[<img align="left" width="390" src="cnb-metrics/general.svg">](#)
+[<img align="right" width="390" src="cnb-metrics/repos.svg">](#)
+
+[<img width="100%" height="1" src="cnb-metrics/placeholder.svg">](#)
+
+[<img align="left" width="390" src="cnb-metrics/social.svg">](#)
+[<img align="right" width="390" src="cnb-metrics/habits.svg">](#)
+```
+
+约定与可调项：
+
+- **卡片名即文件名**，也是卡片级参数的前缀；只允许字母数字与 `. _ -`，含路径分隔符会直接报错。
+- **等高对齐**：默认把同批卡片补到与最高的一张齐平（`align_height: false` 可关），
+  否则并排的两张会一高一低。
+- **页脚只印在最后一张**：每张都带时间戳，拼在一起会重复 N 遍。
+- **取数按「插件 + 参数」去重**：同一插件被多张卡用到时只请求一次。
+  注意不同插件常常共用一个接口（`calendar` / `contributions` / `habits` / `score` / `streaks`
+  都是 `/users/{u}/calendar`），把它们拆到不同卡片会各拉一遍 ——
+  运行时会打印各接口的调用次数，重复时会提示合并。
+
 ## 参数
 
 `settings` 中的 key 会转为大写并加 `PLUGIN_` 前缀注入容器（CNB 插件规范）。
@@ -86,10 +159,14 @@ main:
 | `username` | string | `CNB_BUILD_USER` → `CNB_REPO_SLUG` owner | 目标用户名 |
 | `token` | string | `CNB_TOKEN` | 访问令牌，流水线内置临时令牌即可 |
 | `template` | string | `classic` | 模板名，`classic` / `terminal` |
-| `plugins` | 数组 | `base` | 插件列表，逗号分隔 |
-| `output` | string | `cnb-metrics.svg` | 输出文件（相对工作区） |
+| `plugins` | 数组 | `base` | 单卡片模式的插件列表，逗号分隔 |
+| `cards` | 数组 | — | 多卡片模式的卡片名列表，顺序即拼图顺序 |
+| `card_<名>_plugins` | 数组 | — | 该卡片的插件列表 |
+| `output` | string | `cnb-metrics.svg` | 单卡片模式的输出文件（相对工作区） |
+| `output_dir` | string | `cnb-metrics` | 多卡片模式的输出目录 |
+| `align_height` | bool | `true` | 同批卡片统一高度（取最大值，短的补白） |
 | `theme` | string | `light` | `light` / `dark` |
-| `width` | number | `480` | 画布宽度 |
+| `width` | number | `390` | 画布宽度；两列 390×2 正好放进 README 内容区 |
 | `padding` | number | `16` | 画布内边距（0–64） |
 | `gap` | number | `12` | 区块间距（0–48） |
 | `mock` | bool | `false` | 用假数据渲染，便于本地无令牌调试 |
@@ -115,6 +192,17 @@ settings:
   stacks_limit: 6                # -> PLUGIN_STACKS_LIMIT
 ```
 
+多卡片模式下可用 `card_<卡片名>_<插件>_<参数>` 覆盖，只对该卡片生效：
+
+```yaml
+settings:
+  cards: general, overview
+  card_general_plugins: calendar
+  card_overview_plugins: calendar
+  calendar_limit: 26               # 两张卡都是 26
+  card_general_calendar_limit: 52  # general 卡例外
+```
+
 参数做类型校验与枚举 / 范围校验。取值非法时**报错并列出该插件支持的全部参数**；
 出现未声明的参数（拼写错误）**打印警告并忽略**，不会静默生效：
 
@@ -129,9 +217,11 @@ settings:
 
 | 变量 | 说明 |
 | --- | --- |
-| `svg_path` | 输出文件路径（同 `output`） |
+| `svg_path` | 第一张卡片的路径（单卡片模式下同 `output`） |
+| `svg_paths` | 全部卡片路径，逗号分隔 |
+| `svg_path_<卡片名>` | 每张卡片的路径 |
 | `svg_width` | 画布宽度 |
-| `svg_height` | 画布高度（按插件声明高度累加得出） |
+| `svg_height` | 画布高度（按插件声明高度累加得出；等高对齐时为公共高度） |
 
 ```yaml
 - name: cnb-metrics
@@ -150,12 +240,20 @@ settings:
 | 插件 | 说明 | 文档 |
 | --- | --- | --- |
 | `base` | 头像 / 昵称 / bio / 关注数 / 仓库数 / Star 数 | [→](./src/plugins/base/README.md) |
+| `achievements` | 成就徽章墙（由已有计数推算阈值，无新接口） | [→](./src/plugins/achievements/README.md) |
+| `activity` | 活跃概览 + 最近动过的仓库 | [→](./src/plugins/activity/README.md) |
 | `calendar` | 活跃度热力图 | [→](./src/plugins/calendar/README.md) |
 | `contributions` | 提交 / PR / Code Review / Issue 四类贡献计数 | [→](./src/plugins/contributions/README.md) |
+| `groups` | 参与的团队（列表端点未实测，退化为计数） | [→](./src/plugins/groups/README.md) |
+| `habits` | 活跃分的星期分布 | [→](./src/plugins/habits/README.md) |
 | `people` | 粉丝 / 关注 / 互关名单 | [→](./src/plugins/people/README.md) |
 | `pinned` | 置顶仓库 | [→](./src/plugins/pinned/README.md) |
+| `repositories` | 最近更新的仓库列表 | [→](./src/plugins/repositories/README.md) |
+| `score` | 活跃分的月度柱状图 | [→](./src/plugins/score/README.md) |
 | `stacks` | 技术栈分布（按仓库数，非代码字节） | [→](./src/plugins/stacks/README.md) |
 | `stars` | Star 过的仓库 | [→](./src/plugins/stars/README.md) |
+| `steam` | Steam 玩家资料与游戏时长（第三方数据源） | [→](./src/plugins/steam/README.md) |
+| `streaks` | 连续活跃天数 | [→](./src/plugins/streaks/README.md) |
 
 各插件的参数、统计口径、接口实测行为与示例见对应文档。
 插件参数表由 `npm run docs` 从插件 `inputs` 生成，始终与代码一致。
