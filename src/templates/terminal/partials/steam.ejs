@@ -1,0 +1,26 @@
+<section class="plugin-steam" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-head"><span class="term-prompt">$</span> steam <span class="term-comment"># <%= data.hint ? "unconfigured" : (data.countLabel + " · " + data.playtimeLabel) %></span></div>
+
+  <% if (data.hint) { %>
+    <div class="term-empty"># <%= data.hint %></div>
+  <% } else { %>
+    <div class="term-steam-body">
+      <% if (data.showPlayer && data.player) { %>
+        <div class="term-steam-line"><span class="term-prompt">@</span> <%= data.player.name %> <span class="term-comment">· <%= data.player.levelLabel %></span></div>
+      <% } %>
+      <% for (const [title, rows] of [
+        [data.showMostPlayed && data.labels.mostPlayed, data.mostPlayed],
+        [data.showRecentlyPlayed && data.labels.recentlyPlayed, data.recentlyPlayed],
+      ].filter(section => section[0])) { %>
+        <div class="term-steam-line"><span class="term-comment"># <%= title %></span></div>
+        <% for (const game of rows) { %>
+          <div class="term-steam-line">· <%= game.name %></div>
+          <div class="term-steam-line"><span class="term-comment"><%= [game.hours, game.played, game.achievementsText].filter(Boolean).join(" · ") %></span></div>
+          <% for (const ach of game.achievements) { %>
+            <div class="term-steam-line"><span class="term-comment">  ✔ <%= ach.name %> · <%= ach.unlocked %></span></div>
+          <% } %>
+        <% } %>
+      <% } %>
+    </div>
+  <% } %>
+</section>

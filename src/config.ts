@@ -7,8 +7,9 @@
  * 数组以英文逗号分隔，对象为 JSON 字符串。
  */
 
-import { LAYOUT } from "./renderer.ts"
-import type { Config, LayoutSpec } from "./types.ts"
+import { normalize } from "./inputs.ts"
+import { DEFAULT_WIDTH, LAYOUT } from "./renderer.ts"
+import type { Card, Config, LayoutSpec } from "./types.ts"
 
 const TRUE = /^(?:true|on|yes|1)$/i
 const FALSE = /^(?:false|off|no|0)$/i
@@ -63,6 +64,28 @@ const clamp = (value: number | undefined, { min, max, default: fallback }: Layou
   return Math.min(max, Math.max(min, value))
 }
 
+/**
+ * 卡片名同时是输出文件名，因此不能用路径分隔符或 `.`/`..`。
+ * 这里是少数会直接抛错的全局参数：写错会造成文件写到目录之外，
+ * 属于「必须立刻知道」而非「夹一下就行」。
+ */
+const CARD_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+
+/**
+ * 解析卡片列表：`cards: a,b` 给出顺序，每张卡的插件取自 `card_<名字>_plugins`。
+ *
+ * 用扁平环境变量而非 JSON：CNB 的 settings 是 key→PLUGIN_* 的扁平映射，
+ * 嵌套对象的序列化方式依赖平台实现，本地无法验证；扁平字符串则一定有定义。
+ */
+function loadCards(): Card[] {
+  return array("PLUGIN_CARDS").map(name => {
+    if (!CARD_NAME.test(name)) {
+      throw new Error(`卡片名 "${name}" 不合法：只允许字母数字与 . _ -，且不能以符号开头（它同时用作输出文件名）`)
+    }
+    return { name, plugins: array(`PLUGIN_CARD_${normalize(name)}_PLUGINS`) }
+  })
+}
+
 export function loadConfig(): Config {
   const username = string("PLUGIN_USERNAME")
     || process.env.CNB_BUILD_USER
@@ -77,9 +100,14 @@ export function loadConfig(): Config {
     endpoint: process.env.CNB_API_ENDPOINT || "https://api.cnb.cool",
     template: string("PLUGIN_TEMPLATE", "classic")!,
     plugins: array("PLUGIN_PLUGINS", ["base"]),
+    cards: loadCards(),
     output: string("PLUGIN_OUTPUT", "cnb-metrics.svg")!,
+    // 多卡片模式写入该目录，每张卡一个 <卡片名>.svg
+    outputDir: string("PLUGIN_OUTPUT_DIR", "cnb-metrics")!,
+    // 并排的卡片高度不齐会让拼图参差，默认取最大值补白
+    alignHeight: boolean("PLUGIN_ALIGN_HEIGHT", true),
     theme: string("PLUGIN_THEME", "light")!,
-    width: number("PLUGIN_WIDTH", 480)!,
+    width: number("PLUGIN_WIDTH", DEFAULT_WIDTH)!,
     // 画布布局。此前写死在渲染器里，卡片调宽后内边距却固定，比例会失衡。
     // 取值范围与默认值由 renderer.ts 导出，配置与渲染共用同一份常量。
     padding: clamp(number("PLUGIN_PADDING"), LAYOUT.padding),

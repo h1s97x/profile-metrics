@@ -1,0 +1,21 @@
+<%/*
+ * 徽章墙在命令行里退化成两列文本：
+ * 高度由插件按「4 列 × N 行」声明，terminal 用两列才装得下同样的高度。
+ */%>
+<section class="plugin-achievements" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-head">
+    <span class="term-prompt">$</span> achievements <span class="term-comment"># <%= data.unlocked %> unlocked</span>
+  </div>
+  <% if (data.badges.length) { %>
+    <ul class="term-achv-list">
+      <% for (const badge of data.badges) { %>
+        <li class="term-achv-row<%= badge.reached ? "" : " is-locked" %>">
+          <span class="term-achv-mark"><%= badge.reached ? "✓" : "·" %></span>
+          <span class="term-achv-label"><%= badge.label %></span>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <div class="term-empty" style="height:<%= 20 %>px">no achievements yet</div>
+  <% } %>
+</section>

@@ -8,6 +8,19 @@
 import type * as Utils from "./utils.ts"
 import type { Api } from "./api.ts"
 
+/**
+ * 一张卡片。
+ *
+ * 上游 metrics 的形态不是「一张长图」，而是多个独立的 SVG，
+ * README 里用 align=left/right 两两并排拼成两列。
+ * 因此卡片是输出的单位：每张卡有自己的插件列表。
+ */
+export interface Card {
+  /** 卡片名：同时用作输出文件名与卡片级参数的环境变量前缀 */
+  name: string
+  plugins: string[]
+}
+
 /** 全局参数（PLUGIN_* 环境变量解析结果） */
 export interface Config {
   username: string
@@ -15,7 +28,13 @@ export interface Config {
   endpoint: string
   template: string
   plugins: string[]
+  /** 卡片列表；为空表示单卡片模式（沿用 plugins / output） */
+  cards: Card[]
   output: string
+  /** 多卡片模式的输出目录 */
+  outputDir: string
+  /** 同批卡片统一高度（取最大值，短的补白） */
+  alignHeight: boolean
   theme: string
   width: number
   padding: number
@@ -27,8 +46,11 @@ export interface Config {
 /**
  * 插件 prepare 实际只依赖这几个字段。
  * 取其子集而非完整 Config，测试里就无需构造 token / plugins 等无关字段。
+ *
+ * `mock` 可选：第三方插件（如 steam）不依赖 CNB 的 `api` 数据源，
+ * 需要它来判断是否用假数据 —— 测试构造的 config 不传 mock 时走真实路径。
  */
-export type PluginConfig = Pick<Config, "username" | "width" | "timeout">
+export type PluginConfig = Pick<Config, "username" | "width" | "timeout"> & { mock?: boolean }
 
 export type InputType = "string" | "number" | "boolean" | "array"
 

@@ -1,0 +1,15 @@
+<section class="plugin-habits" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="habits-head">
+    <span class="habits-title"><%- include("../icons.ejs", { name: "clock" }) %>Habits</span>
+    <span class="habits-subtitle">活跃分按星期 · 峰值 <%= data.best %></span>
+  </div>
+
+  <div class="habits-chart">
+    <% for (const day of data.days) { %>
+      <span class="habits-col">
+        <span class="habits-bar"><i style="height:<%= day.percent.toFixed(2) %>%"></i></span>
+        <span class="habits-label"><%= day.label %></span>
+      </span>
+    <% } %>
+  </div>
+</section>

@@ -1,0 +1,21 @@
+<section class="plugin-achievements" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="achv-head">
+    <span class="achv-title"><%- include("../icons.ejs", { name: "award" }) %>Achievements</span>
+    <span class="achv-subtitle"><%= data.unlocked %> unlocked</span>
+  </div>
+
+  <% if (data.badges.length) { %>
+    <ul class="achv-grid">
+      <% for (const badge of data.badges) { %>
+        <li class="achv-cell<%= badge.reached ? "" : " is-locked" %>">
+          <span class="achv-icon" style="background:<%= badge.color %>">
+            <%- include("../icons.ejs", { name: badge.icon }) %>
+          </span>
+          <span class="achv-label"><%= badge.label %></span>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <div class="achv-empty" style="height:<%= 20 %>px">还没有解锁成就</div>
+  <% } %>
+</section>

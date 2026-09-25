@@ -1,0 +1,22 @@
+<section class="plugin-activity" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="activity-head">
+    <span class="activity-title"><%- include("../icons.ejs", { name: "activity" }) %>Activity</span>
+    <span class="activity-subtitle"><%= data.commits %> commits · <%= data.pullRequests %> PR · <%= data.codeReviews %> CR</span>
+  </div>
+
+  <% if (data.repos.length) { %>
+    <ul class="activity-list">
+      <% for (const repo of data.repos) { %>
+        <li class="activity-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+          <i class="activity-dot" style="background:<%= repo.color %>"></i>
+          <span class="activity-name"><%= repo.name %></span>
+          <% if (repo.language) { %><span class="activity-lang"><%= repo.language %></span><% } %>
+          <span class="activity-stats">★ <%= repo.stars %></span>
+          <span class="activity-created"><%= repo.created %></span>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <div class="activity-empty" style="height:<%= 20 %>px">No recent activity</div>
+  <% } %>
+</section>

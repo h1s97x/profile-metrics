@@ -1,0 +1,11 @@
+<%/* 月度分布用字符柱：与 classic 的 12 根柱子同高，靠 flex 填满剩余空间 */%>
+<% const BARS = "▁▂▃▄▅▆▇█" %>
+<section class="plugin-score" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-head">
+    <span class="term-prompt">$</span> score <span class="term-comment"># <%= data.total %> avg <%= data.average %>/day</span>
+  </div>
+  <div class="term-score-body">
+    <span class="term-spark"><% for (const month of data.months) { %><%= BARS[Math.min(7, Math.round((month.percent / 100) * 7))] %><% } %></span>
+    <span class="term-comment"><%= data.months[0]?.label ?? "" %> → <%= data.months[data.months.length - 1]?.label ?? "" %></span>
+  </div>
+</section>

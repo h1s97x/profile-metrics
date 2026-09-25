@@ -1,0 +1,63 @@
+<%/* 两个游戏列表的块结构完全相同，用循环渲染，避免两份拷贝漂移 */%>
+<% const gameSections = [
+  data.showMostPlayed && [data.labels.mostPlayed, data.mostPlayed, data.labels.noGames],
+  data.showRecentlyPlayed && [data.labels.recentlyPlayed, data.recentlyPlayed, data.labels.noRecent],
+].filter(Boolean) %>
+<section class="plugin-steam" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="steam-head">
+    <span class="steam-title"><%- include("../icons.ejs", { name: "steam" }) %>Steam</span>
+  </div>
+
+  <% if (data.hint) { %>
+    <div class="steam-hint" style="height:<%= 20 %>px;margin-top:<%= 10 %>px"><%= data.hint %></div>
+  <% } else { %>
+    <% if (data.showPlayer && data.player) { %>
+      <div class="steam-player" style="height:<%= 44 %>px;margin-top:<%= 10 %>px">
+        <div class="steam-col">
+          <div class="steam-field" style="height:<%= 20 %>px"><%- include("../icons.ejs", { name: "users" }) %><%= data.player.name %></div>
+          <div class="steam-field" style="height:<%= 20 %>px;margin-top:<%= 4 %>px"><%- include("../icons.ejs", { name: "star" }) %><%= data.player.levelLabel %></div>
+        </div>
+        <div class="steam-col">
+          <div class="steam-field" style="height:<%= 20 %>px"><%- include("../icons.ejs", { name: "package" }) %><%= data.countLabel %></div>
+          <div class="steam-field" style="height:<%= 20 %>px;margin-top:<%= 4 %>px"><%- include("../icons.ejs", { name: "clock" }) %><%= data.playtimeLabel %></div>
+        </div>
+      </div>
+    <% } %>
+
+    <% for (const [title, rows, emptyText] of gameSections) { %>
+      <div class="steam-block" style="margin-top:<%= 10 %>px">
+        <div class="steam-sub" style="height:<%= 20 %>px"><%- include("../icons.ejs", { name: "package" }) %><%= title %></div>
+        <% if (rows.length) { %>
+          <% for (const game of rows) { %>
+            <div class="steam-game" style="height:<%= game.blockHeight %>px;margin-bottom:<%= 10 %>px">
+              <% if (game.icon) { %><img class="steam-game-icon" src="<%= game.icon %>" alt="" /><% } else { %><i class="steam-game-fallback"></i><% } %>
+              <div class="steam-game-body">
+                <div class="steam-game-name" style="height:<%= 16 %>px"><%= game.name %></div>
+                <% if (game.genres) { %><div class="steam-game-meta" style="height:<%= 14 %>px"><%- include("../icons.ejs", { name: "tag" }) %><%= game.genres %></div><% } %>
+                <div class="steam-game-meta" style="height:<%= 14 %>px"><%- include("../icons.ejs", { name: "clock" }) %><%= game.hours %></div>
+                <% if (game.played) { %><div class="steam-game-meta" style="height:<%= 14 %>px"><%- include("../icons.ejs", { name: "calendar" }) %><%= game.played %></div><% } %>
+                <% if (game.rateTotal > 0) { %>
+                  <div class="steam-game-meta" style="height:<%= 14 %>px"><%- include("../icons.ejs", { name: "award" }) %><%= game.achievementsText %></div>
+                  <% for (const ach of game.achievements) { %>
+                    <div class="steam-ach" style="height:<%= 26 %>px;margin-bottom:<%= 2 %>px">
+                      <% if (ach.icon) { %><img class="steam-ach-icon" src="<%= ach.icon %>" alt="" /><% } else { %><i class="steam-ach-fallback"></i><% } %>
+                      <div class="steam-ach-body">
+                        <div class="steam-ach-name" style="height:<%= 14 %>px"><span class="steam-ach-title"><%= ach.name %></span><span class="steam-ach-date"><%= ach.unlocked %></span></div>
+                        <div class="steam-ach-desc" style="height:<%= 12 %>px"><%= ach.description %></div>
+                      </div>
+                    </div>
+                  <% } %>
+                  <% if (game.more > 0) { %>
+                    <div class="steam-ach-more" style="height:<%= 14 %>px"><%= game.moreText %></div>
+                  <% } %>
+                <% } %>
+              </div>
+            </div>
+          <% } %>
+        <% } else { %>
+          <div class="steam-empty" style="height:<%= 20 %>px"><%= emptyText %></div>
+        <% } %>
+      </div>
+    <% } %>
+  <% } %>
+</section>

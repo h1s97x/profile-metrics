@@ -1,0 +1,15 @@
+<section class="plugin-score" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="score-head">
+    <span class="score-title"><%- include("../icons.ejs", { name: "trending" }) %>Activity score</span>
+    <span class="score-subtitle"><%= data.total %> · avg <%= data.average %>/day · peak <%= data.peak %></span>
+  </div>
+
+  <div class="score-chart">
+    <% for (const month of data.months) { %>
+      <span class="score-col">
+        <span class="score-bar"><i style="height:<%= month.percent.toFixed(2) %>%"></i></span>
+        <span class="score-label"><%= month.label %></span>
+      </span>
+    <% } %>
+  </div>
+</section>

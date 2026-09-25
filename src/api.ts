@@ -124,6 +124,13 @@ export interface ApiRequestOptions {
   query?: Record<string, string | number | boolean | null | undefined>
 }
 
+/** 单个接口的调用次数：calls 为逻辑调用，fetches 为真实网络请求 */
+export interface ApiUsageEntry {
+  pathname: string
+  calls: number
+  fetches: number
+}
+
 export interface Api {
   request(pathname: string, options?: ApiRequestOptions): Promise<any>
   user(username: string): Promise<ApiUser>
@@ -134,16 +141,37 @@ export interface Api {
   following(username?: string, page?: number, pageSize?: number): Promise<Person[]>
   repos(username: string, options?: { limit?: number; pageSize?: number; orderBy?: string }): Promise<Repo[]>
   starredRepos(username?: string, page?: number, pageSize?: number): Promise<Repo[]>
+  /** 各接口的调用统计（可选：mock 数据源不实现） */
+  usage?(): ApiUsageEntry[]
 }
 
 export function createApi({ endpoint, token, timeout = 15000 }: { endpoint: string; token?: string; timeout?: number }): Api {
-  async function request(pathname: string, { query = {} }: ApiRequestOptions = {}): Promise<any> {
-    const url = new URL(pathname.replace(/^\//, ""), endpoint.endsWith("/") ? endpoint : `${endpoint}/`)
+  const base = endpoint.endsWith("/") ? endpoint : `${endpoint}/`
+
+  const buildUrl = (pathname: string, query: ApiRequestOptions["query"] = {}): URL => {
+    const url = new URL(pathname.replace(/^\//, ""), base)
     for (const [key, value] of Object.entries(query)) {
       if (value !== undefined && value !== null && value !== "") {
         url.searchParams.set(key, String(value))
       }
     }
+    return url
+  }
+
+  // 同一进程内按 URL 复用请求。多个插件常打到同一个接口：
+  // calendar / contributions / habits / score / streaks 全是 /users/{u}/calendar，
+  // repositories 与 stacks 全是 /users/{u}/repos。卡片拆得越碎，重复越多。
+  // 只在本次运行内有效 —— 渲染是一次性的，没有跨运行缓存的意义。
+  const cache = new Map<string, Promise<any>>()
+  const stats = new Map<string, ApiUsageEntry>()
+
+  /**
+   * 真正发请求的版本。
+   * 对外统一走下面的 `request`（带缓存），各便捷方法引用的都是它 ——
+   * 命名上把缓存版本叫 `request`，是为了让「新增便捷方法」时不会漏掉缓存。
+   */
+  async function uncachedRequest(pathname: string, { query = {} }: ApiRequestOptions = {}): Promise<any> {
+    const url = buildUrl(pathname, query)
 
     const response = await fetch(url, {
       headers: {
@@ -161,8 +189,29 @@ export function createApi({ endpoint, token, timeout = 15000 }: { endpoint: stri
     return response.json()
   }
 
+  /** 带缓存的请求：对外暴露的版本，统计也随之记录 */
+  async function request(pathname: string, options: ApiRequestOptions = {}): Promise<any> {
+    const url = buildUrl(pathname, options.query).toString()
+    const entry = stats.get(pathname) ?? { pathname, calls: 0, fetches: 0 }
+    entry.calls += 1
+
+    let pending = cache.get(url)
+    if (!pending) {
+      entry.fetches += 1
+      // 失败不入缓存：否则一次超时会让后续所有调用方拿到同一个错误对象
+      pending = uncachedRequest(pathname, options).catch(error => {
+        cache.delete(url)
+        throw error
+      })
+      cache.set(url, pending)
+    }
+    stats.set(pathname, entry)
+    return pending
+  }
+
   return {
     request,
+    usage: () => [...stats.values()].sort((a, b) => b.calls - a.calls || a.pathname.localeCompare(b.pathname)),
 
     /** 用户详情：头像/bio/公司/关注数/仓库数/Star 数等 */
     user: (username: string) => request(`/users/${encodeURIComponent(username)}`),

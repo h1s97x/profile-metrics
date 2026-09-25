@@ -1,0 +1,22 @@
+<section class="plugin-repositories" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="repos-head">
+    <span class="repos-title"><%- include("../icons.ejs", { name: "package" }) %>Repositories</span>
+    <span class="repos-subtitle"><%= data.total %> repositories</span>
+  </div>
+
+  <% if (data.repos.length) { %>
+    <ul class="repos-list">
+      <% for (const repo of data.repos) { %>
+        <li class="repos-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+          <i class="repos-dot" style="background:<%= repo.color %>"></i>
+          <span class="repos-name"><%= repo.name %></span>
+          <% if (repo.language) { %><span class="repos-lang"><%= repo.language %></span><% } %>
+          <span class="repos-stats">★ <%= repo.stars %></span>
+          <span class="repos-updated"><%= repo.updated %></span>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <div class="repos-empty" style="height:<%= 20 %>px">No repositories</div>
+  <% } %>
+</section>

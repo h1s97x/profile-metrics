@@ -17,7 +17,7 @@ const TRUE = /^(?:true|on|yes|1)$/i
 const FALSE = /^(?:false|off|no|0)$/i
 
 /** 环境变量名只保留字母数字，其余归一为下划线 */
-const normalize = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9]/g, "_")
+export const normalize = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9]/g, "_")
 
 /** 声明了 inputs 的插件（用于参数解析与提示） */
 export interface InputDeclaringPlugin {
@@ -101,6 +101,28 @@ export function pluginOptions(
   }
 
   return options
+}
+
+/**
+ * 构造某张卡片的参数视图：`PLUGIN_CARD_<卡片>_<插件>_<参数>` 覆盖 `PLUGIN_<插件>_<参数>`。
+ *
+ * 返回的是 env 的副本（把卡片前缀剥掉后叠加到全局同名参数上），而非 Proxy ——
+ * pluginOptions 会扫描 `Object.keys(env)` 找该插件命名空间下的拼写错误，
+ * 副本上 `PLUGIN_CARD_X_CALENDAR_*` 不以 `PLUGIN_CALENDAR_` 开头，不会产生误报。
+ *
+ * 覆盖优先级：卡片 > 全局 > inputs 默认值。空串视为「未设置」，不覆盖。
+ */
+export function cardEnv(cardName: string, env: Record<string, string | undefined> = process.env): Record<string, string | undefined> {
+  const prefix = `PLUGIN_CARD_${normalize(cardName)}_`
+  const layered: Record<string, string | undefined> = { ...env }
+
+  for (const [key, value] of Object.entries(env)) {
+    if (!key.startsWith(prefix)) continue
+    if (value === undefined || value === "") continue
+    layered["PLUGIN_" + key.slice(prefix.length)] = value
+  }
+
+  return layered
 }
 
 /** 列出插件支持的参数（用于错误信息） */

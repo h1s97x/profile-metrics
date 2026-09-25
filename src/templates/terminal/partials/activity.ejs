@@ -1,0 +1,18 @@
+<section class="plugin-activity" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-head">
+    <span class="term-prompt">$</span> activity <span class="term-comment"># <%= data.commits %> commits <%= data.pullRequests %> pr <%= data.codeReviews %> cr</span>
+  </div>
+  <% if (data.repos.length) { %>
+    <ul class="term-activity-list">
+      <% for (const repo of data.repos) { %>
+        <li class="term-activity-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+          <span class="term-activity-name"><%= repo.name %></span>
+          <% if (repo.language) { %><span class="term-activity-lang"><%= repo.language %></span><% } %>
+          <span class="term-activity-stats"><%= repo.created %></span>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <div class="term-empty" style="height:<%= 20 %>px">no recent activity</div>
+  <% } %>
+</section>

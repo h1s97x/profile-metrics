@@ -1,0 +1,21 @@
+<section class="plugin-groups" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="groups-head">
+    <span class="groups-title"><%- include("../icons.ejs", { name: "users" }) %>Groups</span>
+    <span class="groups-subtitle"><%= data.total %> groups</span>
+  </div>
+
+  <% if (data.groups.length) { %>
+    <ul class="groups-list">
+      <% for (const group of data.groups) { %>
+        <li class="groups-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+          <i class="groups-dot"></i>
+          <span class="groups-name"><%= group.name %></span>
+          <span class="groups-slug"><%= group.slug %></span>
+          <% if (group.repos) { %><span class="groups-repos"><%= group.repos %> repos</span><% } %>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <div class="groups-empty" style="height:<%= 20 %>px"><%= data.total %> groups</div>
+  <% } %>
+</section>

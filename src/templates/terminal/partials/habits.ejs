@@ -1,0 +1,10 @@
+<% const BARS = "▁▂▃▄▅▆▇█" %>
+<section class="plugin-habits" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-head">
+    <span class="term-prompt">$</span> habits <span class="term-comment"># peak <%= data.best %></span>
+  </div>
+  <div class="term-habits-body">
+    <span class="term-spark"><% for (const day of data.days) { %><%= BARS[Math.min(7, Math.round((day.percent / 100) * 7))] %><% } %></span>
+    <span class="term-comment">Mon → Sun</span>
+  </div>
+</section>

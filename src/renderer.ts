@@ -23,6 +23,12 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
   gap: { min: 0, max: 48, default: GAP },
 }
 
+/**
+ * 默认画布宽度：390 —— 两列 390×2 能放进 README 内容区（约 830px），
+ * 与上游 metrics 的拼图宽度一致。配置层与渲染器共用，避免两处各写一份。
+ */
+export const DEFAULT_WIDTH = 390
+
 /** 告警块高度，无告警时为 0 */
 function warningsHeight(warnings: string[]): number {
   return warnings.length ? WARNING_CHROME + warnings.length * WARNING_ROW : 0
@@ -37,6 +43,42 @@ export interface RenderSvgOptions {
   warnings?: string[]
   padding?: number
   gap?: number
+  /**
+   * 画布最小高度。多卡片并排时用它把矮的卡片补到与最高的齐平 ——
+   * 高度不够就在底部留白，内容保持顶对齐。
+   */
+  minHeight?: number
+}
+
+export interface CanvasHeightOptions {
+  sections: Section[]
+  warnings?: string[]
+  footer?: string
+  padding?: number
+  gap?: number
+}
+
+/**
+ * 按高度契约算出画布高度，不渲染。
+ *
+ * 单独导出是为了「先量后画」：多卡片对齐需要知道所有卡片的高度才能取最大值，
+ * 若只能靠 renderSvg 的返回值，就得把每张卡渲染两遍。
+ */
+export function canvasHeight({
+  sections,
+  warnings = [],
+  footer = "",
+  padding = LAYOUT.padding.default,
+  gap = LAYOUT.gap.default,
+}: CanvasHeightOptions): number {
+  // 告警块视作一个普通区块参与排布，保证间距计算一致
+  const blocks: Array<{ height: number }> = [
+    ...(warnings.length ? [{ height: warningsHeight(warnings) }] : []),
+    ...sections,
+  ]
+  const bodyHeight = blocks.reduce((total, block) => total + block.height, 0)
+    + gap * Math.max(0, blocks.length - 1)
+  return Math.ceil(padding * 2 + bodyHeight + (footer ? FOOTER_HEIGHT : 0))
 }
 
 /**
@@ -49,24 +91,21 @@ export interface RenderSvgOptions {
 export async function renderSvg({
   template = "classic",
   sections,
-  width = 480,
+  width = DEFAULT_WIDTH,
   theme = "light",
   footer = "",
   warnings = [],
   padding = LAYOUT.padding.default,
   gap = LAYOUT.gap.default,
+  minHeight = 0,
 }: RenderSvgOptions): Promise<{ svg: string; height: number }> {
   const dir = path.join(TEMPLATES_DIR, template)
   const style = await fs.readFile(path.join(dir, "style.css"), "utf8")
 
-  // 告警块视作一个普通区块参与排布，保证间距计算一致
-  const blocks: Array<{ height: number }> = [
-    ...(warnings.length ? [{ height: warningsHeight(warnings) }] : []),
-    ...sections,
-  ]
-  const bodyHeight = blocks.reduce((total, block) => total + block.height, 0)
-    + gap * Math.max(0, blocks.length - 1)
-  const height = Math.ceil(padding * 2 + bodyHeight + (footer ? FOOTER_HEIGHT : 0))
+  const height = Math.max(
+    canvasHeight({ sections, warnings, footer, padding, gap }),
+    Math.ceil(minHeight),
+  )
   const background = theme === "dark" ? "#0d1117" : "#ffffff"
 
   const svg = await ejs.renderFile(path.join(dir, "image.svg.ejs"), {

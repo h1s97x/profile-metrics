@@ -1,22 +1,38 @@
 import type { Plugin } from "../types.ts"
 
+import achievements from "./achievements/index.ts"
+import activity from "./activity/index.ts"
 import base from "./base/index.ts"
 import calendar from "./calendar/index.ts"
 import contributions from "./contributions/index.ts"
+import groups from "./groups/index.ts"
+import habits from "./habits/index.ts"
 import people from "./people/index.ts"
 import pinned from "./pinned/index.ts"
+import repositories from "./repositories/index.ts"
+import score from "./score/index.ts"
 import stacks from "./stacks/index.ts"
 import stars from "./stars/index.ts"
+import steam from "./steam/index.ts"
+import streaks from "./streaks/index.ts"
 
 /** 插件注册表：新增插件在此登记，并按 PLUGIN_PLUGINS 顺序渲染 */
 export const registry: Record<string, Plugin> = {
   base,
+  achievements,
+  activity,
   calendar,
   contributions,
+  groups,
+  habits,
   people,
   pinned,
+  repositories,
+  score,
   stacks,
   stars,
+  steam,
+  streaks,
 }
 
 export const available: string[] = Object.keys(registry)

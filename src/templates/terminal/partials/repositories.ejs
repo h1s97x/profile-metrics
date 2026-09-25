@@ -1,0 +1,18 @@
+<section class="plugin-repositories" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-head">
+    <span class="term-prompt">$</span> ls ~/repos <span class="term-comment"># <%= data.total %></span>
+  </div>
+  <% if (data.repos.length) { %>
+    <ul class="term-repos-list">
+      <% for (const repo of data.repos) { %>
+        <li class="term-repos-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+          <span class="term-repos-name"><%= repo.name %></span>
+          <% if (repo.language) { %><span class="term-repos-lang"><%= repo.language %></span><% } %>
+          <span class="term-repos-stats">★<%= repo.stars %> <%= repo.updated %></span>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <div class="term-empty" style="height:<%= 20 %>px">no repositories</div>
+  <% } %>
+</section>

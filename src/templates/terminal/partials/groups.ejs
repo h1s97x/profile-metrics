@@ -1,0 +1,18 @@
+<section class="plugin-groups" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="term-head">
+    <span class="term-prompt">$</span> ls ~/groups <span class="term-comment"># <%= data.total %></span>
+  </div>
+  <% if (data.groups.length) { %>
+    <ul class="term-groups-list">
+      <% for (const group of data.groups) { %>
+        <li class="term-groups-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
+          <span class="term-groups-name"><%= group.name %></span>
+          <span class="term-groups-slug"><%= group.slug %></span>
+        </li>
+      <% } %>
+    </ul>
+  <% } else { %>
+    <%/* 列表端点不可用时只报计数，不谎报成空 */%>
+    <div class="term-empty" style="height:<%= 20 %>px"><%= data.total %> groups</div>
+  <% } %>
+</section>

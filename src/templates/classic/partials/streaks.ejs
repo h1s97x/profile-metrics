@@ -1,0 +1,12 @@
+<section class="plugin-streaks" style="height:<%= height %>px;padding:<%= 8 %>px">
+  <div class="streak-head">
+    <span class="streak-title"><%- include("../icons.ejs", { name: "zap" }) %>Streaks</span>
+    <span class="streak-subtitle"><%= data.activeDays %> active days</span>
+  </div>
+
+  <ul class="streak-list">
+    <li><b><%= data.current %></b><span>current</span></li>
+    <li><b><%= data.longest %></b><span>longest</span></li>
+    <li><b><%= data.activeDays %></b><span>active days</span></li>
+  </ul>
+</section>
