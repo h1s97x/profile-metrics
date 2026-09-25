@@ -1,0 +1,3484 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="2393" viewBox="0 0 390 2393" role="img" aria-label="cnb-metrics for h1s97x">
+  <style><![CDATA[/* cnb-metrics for CNB — classic template */
+
+.cnb-metrics {
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #656d76;
+  --border: #d0d7de;
+  --accent: #0969da;
+  --card: #f6f8fa;
+  --track: #eaeef2;
+  --radius: 8px;
+  /* 热力图色阶，light */
+  --cal-0: #ebedf0;
+  --cal-1: #9be9a8;
+  --cal-2: #40c463;
+  --cal-3: #30a14e;
+  --cal-4: #216e39;
+
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", Helvetica, Arial, sans-serif;
+  color: var(--fg);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+
+  /* 整张卡片：圆角 + 细边框。border-box 让边框落在画布内而不是撑出去，
+     否则画布高度是插件高度累加出来的，多 2px 就会把页脚挤出可视区。 */
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  /* 顶部渐变色带：挂在 background-image 上而非加一层元素，
+     区块高度是插件写死的，任何新增的盒子都会挤掉内容。 */
+  background-image: linear-gradient(180deg, rgba(9, 105, 218, 0.1), rgba(9, 105, 218, 0) 150px);
+}
+
+.cnb-metrics.theme-dark {
+  --bg: #0d1117;
+  --fg: #e6edf3;
+  --muted: #8b949e;
+  --border: #30363d;
+  --accent: #58a6ff;
+  --card: #161b22;
+  --track: #21262d;
+  background-image: linear-gradient(180deg, rgba(88, 166, 255, 0.14), rgba(88, 166, 255, 0) 150px);
+  /* 热力图色阶，dark */
+  --cal-0: #161b22;
+  --cal-1: #0e4429;
+  --cal-2: #006d32;
+  --cal-3: #26a641;
+  --cal-4: #39d353;
+}
+
+.cnb-metrics > section {
+  box-sizing: border-box;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+/* 区块间距由渲染器注入，与高度计算用的是同一个值 */
+.cnb-metrics > section + section {
+  position: relative;
+  margin-top: var(--cnb-metrics-gap, 12px);
+}
+
+/*
+ * 分隔线：画在上一个区块与当前区块的间距正中。
+ * 不能给 section 加 border-top / padding-top —— 高度由插件声明且 section 是 border-box，
+ * 任何额外的盒子尺寸都会挤压内容（表现为文字被裁），这里用绝对定位的伪元素绕开高度契约。
+ * 两端渐隐，避免一条硬线横贯整张卡片显得割裂。
+ */
+.cnb-metrics > section + section::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--cnb-metrics-gap, 12px) / -2);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent) 18%, var(--accent) 82%, transparent);
+  opacity: 0.45;
+}
+
+/* ---- 区块标题：各插件结构相同，合并排版以免逐个漂移 ---- */
+.stacks-head,
+.contrib-head,
+.people-head,
+.pinned-head,
+.stars-head {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.calendar-head {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stacks-title,
+.contrib-title,
+.people-title,
+.pinned-title,
+.stars-title,
+.calendar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.stacks-subtitle,
+.contrib-subtitle,
+.people-subtitle,
+.pinned-subtitle,
+.stars-subtitle {
+  flex: none;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* 标题图标：描边色继承，靠 color 跟随主题，不写死颜色 */
+.head-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--accent);
+}
+
+/* ---- 列表：stacks / contributions / people / pinned / stars 共用节奏 ---- */
+.stacks-list,
+.contrib-list,
+.people-list,
+.pinned-list,
+.stars-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- stacks ---- */
+.plugin-stacks {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.stacks-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stacks-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.stacks-name {
+  width: 84px;
+  flex: none;
+  font-size: 11px;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stacks-bar {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+/* 填充色由插件按语言/类型内联给出，这里只叠一层高光，
+   因此不必知道具体色值，两种主题下都不会发灰。 */
+.stacks-bar i,
+.contrib-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0));
+}
+
+.stacks-percent {
+  width: 38px;
+  flex: none;
+  text-align: right;
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- contributions：与 stacks 同构，右侧显示数值而非百分比 ---- */
+.plugin-contributions {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.contrib-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.contrib-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.contrib-name {
+  width: 84px;
+  flex: none;
+  font-size: 11px;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.contrib-bar {
+  flex: 1;
+  min-width: 0;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.contrib-value {
+  width: 42px;
+  flex: none;
+  text-align: right;
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- people：接口不含 avatar，用文本行而非头像墙 ---- */
+.plugin-people {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.people-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.people-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--border);
+}
+
+.people-dot.is-mutual {
+  background: var(--accent);
+}
+
+.people-name {
+  max-width: 120px;
+  flex: none;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.people-login {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 徽标统一成胶囊：此前 people / pinned 各写一份圆角与内边距，改一处漏一处 */
+.people-badge,
+.pinned-lang,
+.pinned-license {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.people-empty,
+.stars-empty {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ---- stars：显示 path 而非 name，因为 owner 通常是别人 ---- */
+.plugin-stars {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.stars-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.stars-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.stars-path {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stars-lang {
+  flex: none;
+  max-width: 76px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stars-count {
+  flex: none;
+  width: 44px;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- calendar ---- */
+.plugin-calendar {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.calendar-body {
+  display: flex;
+}
+
+.calendar-weekdays {
+  flex: none;
+  width: 24px;
+  display: flex;
+  flex-direction: column;
+  font-size: 8px;
+  color: var(--muted);
+}
+
+.calendar-weekdays span {
+  height: var(--cal-cell);
+  line-height: var(--cal-cell);
+  margin-bottom: var(--cal-gap);
+}
+
+.calendar-grid {
+  position: relative;
+  min-width: 0;
+}
+
+.calendar-months {
+  position: relative;
+  height: 12px;
+  font-size: 8px;
+  color: var(--muted);
+}
+
+.calendar-months span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+
+.calendar-weeks {
+  display: flex;
+}
+
+.calendar-week {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  margin-right: var(--cal-gap);
+}
+
+.calendar-week:last-child {
+  margin-right: 0;
+}
+
+/* 色阶：light 5 级 */
+.cal-cell {
+  display: block;
+  width: var(--cal-cell);
+  height: var(--cal-cell);
+  margin-bottom: var(--cal-gap);
+  border-radius: 2px;
+  box-sizing: border-box;
+  background: var(--cal-0);
+}
+
+/* 末格不保留行间距，否则整列会比 gridHeight 多出一个 gap，底部被裁 */
+.calendar-week .cal-cell:last-child,
+.calendar-weekdays span:last-child {
+  margin-bottom: 0;
+}
+
+.cal-l0 { background: var(--cal-0); }
+.cal-l1 { background: var(--cal-1); }
+.cal-l2 { background: var(--cal-2); }
+.cal-l3 { background: var(--cal-3); }
+.cal-l4 { background: var(--cal-4); }
+
+/* 今天：内描边高亮，贴合上游 GitHub 风格（不占布局） */
+.cal-today {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* 图例靠右，与左上角的标题形成对角平衡 */
+.calendar-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  height: 14px;
+  font-size: 8px;
+  color: var(--muted);
+}
+
+/* 图例格子不参与行间距，否则底部多出一段空白 */
+.calendar-legend .cal-cell {
+  margin-bottom: 0;
+}
+
+/* ---- pinned ---- */
+.plugin-pinned {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.pinned-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+}
+
+.pinned-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  margin-top: 4px;
+}
+
+.pinned-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.pinned-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 16px;
+  line-height: 16px;
+}
+
+.pinned-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 描述强制单行，长文本截断而非撑高 —— 高度契约要求行高固定 */
+.pinned-desc {
+  height: 14px;
+  line-height: 14px;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pinned-stats {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  height: 16px;
+  line-height: 16px;
+}
+
+.pinned-stat {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pinned-empty {
+  line-height: 20px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+/* ---- warnings ---- */
+.plugin-warnings {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid #d29922;
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.plugin-warnings .warning {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- base ---- */
+.plugin-base {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.base-head {
+  display: flex;
+  gap: 16px;
+  height: 104px;
+}
+
+.base-avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--card);
+  object-fit: cover;
+  /* 用阴影而非 border 画描边：border 会改变盒子尺寸，阴影不会 */
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.base-id {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.base-name {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.base-badge {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 6px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.base-login {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.base-bio {
+  margin: 6px 0 0;
+  color: var(--fg);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.base-meta {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 无头像时的纯文本布局：关闭 avatar 区块后不再有左侧留白 */
+.base-identity {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.base-identity .base-bio {
+  margin: 0;
+}
+
+.base-identity .base-meta {
+  margin-top: 4px;
+}
+
+.base-stats {
+  margin: 8px 0 0;
+  padding: 10px 0 0;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid var(--border);
+  height: 52px;
+  box-sizing: border-box;
+}
+
+.base-stats li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.base-stats b {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.base-stats span {
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- repositories / activity / groups：同构的「色点 + 名称 + 元信息」行 ---- */
+.plugin-repositories,
+.plugin-activity,
+.plugin-groups,
+.plugin-streaks,
+.plugin-score,
+.plugin-habits,
+.plugin-achievements,
+.plugin-steam {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.repos-head,
+.activity-head,
+.groups-head,
+.streak-head,
+.score-head,
+.habits-head,
+.achv-head {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.repos-title,
+.activity-title,
+.groups-title,
+.streak-title,
+.score-title,
+.habits-title,
+.achv-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.repos-subtitle,
+.activity-subtitle,
+.groups-subtitle,
+.streak-subtitle,
+.score-subtitle,
+.habits-subtitle,
+.achv-subtitle {
+  flex: none;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.repos-list,
+.activity-list,
+.groups-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repos-row,
+.activity-row,
+.groups-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.repos-dot,
+.activity-dot,
+.groups-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+/* 团队接口不返回颜色，统一用强调色 */
+.groups-dot {
+  background: var(--accent);
+}
+
+.repos-name,
+.activity-name,
+.groups-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.repos-lang,
+.activity-lang {
+  flex: none;
+  max-width: 72px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.groups-slug {
+  flex: none;
+  max-width: 96px;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.repos-stats,
+.activity-stats,
+.groups-repos {
+  flex: none;
+  width: 46px;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.repos-updated,
+.activity-created {
+  flex: none;
+  width: 62px;
+  text-align: right;
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.repos-empty,
+.activity-empty,
+.groups-empty,
+.achv-empty {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ---- streaks：三个标量，与 base 的统计条同构 ---- */
+.streak-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.streak-list li {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.streak-list b {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.streak-list span {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- score / habits：柱状图，柱高按「占峰值的比例」 ---- */
+.score-chart,
+.habits-chart {
+  height: 56px;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.score-col,
+.habits-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.score-bar,
+.habits-bar {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.score-bar i,
+.habits-bar i {
+  display: block;
+  width: 100%;
+  min-height: 1px;
+  border-radius: 3px;
+  background: var(--accent);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0));
+}
+
+.score-label,
+.habits-label {
+  height: 12px;
+  line-height: 12px;
+  font-size: 8px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ---- achievements：徽章墙，4 列 ---- */
+.achv-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.achv-cell {
+  height: 42px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.achv-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+}
+
+.achv-icon .head-icon {
+  width: 14px;
+  height: 14px;
+  color: #ffffff;
+}
+
+.achv-label {
+  height: 12px;
+  line-height: 12px;
+  max-width: 100%;
+  font-size: 9px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 未达成的徽章保留位置但压暗，与已达成的形成对比 */
+.achv-cell.is-locked {
+  opacity: 0.45;
+}
+
+/* ---- steam：玩家信息行 + 游戏块（图标 + 名称 + 元信息 + 成就明细） ---- */
+.steam-head {
+  height: 24px;
+  display: flex;
+  align-items: center;
+}
+
+.steam-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.steam-hint {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* 玩家信息：两列，每列两个「图标 + 文字」行（对齐上游 .row / .field） */
+.steam-player {
+  display: flex;
+  gap: 16px;
+}
+
+.steam-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.steam-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.steam-field .head-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+}
+
+/* 小节标题：上游用强调色 + 小图标 */
+.steam-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.steam-sub .head-icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* 游戏块：左侧图标，右侧名称 + 元信息行 + 成就明细 */
+.steam-block {
+  margin-left: 24px;
+}
+
+/* 游戏块：左侧图标，右侧名称 + 元信息行 + 成就明细 */
+.steam-game {
+  display: flex;
+  gap: 10px;
+}
+
+.steam-game-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  flex: none;
+  object-fit: cover;
+}
+
+/* 无图标时的兜底色块 */
+.steam-game-fallback {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  flex: none;
+  background: var(--card);
+}
+
+.steam-game-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.steam-game-name {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.steam-game-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.steam-game-meta .head-icon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+/* 成就明细：图标 + 名称/解锁日期 + 描述（一行省略） */
+.steam-ach {
+  display: flex;
+  gap: 8px;
+  margin-left: 4px;
+}
+
+.steam-ach-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  flex: none;
+  object-fit: cover;
+}
+
+.steam-ach-fallback {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  flex: none;
+  background: var(--card);
+}
+
+.steam-ach-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.steam-ach-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.steam-ach-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.steam-ach-date {
+  flex: none;
+  font-size: 10px;
+  font-style: italic;
+  color: var(--muted);
+}
+
+.steam-ach-desc {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.steam-ach-more {
+  display: flex;
+  align-items: center;
+  margin-left: 36px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.steam-empty {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ---- footer ----
+   高度由渲染器固定预留 24px，因此这里不能加 margin / padding，
+   否则内容会被 foreignObject 裁掉。 */
+.cnb-metrics footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 24px;
+  box-sizing: border-box;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+]]></style>
+  
+  <rect width="100%" height="100%" fill="#0d1117" rx="10" />
+  <foreignObject x="0" y="0" width="100%" height="100%">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="cnb-metrics theme-dark" style="padding:16px;--cnb-metrics-gap:12px">
+      
+      <section class="plugin-base" style="height:180px;padding:8px">
+  
+    <div class="base-head">
+      <img class="base-avatar" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiI+PHJlY3Qgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2IiBmaWxsPSIjNGM2ZWY1Ii8+PGNpcmNsZSBjeD0iNDgiIGN5PSIzNiIgcj0iMTciIGZpbGw9IiNmZmZmZmYiLz48cGF0aCBkPSJNMTQgOTZjMC0xOSAxNS0zMiAzNC0zMnMzNCAxMyAzNCAzMnoiIGZpbGw9IiNmZmZmZmYiLz48L3N2Zz4=" alt="h1s97x" width="96" height="96" />
+      <div class="base-id">
+        <h1 class="base-name">
+          h1s97x
+          <span class="base-badge">verified</span>
+        </h1>
+        <div class="base-login">@h1s97x</div>
+        <p class="base-bio">Building things on CNB.</p>
+        <div class="base-meta">@cnb · Shenzhen, China · https://cnb.cool · joined 2024-04-08</div>
+      </div>
+    </div>
+  
+  
+    <ul class="base-stats">
+      
+        <li><b>128</b><span>followers</span></li>
+      
+        <li><b>64</b><span>following</span></li>
+      
+        <li><b>30</b><span>repositories</span></li>
+      
+        <li><b>512</b><span>stars</span></li>
+      
+        <li><b>3</b><span>groups</span></li>
+      
+    </ul>
+  
+</section>
+<section class="plugin-achievements" style="height:128px;padding:8px">
+  <div class="achv-head">
+    <span class="achv-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="8" r="7" />
+  <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" /></svg>
+Achievements</span>
+    <span class="achv-subtitle">8 unlocked</span>
+  </div>
+
+  
+    <ul class="achv-grid">
+      
+        <li class="achv-cell">
+          <span class="achv-icon" style="background:#f59f00">
+            
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>
+
+          </span>
+          <span class="achv-label">100 stars</span>
+        </li>
+      
+        <li class="achv-cell">
+          <span class="achv-icon" style="background:#e64980">
+            
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+  <circle cx="9" cy="7" r="4" />
+  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+  <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+
+          </span>
+          <span class="achv-label">100 followers</span>
+        </li>
+      
+        <li class="achv-cell">
+          <span class="achv-icon" style="background:#7048e8">
+            
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="3" y="4" width="18" height="18" rx="2" />
+  <line x1="16" y1="2" x2="16" y2="6" />
+  <line x1="8" y1="2" x2="8" y2="6" />
+  <line x1="3" y1="10" x2="21" y2="10" /></svg>
+
+          </span>
+          <span class="achv-label">200 active days</span>
+        </li>
+      
+        <li class="achv-cell">
+          <span class="achv-icon" style="background:#4c6ef5">
+            
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+  <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+  <line x1="12" y1="22.08" x2="12" y2="12" /></svg>
+
+          </span>
+          <span class="achv-label">10 repos</span>
+        </li>
+      
+        <li class="achv-cell">
+          <span class="achv-icon" style="background:#d6336c">
+            
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+  <circle cx="12" cy="12" r="3" /></svg>
+
+          </span>
+          <span class="achv-label">10 reviews</span>
+        </li>
+      
+        <li class="achv-cell">
+          <span class="achv-icon" style="background:#1c7ed6">
+            
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="18" cy="18" r="3" />
+  <circle cx="6" cy="6" r="3" />
+  <path d="M13 6h3a2 2 0 0 1 2 2v7" />
+  <line x1="6" y1="9" x2="6" y2="21" /></svg>
+
+          </span>
+          <span class="achv-label">10 pull requests</span>
+        </li>
+      
+        <li class="achv-cell">
+          <span class="achv-icon" style="background:#0ca678">
+            
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
+
+          </span>
+          <span class="achv-label">7 day streak</span>
+        </li>
+      
+        <li class="achv-cell">
+          <span class="achv-icon" style="background:#2f9e44">
+            
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="4" />
+  <line x1="2" y1="12" x2="8" y2="12" />
+  <line x1="16" y1="12" x2="22" y2="12" /></svg>
+
+          </span>
+          <span class="achv-label">10 commits</span>
+        </li>
+      
+    </ul>
+  
+</section>
+<section class="plugin-activity" style="height:112px;padding:8px">
+  <div class="activity-head">
+    <span class="activity-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
+Activity</span>
+    <span class="activity-subtitle">58 commits · 20 PR · 17 CR</span>
+  </div>
+
+  
+    <ul class="activity-list">
+      
+        <li class="activity-row" style="height:22px;margin-bottom:2px">
+          <i class="activity-dot" style="background:#3178c6"></i>
+          <span class="activity-name">repo-1</span>
+          <span class="activity-lang">TypeScript</span>
+          <span class="activity-stats">★ 0</span>
+          <span class="activity-created">2026-08-26</span>
+        </li>
+      
+        <li class="activity-row" style="height:22px;margin-bottom:2px">
+          <i class="activity-dot" style="background:#3572A5"></i>
+          <span class="activity-name">repo-2</span>
+          <span class="activity-lang">Python</span>
+          <span class="activity-stats">★ 1</span>
+          <span class="activity-created">2026-07-27</span>
+        </li>
+      
+        <li class="activity-row" style="height:22px;margin-bottom:2px">
+          <i class="activity-dot" style="background:#00ADD8"></i>
+          <span class="activity-name">repo-3</span>
+          <span class="activity-lang">Go</span>
+          <span class="activity-stats">★ 2</span>
+          <span class="activity-created">2026-06-27</span>
+        </li>
+      
+    </ul>
+  
+</section>
+<section class="plugin-calendar" style="height:83px;--cal-cell:5px;--cal-gap:1px">
+  <div class="calendar-head">
+    <span class="calendar-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="3" y="4" width="18" height="18" rx="2" />
+  <line x1="16" y1="2" x2="16" y2="6" />
+  <line x1="8" y1="2" x2="8" y2="6" />
+  <line x1="3" y1="10" x2="21" y2="10" /></svg>
+1,062 commits · 174 active days</span>
+  </div>
+
+  <div class="calendar-body">
+    <div class="calendar-weekdays">
+      
+        <span></span>
+      
+        <span>Mon</span>
+      
+        <span></span>
+      
+        <span>Wed</span>
+      
+        <span></span>
+      
+        <span>Fri</span>
+      
+        <span></span>
+      
+    </div>
+
+    <div class="calendar-grid">
+      <div class="calendar-months">
+        
+          <span style="left:0px">Sep</span>
+        
+          <span style="left:12px">Oct</span>
+        
+          <span style="left:36px">Nov</span>
+        
+          <span style="left:66px">Dec</span>
+        
+          <span style="left:90px">Jan</span>
+        
+          <span style="left:114px">Feb</span>
+        
+          <span style="left:138px">Mar</span>
+        
+          <span style="left:168px">Apr</span>
+        
+          <span style="left:192px">May</span>
+        
+          <span style="left:222px">Jun</span>
+        
+          <span style="left:246px">Jul</span>
+        
+          <span style="left:270px">Aug</span>
+        
+          <span style="left:300px">Sep</span>
+        
+      </div>
+
+      <div class="calendar-weeks">
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l4"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l3"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l2"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+          </div>
+        
+          <div class="calendar-week">
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l1"></i>
+            
+              
+              <i class="cal-cell cal-l0"></i>
+            
+              
+              <i class="cal-cell cal-l0 cal-today"></i>
+            
+              
+          </div>
+        
+      </div>
+    </div>
+  </div>
+
+  <div class="calendar-legend">
+    <span>Less</span>
+    
+      <i class="cal-cell cal-l0"></i>
+    
+      <i class="cal-cell cal-l1"></i>
+    
+      <i class="cal-cell cal-l2"></i>
+    
+      <i class="cal-cell cal-l3"></i>
+    
+      <i class="cal-cell cal-l4"></i>
+    
+    <span>More</span>
+  </div>
+</section>
+<section class="plugin-contributions" style="height:136px;padding:8px">
+  <div class="contrib-head">
+    <span class="contrib-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>
+Contributions · 2026</span>
+    <span class="contrib-subtitle">150 active days</span>
+  </div>
+
+  <ul class="contrib-list">
+    
+      <li class="contrib-row" style="height:22px;margin-bottom:2px">
+        <i class="contrib-dot" style="background:#4c6ef5"></i>
+        <span class="contrib-name">Commits</span>
+        <span class="contrib-bar">
+          <i style="width:93.26%;background:#4c6ef5"></i>
+        </span>
+        <span class="contrib-value">872</span>
+      </li>
+    
+      <li class="contrib-row" style="height:22px;margin-bottom:2px">
+        <i class="contrib-dot" style="background:#2f9e44"></i>
+        <span class="contrib-name">Pull requests</span>
+        <span class="contrib-bar">
+          <i style="width:1.82%;background:#2f9e44"></i>
+        </span>
+        <span class="contrib-value">17</span>
+      </li>
+    
+      <li class="contrib-row" style="height:22px;margin-bottom:2px">
+        <i class="contrib-dot" style="background:#f08c00"></i>
+        <span class="contrib-name">Code reviews</span>
+        <span class="contrib-bar">
+          <i style="width:2.89%;background:#f08c00"></i>
+        </span>
+        <span class="contrib-value">27</span>
+      </li>
+    
+      <li class="contrib-row" style="height:22px;margin-bottom:2px">
+        <i class="contrib-dot" style="background:#e8590c"></i>
+        <span class="contrib-name">Issues</span>
+        <span class="contrib-bar">
+          <i style="width:2.03%;background:#e8590c"></i>
+        </span>
+        <span class="contrib-value">19</span>
+      </li>
+    
+  </ul>
+</section>
+<section class="plugin-groups" style="height:60px;padding:8px">
+  <div class="groups-head">
+    <span class="groups-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+  <circle cx="9" cy="7" r="4" />
+  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+  <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+Groups</span>
+    <span class="groups-subtitle">3 groups</span>
+  </div>
+
+  
+    <div class="groups-empty" style="height:20px">3 groups</div>
+  
+</section>
+<section class="plugin-habits" style="height:96px;padding:8px">
+  <div class="habits-head">
+    <span class="habits-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="10" />
+  <polyline points="12 6 12 12 16 14" /></svg>
+Habits</span>
+    <span class="habits-subtitle">活跃分按星期 · 峰值 Fri</span>
+  </div>
+
+  <div class="habits-chart">
+    
+      <span class="habits-col">
+        <span class="habits-bar"><i style="height:88.27%"></i></span>
+        <span class="habits-label">Mon</span>
+      </span>
+    
+      <span class="habits-col">
+        <span class="habits-bar"><i style="height:59.41%"></i></span>
+        <span class="habits-label">Tue</span>
+      </span>
+    
+      <span class="habits-col">
+        <span class="habits-bar"><i style="height:79.64%"></i></span>
+        <span class="habits-label">Wed</span>
+      </span>
+    
+      <span class="habits-col">
+        <span class="habits-bar"><i style="height:89.05%"></i></span>
+        <span class="habits-label">Thu</span>
+      </span>
+    
+      <span class="habits-col">
+        <span class="habits-bar"><i style="height:100.00%"></i></span>
+        <span class="habits-label">Fri</span>
+      </span>
+    
+      <span class="habits-col">
+        <span class="habits-bar"><i style="height:58.12%"></i></span>
+        <span class="habits-label">Sat</span>
+      </span>
+    
+      <span class="habits-col">
+        <span class="habits-bar"><i style="height:56.83%"></i></span>
+        <span class="habits-label">Sun</span>
+      </span>
+    
+  </div>
+</section>
+<section class="plugin-people" style="height:160px;padding:8px">
+  <div class="people-head">
+    <span class="people-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+  <circle cx="9" cy="7" r="4" />
+  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+  <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+People</span>
+    <span class="people-subtitle">128 followers · 64 following</span>
+  </div>
+
+  
+    <ul class="people-list">
+      
+        <li class="people-row" style="height:22px;margin-bottom:2px">
+          <i class="people-dot is-mutual"></i>
+          <span class="people-name">follower-1</span>
+          <span class="people-login">@follower-1</span>
+          <span class="people-badge">mutual</span>
+        </li>
+      
+        <li class="people-row" style="height:22px;margin-bottom:2px">
+          <i class="people-dot is-mutual"></i>
+          <span class="people-name">follower-2</span>
+          <span class="people-login">@follower-2</span>
+          <span class="people-badge">mutual</span>
+        </li>
+      
+        <li class="people-row" style="height:22px;margin-bottom:2px">
+          <i class="people-dot"></i>
+          <span class="people-name">follower-3</span>
+          <span class="people-login">@follower-3</span>
+          
+        </li>
+      
+        <li class="people-row" style="height:22px;margin-bottom:2px">
+          <i class="people-dot"></i>
+          <span class="people-name">follower-4</span>
+          <span class="people-login">@follower-4</span>
+          
+        </li>
+      
+        <li class="people-row" style="height:22px;margin-bottom:2px">
+          <i class="people-dot"></i>
+          <span class="people-name">follower-5</span>
+          <span class="people-login">@follower-5</span>
+          
+        </li>
+      
+    </ul>
+  
+</section>
+<section class="plugin-pinned" style="height:160px;padding:8px">
+  <div class="pinned-head">
+    <span class="pinned-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>
+Pinned</span>
+    <span class="pinned-subtitle">3 repositories</span>
+  </div>
+
+  
+    <ul class="pinned-list">
+      
+        <li class="pinned-row" style="height:34px;margin-bottom:6px">
+          <i class="pinned-dot" style="background:#3178c6"></i>
+          <div class="pinned-body">
+            <div class="pinned-title-row">
+              <span class="pinned-name">pinned-1</span>
+              <span class="pinned-lang">TypeScript</span>
+              <span class="pinned-license">MIT</span>
+            </div>
+            
+              <div class="pinned-desc"></div>
+            
+          </div>
+          <span class="pinned-stats">
+            <span class="pinned-stat">★ 12</span>
+            <span class="pinned-stat">⑂ 0</span>
+          </span>
+        </li>
+      
+        <li class="pinned-row" style="height:34px;margin-bottom:6px">
+          <i class="pinned-dot" style="background:#3572A5"></i>
+          <div class="pinned-body">
+            <div class="pinned-title-row">
+              <span class="pinned-name">pinned-2</span>
+              <span class="pinned-lang">Python</span>
+              <span class="pinned-license">MIT</span>
+            </div>
+            
+              <div class="pinned-desc"></div>
+            
+          </div>
+          <span class="pinned-stats">
+            <span class="pinned-stat">★ 8</span>
+            <span class="pinned-stat">⑂ 0</span>
+          </span>
+        </li>
+      
+        <li class="pinned-row" style="height:34px;margin-bottom:6px">
+          <i class="pinned-dot" style="background:#00ADD8"></i>
+          <div class="pinned-body">
+            <div class="pinned-title-row">
+              <span class="pinned-name">pinned-3</span>
+              <span class="pinned-lang">Go</span>
+              <span class="pinned-license">MIT</span>
+            </div>
+            
+              <div class="pinned-desc"></div>
+            
+          </div>
+          <span class="pinned-stats">
+            <span class="pinned-stat">★ 5</span>
+            <span class="pinned-stat">⑂ 0</span>
+          </span>
+        </li>
+      
+    </ul>
+  
+</section>
+<section class="plugin-repositories" style="height:160px;padding:8px">
+  <div class="repos-head">
+    <span class="repos-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+  <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+  <line x1="12" y1="22.08" x2="12" y2="12" /></svg>
+Repositories</span>
+    <span class="repos-subtitle">10 repositories</span>
+  </div>
+
+  
+    <ul class="repos-list">
+      
+        <li class="repos-row" style="height:22px;margin-bottom:2px">
+          <i class="repos-dot" style="background:#3178c6"></i>
+          <span class="repos-name">repo-1</span>
+          <span class="repos-lang">TypeScript</span>
+          <span class="repos-stats">★ 12</span>
+          <span class="repos-updated">2026-09-24</span>
+        </li>
+      
+        <li class="repos-row" style="height:22px;margin-bottom:2px">
+          <i class="repos-dot" style="background:#3572A5"></i>
+          <span class="repos-name">repo-2</span>
+          <span class="repos-lang">Python</span>
+          <span class="repos-stats">★ 8</span>
+          <span class="repos-updated">2026-09-23</span>
+        </li>
+      
+        <li class="repos-row" style="height:22px;margin-bottom:2px">
+          <i class="repos-dot" style="background:#00ADD8"></i>
+          <span class="repos-name">repo-3</span>
+          <span class="repos-lang">Go</span>
+          <span class="repos-stats">★ 5</span>
+          <span class="repos-updated">2026-09-22</span>
+        </li>
+      
+        <li class="repos-row" style="height:22px;margin-bottom:2px">
+          <i class="repos-dot" style="background:#dea584"></i>
+          <span class="repos-name">repo-4</span>
+          <span class="repos-lang">Rust</span>
+          <span class="repos-stats">★ 4</span>
+          <span class="repos-updated">2026-09-21</span>
+        </li>
+      
+        <li class="repos-row" style="height:22px;margin-bottom:2px">
+          <i class="repos-dot" style="background:#f1e05a"></i>
+          <span class="repos-name">repo-5</span>
+          <span class="repos-lang">JavaScript</span>
+          <span class="repos-stats">★ 3</span>
+          <span class="repos-updated">2026-09-20</span>
+        </li>
+      
+    </ul>
+  
+</section>
+<section class="plugin-score" style="height:96px;padding:8px">
+  <div class="score-head">
+    <span class="score-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" />
+  <polyline points="17 6 23 6 23 12" /></svg>
+Activity score</span>
+    <span class="score-subtitle">442 · avg 1.5/day · peak 3</span>
+  </div>
+
+  <div class="score-chart">
+    
+      <span class="score-col">
+        <span class="score-bar"><i style="height:87.47%"></i></span>
+        <span class="score-label">Oct</span>
+      </span>
+    
+      <span class="score-col">
+        <span class="score-bar"><i style="height:79.85%"></i></span>
+        <span class="score-label">Nov</span>
+      </span>
+    
+      <span class="score-col">
+        <span class="score-bar"><i style="height:99.02%"></i></span>
+        <span class="score-label">Dec</span>
+      </span>
+    
+      <span class="score-col">
+        <span class="score-bar"><i style="height:91.15%"></i></span>
+        <span class="score-label">Jan</span>
+      </span>
+    
+      <span class="score-col">
+        <span class="score-bar"><i style="height:88.45%"></i></span>
+        <span class="score-label">Feb</span>
+      </span>
+    
+      <span class="score-col">
+        <span class="score-bar"><i style="height:100.00%"></i></span>
+        <span class="score-label">Mar</span>
+      </span>
+    
+      <span class="score-col">
+        <span class="score-bar"><i style="height:99.26%"></i></span>
+        <span class="score-label">Apr</span>
+      </span>
+    
+      <span class="score-col">
+        <span class="score-bar"><i style="height:92.14%"></i></span>
+        <span class="score-label">May</span>
+      </span>
+    
+      <span class="score-col">
+        <span class="score-bar"><i style="height:87.47%"></i></span>
+        <span class="score-label">Jun</span>
+      </span>
+    
+      <span class="score-col">
+        <span class="score-bar"><i style="height:94.59%"></i></span>
+        <span class="score-label">Jul</span>
+      </span>
+    
+      <span class="score-col">
+        <span class="score-bar"><i style="height:84.52%"></i></span>
+        <span class="score-label">Aug</span>
+      </span>
+    
+      <span class="score-col">
+        <span class="score-bar"><i style="height:68.06%"></i></span>
+        <span class="score-label">Sep</span>
+      </span>
+    
+  </div>
+</section>
+<section class="plugin-stacks" style="height:256px;padding:8px">
+  <div class="stacks-head">
+    <span class="stacks-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <polygon points="12 2 2 7 12 12 22 7 12 2" />
+  <polyline points="2 12 12 17 22 12" />
+  <polyline points="2 17 12 22 22 17" /></svg>
+Stacks</span>
+    <span class="stacks-subtitle">10 repositories</span>
+  </div>
+
+  <ul class="stacks-list">
+    
+      <li class="stacks-row" style="height:22px;margin-bottom:2px">
+        <i class="stacks-dot" style="background:#3572A5"></i>
+        <span class="stacks-name">Python</span>
+        <span class="stacks-bar">
+          <i style="width:18.18%;background:#3572A5"></i>
+        </span>
+        <span class="stacks-percent">18.2%</span>
+      </li>
+    
+      <li class="stacks-row" style="height:22px;margin-bottom:2px">
+        <i class="stacks-dot" style="background:#3178c6"></i>
+        <span class="stacks-name">TypeScript</span>
+        <span class="stacks-bar">
+          <i style="width:18.18%;background:#3178c6"></i>
+        </span>
+        <span class="stacks-percent">18.2%</span>
+      </li>
+    
+      <li class="stacks-row" style="height:22px;margin-bottom:2px">
+        <i class="stacks-dot" style="background:#f1e05a"></i>
+        <span class="stacks-name">JavaScript</span>
+        <span class="stacks-bar">
+          <i style="width:13.64%;background:#f1e05a"></i>
+        </span>
+        <span class="stacks-percent">13.6%</span>
+      </li>
+    
+      <li class="stacks-row" style="height:22px;margin-bottom:2px">
+        <i class="stacks-dot" style="background:#89e051"></i>
+        <span class="stacks-name">Shell</span>
+        <span class="stacks-bar">
+          <i style="width:13.64%;background:#89e051"></i>
+        </span>
+        <span class="stacks-percent">13.6%</span>
+      </li>
+    
+      <li class="stacks-row" style="height:22px;margin-bottom:2px">
+        <i class="stacks-dot" style="background:#00ADD8"></i>
+        <span class="stacks-name">Go</span>
+        <span class="stacks-bar">
+          <i style="width:9.09%;background:#00ADD8"></i>
+        </span>
+        <span class="stacks-percent">9.1%</span>
+      </li>
+    
+      <li class="stacks-row" style="height:22px;margin-bottom:2px">
+        <i class="stacks-dot" style="background:#e34c26"></i>
+        <span class="stacks-name">HTML</span>
+        <span class="stacks-bar">
+          <i style="width:9.09%;background:#e34c26"></i>
+        </span>
+        <span class="stacks-percent">9.1%</span>
+      </li>
+    
+      <li class="stacks-row" style="height:22px;margin-bottom:2px">
+        <i class="stacks-dot" style="background:#dea584"></i>
+        <span class="stacks-name">Rust</span>
+        <span class="stacks-bar">
+          <i style="width:9.09%;background:#dea584"></i>
+        </span>
+        <span class="stacks-percent">9.1%</span>
+      </li>
+    
+      <li class="stacks-row" style="height:22px;margin-bottom:2px">
+        <i class="stacks-dot" style="background:#563d7c"></i>
+        <span class="stacks-name">CSS</span>
+        <span class="stacks-bar">
+          <i style="width:4.55%;background:#563d7c"></i>
+        </span>
+        <span class="stacks-percent">4.5%</span>
+      </li>
+    
+      <li class="stacks-row" style="height:22px;margin-bottom:2px">
+        <i class="stacks-dot" style="background:#8b949e"></i>
+        <span class="stacks-name">Other</span>
+        <span class="stacks-bar">
+          <i style="width:4.55%;background:#8b949e"></i>
+        </span>
+        <span class="stacks-percent">4.5%</span>
+      </li>
+    
+  </ul>
+</section>
+<section class="plugin-stars" style="height:136px;padding:8px">
+  <div class="stars-head">
+    <span class="stars-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>
+Stars</span>
+    <span class="stars-subtitle">4 starred</span>
+  </div>
+
+  
+    <ul class="stars-list">
+      
+        <li class="stars-row" style="height:22px;margin-bottom:2px">
+          <i class="stars-dot" style="background:#dea584"></i>
+          <span class="stars-path">upstream-4/starred-4</span>
+          <span class="stars-lang">Rust</span>
+          <span class="stars-count">★ 40</span>
+        </li>
+      
+        <li class="stars-row" style="height:22px;margin-bottom:2px">
+          <i class="stars-dot" style="background:#00ADD8"></i>
+          <span class="stars-path">upstream-3/starred-3</span>
+          <span class="stars-lang">Go</span>
+          <span class="stars-count">★ 50</span>
+        </li>
+      
+        <li class="stars-row" style="height:22px;margin-bottom:2px">
+          <i class="stars-dot" style="background:#3572A5"></i>
+          <span class="stars-path">upstream-2/starred-2</span>
+          <span class="stars-lang">Python</span>
+          <span class="stars-count">★ 80</span>
+        </li>
+      
+        <li class="stars-row" style="height:22px;margin-bottom:2px">
+          <i class="stars-dot" style="background:#3178c6"></i>
+          <span class="stars-path">upstream-1/starred-1</span>
+          <span class="stars-lang">TypeScript</span>
+          <span class="stars-count">★ 120</span>
+        </li>
+      
+    </ul>
+  
+</section>
+
+
+<section class="plugin-steam" style="height:318px;padding:8px">
+  <div class="steam-head">
+    <span class="steam-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <g transform="scale(1.5)"><path fill-rule="evenodd" d="M3.267 1.457c.3.286.312.76.026 1.06A6.475 6.475 0 001.5 7a6.472 6.472 0 001.793 4.483.75.75 0 01-1.086 1.034A8.89 8.89 0 01.276-.304l.569-.49-.569.49A7.971 7.971 0 010 7c0-2.139.84-4.083 2.207-5.517a.75.75 0 011.06-.026zm9.466 0a.75.75 0 011.06.026A7.975 7.975 0 0116 7c0 2.139-.84 4.083-2.207 5.517a.75.75 0 11-1.086-1.034A6.475 6.475 0 0014.5 7a6.475 6.475 0 00-1.793-4.483.75.75 0 01.026-1.06zM8.75 8.582a1.75 1.75 0 10-1.5 0v5.668a.75.75 0 001.5 0V8.582zM5.331 4.736a.75.75 0 10-1.143-.972A4.983 4.983 0 003 7c0 1.227.443 2.352 1.177 3.222a.75.75 0 001.146-.967A3.483 3.483 0 014.5 7c0-.864.312-1.654.831-2.264zm6.492-.958a.75.75 0 00-1.146.967c.514.61.823 1.395.823 2.255 0 .86-.31 1.646-.823 2.255a.75.75 0 101.146.967A4.983 4.983 0 0013 7a4.983 4.983 0 00-1.177-3.222z" /></g></svg>
+Steam</span>
+  </div>
+
+  
+    
+      <div class="steam-player" style="height:44px;margin-top:10px">
+        <div class="steam-col">
+          <div class="steam-field" style="height:20px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+  <circle cx="9" cy="7" r="4" />
+  <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+  <path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+cnb-gamer</div>
+          <div class="steam-field" style="height:20px;margin-top:4px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>
+Steam level 42</div>
+        </div>
+        <div class="steam-col">
+          <div class="steam-field" style="height:20px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+  <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+  <line x1="12" y1="22.08" x2="12" y2="12" /></svg>
+6 games</div>
+          <div class="steam-field" style="height:20px;margin-top:4px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="10" />
+  <polyline points="12 6 12 12 16 14" /></svg>
+1.14k hours played</div>
+        </div>
+      </div>
+    
+
+    
+      <div class="steam-block" style="margin-top:10px">
+        <div class="steam-sub" style="height:20px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+  <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+  <line x1="12" y1="22.08" x2="12" y2="12" /></svg>
+Most played</div>
+        
+          
+            <div class="steam-game" style="height:72px;margin-bottom:10px">
+              <img class="steam-game-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iIzY2YzBmNCIvPjx0ZXh0IHg9IjE2IiB5PSIyMiIgZm9udC1mYW1pbHk9IkFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5DPC90ZXh0Pjwvc3ZnPg==" alt="" />
+              <div class="steam-game-body">
+                <div class="steam-game-name" style="height:16px">Counter-Strike 2</div>
+                <div class="steam-game-meta" style="height:14px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+  <line x1="7" y1="7" x2="7.01" y2="7" /></svg>
+Action, Free to Play</div>
+                <div class="steam-game-meta" style="height:14px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="10" />
+  <polyline points="12 6 12 12 16 14" /></svg>
+420 hours played</div>
+                <div class="steam-game-meta" style="height:14px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="3" y="4" width="18" height="18" rx="2" />
+  <line x1="16" y1="2" x2="16" y2="6" />
+  <line x1="8" y1="2" x2="8" y2="6" />
+  <line x1="3" y1="10" x2="21" y2="10" /></svg>
+Last played on 24 Sept 2026</div>
+                
+                  <div class="steam-game-meta" style="height:14px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="8" r="7" />
+  <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" /></svg>
+0 / 1 achievements unlocked</div>
+                  
+                  
+                
+              </div>
+            </div>
+          
+        
+      </div>
+    
+      <div class="steam-block" style="margin-top:10px">
+        <div class="steam-sub" style="height:20px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+  <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+  <line x1="12" y1="22.08" x2="12" y2="12" /></svg>
+Recently played</div>
+        
+          
+            <div class="steam-game" style="height:72px;margin-bottom:10px">
+              <img class="steam-game-icon" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiI+PHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNyIgZmlsbD0iIzY2YzBmNCIvPjx0ZXh0IHg9IjE2IiB5PSIyMiIgZm9udC1mYW1pbHk9IkFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4IiBmb250LXdlaWdodD0iNzAwIiBmaWxsPSIjZmZmZmZmIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIj5DPC90ZXh0Pjwvc3ZnPg==" alt="" />
+              <div class="steam-game-body">
+                <div class="steam-game-name" style="height:16px">Counter-Strike 2</div>
+                <div class="steam-game-meta" style="height:14px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+  <line x1="7" y1="7" x2="7.01" y2="7" /></svg>
+Action, Free to Play</div>
+                <div class="steam-game-meta" style="height:14px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="10" />
+  <polyline points="12 6 12 12 16 14" /></svg>
+420 hours played</div>
+                <div class="steam-game-meta" style="height:14px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <rect x="3" y="4" width="18" height="18" rx="2" />
+  <line x1="16" y1="2" x2="16" y2="6" />
+  <line x1="8" y1="2" x2="8" y2="6" />
+  <line x1="3" y1="10" x2="21" y2="10" /></svg>
+Last played on 24 Sept 2026</div>
+                
+                  <div class="steam-game-meta" style="height:14px">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="8" r="7" />
+  <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" /></svg>
+0 / 1 achievements unlocked</div>
+                  
+                  
+                
+              </div>
+            </div>
+          
+        
+      </div>
+    
+  
+</section>
+<section class="plugin-streaks" style="height:88px;padding:8px">
+  <div class="streak-head">
+    <span class="streak-title">
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
+Streaks</span>
+    <span class="streak-subtitle">309 active days</span>
+  </div>
+
+  <ul class="streak-list">
+    <li><b>6</b><span>current</span></li>
+    <li><b>22</b><span>longest</span></li>
+    <li><b>309</b><span>active days</span></li>
+  </ul>
+</section>
+
+      
+        <footer>
+<svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="10" />
+  <polyline points="12 6 12 12 16 14" /></svg>
+Last updated 2026-09-25 15:03:45 UTC · cnb-metrics for CNB</footer>
+      
+    </div>
+  </foreignObject>
+</svg>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>cnb-metrics · 示例预览</title>
+<style>
+  body { margin: 0; background: #f0f2f5; color: #1f2328; font-family: -apple-system, system-ui, "Segoe UI", sans-serif; }
+  h1 { font-size: 18px; padding: 20px 24px 0; }
+  p { color: #656d76; padding: 0 24px; font-size: 13px; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; padding: 16px 24px 40px; align-items: flex-start; }
+  .col { display: flex; flex-direction: column; gap: 12px; }
+  .col h2 { font-size: 13px; color: #656d76; margin: 0 0 4px; }
+  figure { margin: 0; }
+  figure figcaption { font-size: 11px; color: #8b949e; margin-top: 4px; }
+  img { display: block; box-shadow: 0 1px 3px rgba(0,0,0,.12); border-radius: 10px; }
+</style>
+</head>
+<body>
+<h1>cnb-metrics · 完整效果示例（mock 数据）</h1>
+<p>均为 390px 宽经典卡，含全部 15 个插件；贡献日历已按上游 GitHub 风格处理（未来日期不渲染、月份标签对齐、今日高亮）。</p>
+
+<div class="row">
+  <div class="col">
+    <h2>完整卡 · 全部插件</h2>
+    <figure><img src="classic-full-dark.svg" alt="classic full dark" /><figcaption>dark</figcaption></figure>
+    <figure><img src="classic-full-light.svg" alt="classic full light" /><figcaption>light</figcaption></figure>
+  </div>
+  <div class="col">
+    <h2>仅日历（重点对比）</h2>
+    <figure><img src="calendar-dark.svg" alt="calendar dark" /><figcaption>dark · metric=all</figcaption></figure>
+    <figure><img src="calendar-light.svg" alt="calendar light" /><figcaption>light · metric=commits</figcaption></figure>
+  </div>
+</div>
+</body>
+</html>
