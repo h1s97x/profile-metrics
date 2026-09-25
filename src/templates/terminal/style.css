@@ -494,44 +494,138 @@
   text-overflow: ellipsis;
 }
 
-/* ---- people：同样受限于接口无 avatar，只出文本行 ---- */
-.term-people-list {
+/* ---- repositories / activity / groups ---- */
+.plugin-repositories,
+.plugin-activity,
+.plugin-groups,
+.plugin-streaks,
+.plugin-score,
+.plugin-habits,
+.plugin-achievements,
+.plugin-steam {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* ---- steam：区块高度由插件声明，terminal 用 flex 填满剩余空间 ---- */
+.term-steam-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.term-steam-line {
+  height: 20px;
+  line-height: 20px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-repos-list,
+.term-activity-list,
+.term-groups-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.term-people-row {
+.term-repos-row,
+.term-activity-row,
+.term-groups-row {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
 }
 
-.term-people-name {
-  max-width: 120px;
-  flex: none;
-  color: var(--fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
+.term-repos-name,
+.term-activity-name,
+.term-groups-name {
+  flex: 1;
+  min-width: 0;
 }
 
-.term-people-login {
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.term-people-badge {
+.term-repos-lang,
+.term-activity-lang {
   flex: none;
   color: var(--comment);
 }
 
-.term-people-empty {
+.term-repos-stats,
+.term-activity-stats,
+.term-groups-slug {
+  flex: none;
+  color: var(--comment);
+}
+
+/* ---- streaks / score / habits：区块高度由插件声明，
+   terminal 用 flex 填满剩余空间，而不是写死行高 ---- */
+.term-streak-body,
+.term-score-body,
+.term-habits-body {
+  flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
-  font-size: 11px;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.term-streak-body b {
+  color: var(--prompt);
+  font-weight: 600;
+}
+
+/* 字符柱：与 classic 的 div 柱等价，只是用文字画 */
+.term-spark {
+  color: var(--bar);
+  letter-spacing: 1px;
+}
+
+/* ---- achievements：高度按 classic 的「4 列 × N 行」声明，
+   terminal 用两列才装得下同样的高度 ---- */
+.term-achv-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  column-gap: 12px;
+}
+
+.term-achv-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.term-achv-mark {
+  flex: none;
+  color: var(--prompt);
+}
+
+.term-achv-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-achv-row.is-locked,
+.term-achv-row.is-locked .term-achv-mark {
   color: var(--muted);
 }

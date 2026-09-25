@@ -1,6 +1,6 @@
 <section class="plugin-people" style="height:<%= height %>px;padding:<%= 8 %>px">
   <div class="people-head">
-    <span class="people-title">People</span>
+    <span class="people-title"><%- include("../icons.ejs", { name: "users" }) %>People</span>
     <span class="people-subtitle"><%= data.followers %> followers · <%= data.following %> following</span>
   </div>
 

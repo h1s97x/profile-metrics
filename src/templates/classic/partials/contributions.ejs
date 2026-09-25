@@ -1,6 +1,6 @@
 <section class="plugin-contributions" style="height:<%= height %>px;padding:<%= 8 %>px">
   <div class="contrib-head">
-    <span class="contrib-title">Contributions · <%= data.year %></span>
+    <span class="contrib-title"><%- include("../icons.ejs", { name: "activity" }) %>Contributions · <%= data.year %></span>
     <span class="contrib-subtitle"><%= data.activeDays %> active days</span>
   </div>
 
