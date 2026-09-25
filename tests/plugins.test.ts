@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
 import * as utils from "../src/utils.ts"
-import type { Api, Person, Repo } from "../src/api.ts"
+import type { Activities, ActivityRepoEntry, Api, Person, Repo } from "../src/api.ts"
 import { pluginOptions } from "../src/inputs.ts"
 import { available, registry, resolve } from "../src/plugins/index.ts"
 import { listTemplates, renderPartial } from "../src/renderer.ts"
@@ -195,7 +195,10 @@ describe("插件注册表", () => {
   })
 
   test("available 列出全部插件", () => {
-    assert.deepEqual(available, ["base", "calendar", "contributions", "people", "pinned", "stacks", "stars"])
+    assert.deepEqual(available, [
+      "base", "achievements", "activity", "calendar", "contributions", "groups",
+      "habits", "people", "pinned", "repositories", "score", "stacks", "stars", "steam", "streaks",
+    ])
   })
 
   test("resolve 保序且去重，重复声明不会渲染两次", () => {
@@ -567,5 +570,385 @@ describe("stacks 插件", () => {
     const limited = stacks.height(await prepare(stacks, { api, options: { limit: 2 } }))
     // 每多一行（22 + 2 间距）高度增加 24
     assert.equal(full - limited, 24)
+  })
+})
+
+/** 活跃详情的完整对象，避免每个用例都补齐 12 个顶层字段 */
+const activities = (over: Partial<Activities> = {}): Activities => ({
+  repo_count: 0,
+  group_count: 0,
+  pull_request_count: 0,
+  issues_count: 0,
+  commit_count: 0,
+  code_review_count: 0,
+  private_score: 0,
+  repos: [],
+  groups: [],
+  commits: [],
+  pull_requests: [],
+  issues: [],
+  code_reviews: [],
+  ...over,
+})
+
+const activityRepo = (name: string, createAt: string): ActivityRepoEntry => ({
+  create_at: createAt,
+  detail: { name, path: `u/${name}`, languages: { language: "Go", color: "#00ADD8" }, star_count: 3 },
+  exposed_repo_path: "",
+  repo_unaccessible: false,
+  visibility_level: "Public",
+  freeze: false,
+})
+
+describe("repositories 插件", () => {
+  const repositories = registry.repositories
+  const repo = (name: string, { stars = 0, language = "", color = "", updated = "" }: { stars?: number; language?: string; color?: string; updated?: string } = {}): Repo => ({
+    name,
+    path: `u/${name}`,
+    description: "",
+    languages: { language, color },
+    second_languages: { language: "", color: "" },
+    star_count: stars,
+    fork_count: 0,
+    web_url: "https://cnb.cool",
+    last_updated_at: updated,
+  })
+
+  test("sort=recent 时保持接口返回顺序，不做二次排序", async () => {
+    const repos = [repo("newest", { updated: "2026-01-02" }), repo("older", { updated: "2026-01-01" })]
+    const data = await prepare(repositories, { api: makeApi({ repos: async () => repos }) })
+    assert.deepEqual(data.repos.map((item: { name: string }) => item.name), ["newest", "older"])
+  })
+
+  test("sort=stars 按 Star 数倒序", async () => {
+    const repos = [repo("few", { stars: 1 }), repo("many", { stars: 99 })]
+    const data = await prepare(repositories, {
+      api: makeApi({ repos: async () => repos }),
+      options: { sort: "stars" },
+    })
+    assert.deepEqual(data.repos.map((item: { name: string }) => item.name), ["many", "few"])
+  })
+
+  test("limit 截断，0 表示全部", async () => {
+    const repos = Array.from({ length: 5 }, (_, i) => repo(`r${i}`))
+    const api = makeApi({ repos: async () => repos })
+    assert.equal((await prepare(repositories, { api })).repos.length, 5)
+    assert.equal((await prepare(repositories, { api, options: { limit: 2 } })).repos.length, 2)
+    assert.equal((await prepare(repositories, { api, options: { limit: 0 } })).repos.length, 5)
+  })
+
+  test("无仓库时给出提示行，高度不为 0", async () => {
+    const data = await prepare(repositories, { api: makeApi({ repos: async () => [] }) })
+    assert.deepEqual(data.repos, [])
+    // 内边距 8*2 + 标题 24 + 提示行 20
+    assert.equal(repositories.height(data), 60)
+  })
+
+  test("仓库名做了 HTML 转义", async () => {
+    const api = makeApi({ repos: async () => [repo("<script>alert(1)</script>")] })
+    const data = await prepare(repositories, { api })
+    const { html } = await renderPartial({ template: "classic", plugin: repositories, data })
+    assert.ok(html.includes("&lt;script&gt;"))
+    assert.ok(!html.includes("<script>"))
+  })
+})
+
+describe("activity 插件", () => {
+  const activity = registry.activity
+
+  test("顶层计数原样透传", async () => {
+    const api = makeApi({
+      activities: async () => activities({ commit_count: 58, pull_request_count: 20, code_review_count: 9 }),
+    })
+    const data = await prepare(activity, { api })
+    assert.equal(data.commits, 58)
+    assert.equal(data.pullRequests, 20)
+    assert.equal(data.codeReviews, 9)
+  })
+
+  test("仓库按 create_at 倒序，缺日期的排在最后", async () => {
+    const api = makeApi({
+      activities: async () => activities({
+        repos: [
+          activityRepo("old", "2026-01-01T00:00:00Z"),
+          activityRepo("new", "2026-03-01T00:00:00Z"),
+          { ...activityRepo("nodate", ""), create_at: "" },
+        ],
+      }),
+    })
+    const data = await prepare(activity, { api })
+    assert.deepEqual(data.repos.map((item: { name: string }) => item.name), ["new", "old", "nodate"])
+  })
+
+  test("接口返回 null 时不抛错，退化成提示行", async () => {
+    // 接口返回 null 是真实存在的情况（204），不是测试造出来的
+    const data = await prepare(activity, {
+      api: makeApi({ activities: async () => null as unknown as Activities }),
+    })
+    assert.deepEqual(data.repos, [])
+    assert.equal(activity.height(data), 60)
+  })
+})
+
+describe("achievements 插件", () => {
+  const achievements = registry.achievements
+  const api = makeApi({
+    user: async () => ({ username: "x", repo_count: 42, stars_count: 512, follower_count: 128 }),
+    activities: async () => activities({ commit_count: 58, pull_request_count: 20, code_review_count: 17 }),
+    calendar: async () => ({}),
+  })
+
+  test("每个目标只出已达成的最高档", async () => {
+    const data = await prepare(achievements, { api })
+    const labels = data.badges.map((badge: { label: string }) => badge.label)
+    // 42 → 10 而非 50；512 → 100 而非 1000；128 → 100
+    assert.ok(labels.includes("10 repos"), labels.join(", "))
+    assert.ok(labels.includes("100 stars"), labels.join(", "))
+    assert.ok(labels.includes("100 followers"), labels.join(", "))
+    assert.ok(data.badges.every((badge: { reached: boolean }) => badge.reached))
+  })
+
+  test("未达成的目标默认不展示，locked 打开后补上", async () => {
+    const data = await prepare(achievements, { api })
+    const withLocked = await prepare(achievements, { api, options: { locked: true } })
+    assert.ok(withLocked.badges.length > data.badges.length)
+    assert.ok(withLocked.badges.some((badge: { reached: boolean }) => !badge.reached))
+  })
+
+  test("一个都没达成时不产出徽章，高度只含提示行", async () => {
+    const empty = makeApi({
+      user: async () => ({ username: "x" }),
+      activities: async () => activities(),
+      calendar: async () => ({}),
+    })
+    const data = await prepare(achievements, { api: empty })
+    assert.deepEqual(data.badges, [])
+    assert.equal(data.unlocked, 0)
+    assert.equal(achievements.height(data), 60)
+  })
+
+  test("高度随徽章行数变化：4 枚一行，5 枚起两行", async () => {
+    // 内边距 8*2 + 标题 24 + 一行 42
+    assert.equal(achievements.height(await prepare(achievements, { api, options: { limit: 4 } })), 82)
+  })
+})
+
+describe("streaks 插件", () => {
+  const streaks = registry.streaks
+
+  test("连续两天活跃，当前连续为 2", async () => {
+    const api = makeApi({
+      calendar: async () => ({ [dateKey(-2)]: { score: 1 }, [dateKey(-1)]: { score: 1 } }),
+    })
+    const data = await prepare(streaks, { api })
+    assert.equal(data.current, 2)
+    assert.equal(data.longest, 2)
+    assert.equal(data.activeDays, 2)
+  })
+
+  test("最后活跃日早于昨天，视作已中断", async () => {
+    const api = makeApi({ calendar: async () => ({ [dateKey(-5)]: { score: 1 } }) })
+    const data = await prepare(streaks, { api })
+    assert.equal(data.current, 0)
+    assert.equal(data.longest, 1)
+  })
+
+  test("日历为空时不报错", async () => {
+    const data = await prepare(streaks, { api: makeApi({ calendar: async () => ({}) }) })
+    assert.equal(data.current, 0)
+    assert.equal(data.longest, 0)
+    // 内边距 8*2 + 标题 24 + 数字区 48
+    assert.equal(streaks.height(data), 88)
+  })
+})
+
+describe("score 插件", () => {
+  const score = registry.score
+
+  test("按最近 12 个自然月分桶，缺失月份补 0", async () => {
+    const data = await prepare(score, { api: makeApi({ calendar: async () => ({}) }) })
+    assert.equal(data.months.length, 12)
+    assert.ok(data.months.every((month: { value: number }) => month.value === 0))
+  })
+
+  test("柱高按占最高月的比例，最高月为 100%", async () => {
+    const api = makeApi({
+      calendar: async () => ({ [dateKey(0)]: { score: 5 }, [dateKey(-40)]: { score: 1 } }),
+    })
+    const data = await prepare(score, { api })
+    const peak = Math.max(...data.months.map((month: { percent: number }) => month.percent))
+    assert.equal(peak, 100)
+    // 内边距 8*2 + 标题 24 + 图表 56
+    assert.equal(score.height(data), 96)
+  })
+})
+
+describe("habits 插件", () => {
+  const habits = registry.habits
+
+  test("星期分布 7 天，按活跃分累计", async () => {
+    const api = makeApi({ calendar: async () => ({ [dateKey(0)]: { score: 3 } }) })
+    const data = await prepare(habits, { api })
+    assert.equal(data.days.length, 7)
+    assert.equal(data.days.reduce((sum: number, day: { value: number }) => sum + day.value, 0), 3)
+  })
+
+  test("无数据时峰值用占位符，不出现 undefined", async () => {
+    const data = await prepare(habits, { api: makeApi({ calendar: async () => ({}) }) })
+    assert.equal(data.best, "—")
+    assert.equal(habits.height(data), 96)
+  })
+})
+
+describe("groups 插件", () => {
+  const groups = registry.groups
+
+  test("列表端点拿不到时退化为计数", async () => {
+    // mock 的 request 返回 null，与端点不存在同构
+    const api = makeApi({ user: async () => ({ username: "x", group_count: 7 }) })
+    const data = await prepare(groups, { api })
+    assert.deepEqual(data.groups, [])
+    assert.equal(data.total, 7)
+    assert.equal(data.countOnly, true)
+    assert.equal(groups.height(data), 60)
+  })
+
+  test("端点抛错时不让整块变成告警块", async () => {
+    const api = makeApi({
+      user: async () => ({ username: "x", group_count: 2 }),
+      request: async () => { throw new Error("404") },
+    })
+    const data = await prepare(groups, { api })
+    assert.equal(data.total, 2)
+    assert.equal(data.countOnly, true)
+  })
+
+  test("拿到列表时按 limit 截断，总数仍按接口返回", async () => {
+    const api = makeApi({
+      user: async () => ({ username: "x", group_count: 3 }),
+      request: async () => [{ name: "g1", slug: "g1" }, { name: "g2", slug: "g2" }],
+    })
+    const data = await prepare(groups, { api, options: { limit: 1 } })
+    assert.deepEqual(data.groups.map((group: { name: string }) => group.name), ["g1"])
+    assert.equal(data.total, 2)
+    assert.equal(data.countOnly, false)
+  })
+})
+
+describe("steam 插件", () => {
+  const steam = registry.steam
+  // steam 不走 CNB api，mock 由 config.mock 触发（第三方数据源的约定）
+  const prepareSteam = (options: Record<string, unknown> = {}) =>
+    steam.prepare({
+      api: makeApi(),
+      config: { username: "someone", width: 480, timeout: 5000, mock: true },
+      utils,
+      options: { ...defaultOptions(steam), ...options },
+    })
+
+  test("未配置时渲染提示行，不发请求", async () => {
+    const data = await prepare(steam)
+    assert.ok(data.hint.includes("steam_user"))
+    assert.equal(data.player, null)
+    assert.equal(data.showPlayer, false)
+    assert.deepEqual(data.mostPlayed, [])
+    // 内边距 8*2 + 标题 24 + 间距 10 + 提示行 20
+    assert.equal(steam.height(data), 70)
+  })
+
+  test("mock 模式拉取玩家与游戏，默认参数对齐上游（1 + 1 + 阈值 2）", async () => {
+    const data = await prepareSteam()
+    assert.equal(data.count, 6)
+    assert.equal(data.player?.name, "cnb-gamer")
+    assert.equal(data.player?.level, "42")
+    // 上游默认 games_limit / recent_games_limit 都是 1
+    assert.deepEqual(data.mostPlayed.map((game: { name: string }) => game.name), ["Counter-Strike 2"])
+    assert.deepEqual(data.recentlyPlayed.map((game: { name: string }) => game.name), ["Counter-Strike 2"])
+    // 上游版式：名称 + 类型 + 时长 + 最近游玩 + 成就进度
+    assert.equal(data.mostPlayed[0].hours, "420 hours played")
+    assert.ok(data.mostPlayed[0].genres.includes("Action"))
+    assert.match(data.mostPlayed[0].played, /^Last played on \d{1,2} \w+ \d{4}$/)
+    assert.equal(data.mostPlayed[0].achievementsText, "0 / 1 achievements unlocked")
+    assert.deepEqual(data.mostPlayed[0].achievements, [])
+    // player 44 + 两个「小节标题 20 + 1 块 × (72 + 间距 10)」
+    assert.equal(steam.height(data), 318)
+  })
+
+  test("已解锁成就展开明细列表，超过 limit 时补 +N others", async () => {
+    const data = await prepareSteam({ games_limit: 2, achievements_limit: 2 })
+    const dota = data.mostPlayed[1] // CS2 之后是 Dota 2（achieved 43）
+    assert.equal(dota.name, "Dota 2")
+    assert.equal(dota.rateAchieved, 43)
+    assert.equal(dota.achievements.length, 2) // 受 achievements_limit 截断
+    assert.equal(dota.more, 41)
+    assert.equal(dota.achievements[0].name, "Reach level 100")
+    const { html } = await renderPartial({ template: "classic", plugin: steam, data })
+    assert.match(html, /\+41 others\.\.\./)
+    assert.match(html, /Reach level 100/)
+  })
+
+  test("games_ignored 过滤指定 App ID", async () => {
+    const data = await prepareSteam({ games_ignored: ["730"], games_limit: 5 })
+    assert.ok(!data.mostPlayed.some((game: { name: string }) => game.name === "Counter-Strike 2"))
+  })
+
+  test("games_limit 为 0 时不展开常玩列表，仍保留区块", async () => {
+    const data = await prepareSteam({ games_limit: 0 })
+    assert.deepEqual(data.mostPlayed, [])
+    assert.equal(data.showMostPlayed, true)
+    const { html } = await renderPartial({ template: "classic", plugin: steam, data })
+    assert.match(html, /No games/)
+  })
+
+  test("playtime_threshold 过滤低于门槛的游戏", async () => {
+    const data = await prepareSteam({ playtime_threshold: 100, games_limit: 5 })
+    assert.ok(data.mostPlayed.every((game: { hours: string }) => Number.parseInt(game.hours, 10) >= 100))
+    assert.equal(data.mostPlayed.length, 3) // 420 / 310 / 180
+  })
+
+  test("中文 locale 时文案与日期本地化", async () => {
+    const data = await prepareSteam({ locale: "zh-CN" })
+    assert.equal(data.player?.levelLabel, "Steam 等级 42")
+    assert.equal(data.countLabel, "6 个游戏")
+    assert.equal(data.playtimeLabel, "累计游玩 1.14k 小时")
+    assert.equal(data.labels.mostPlayed, "最常玩")
+    assert.equal(data.mostPlayed[0].hours, "游玩 420 小时")
+    assert.equal(data.mostPlayed[0].achievementsText, "已解锁 0 / 1 项成就")
+    assert.match(data.mostPlayed[0].played, /^最近游玩：\d{4}年\d{1,2}月\d{1,2}日$/)
+    assert.match(data.mostPlayed[0].achievements[0]?.unlocked ?? "", /^$|\d{4}年\d{1,2}月\d{1,2}日$/)
+  })
+
+  test("非法 locale 回落英文，不影响其他字段", async () => {
+    const data = await prepareSteam({ locale: "fr" })
+    assert.equal(data.player?.levelLabel, "Steam level 42")
+    assert.equal(data.labels.mostPlayed, "Most played")
+  })
+
+  test("游戏名做了 HTML 转义", async () => {
+    // 直接构造数据，不依赖 Steam 接口（partial 只认数据形状）
+    const data = {
+      sections: ["most-played"],
+      player: null,
+      count: 1,
+      playtime: "1",
+      countLabel: "1 games",
+      playtimeLabel: "1 hours played",
+      labels: { mostPlayed: "Most played", recentlyPlayed: "Recently played", noGames: "No games", noRecent: "No recent games" },
+      mostPlayed: [{
+        id: "1", name: "<script>alert(1)</script>", icon: "",
+        genres: "Action", hours: "1 hours played", played: "",
+        rateTotal: 0, rateAchieved: 0, achievementsText: "", achievements: [], more: 0, moreText: "",
+        blockHeight: 44,
+      }],
+      recentlyPlayed: [],
+      showPlayer: false,
+      showMostPlayed: true,
+      showRecentlyPlayed: false,
+      hint: "",
+      height: 92,
+    }
+    const { html } = await renderPartial({ template: "classic", plugin: steam, data })
+    assert.ok(html.includes("&lt;script&gt;"))
+    assert.ok(!html.includes("<script>"))
   })
 })

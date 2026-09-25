@@ -39,7 +39,14 @@ describe("CLI：成功路径", () => {
     assert.ok(!svg.includes('<section class="plugin-warnings"'))
 
     const outputs = parseSetOutput(stdout)
-    assert.deepEqual(outputs, { svg_path: output, svg_width: "480", svg_height: String(svgHeight(svg)) })
+    // 单卡片模式：svg_path 与每张卡的 svg_path_<卡片名> 指向同一份产物
+    assert.deepEqual(outputs, {
+      svg_path: output,
+      svg_paths: output,
+      svg_width: "390",
+      svg_height: String(svgHeight(svg)),
+      svg_path_cnb_metrics: output,
+    })
     assert.ok(Number(outputs.svg_height) > 0)
   })
 
@@ -133,6 +140,86 @@ describe("CLI：插件失败隔离", () => {
       }),
     })
     assert.equal(code, 1)
-    assert.match(stderr, /没有可渲染的插件/)
+    assert.match(stderr, /没有可渲染的卡片/)
+  })
+})
+
+describe("CLI：多卡片模式", () => {
+  // 拼图的产出：每张卡一个 SVG，外加行间占位图与可直接粘进 README 的片段
+  test("一次运行产出多张卡片，等高对齐且页脚只出现在最后一张", () => {
+    const dir = tempDir()
+    const names = ["general", "repos", "people"]
+    const { code } = runCli({
+      env: cleanEnv({
+        PLUGIN_USERNAME: "someone",
+        PLUGIN_MOCK: "true",
+        PLUGIN_CARDS: names.join(","),
+        PLUGIN_CARD_GENERAL_PLUGINS: "base,calendar",
+        PLUGIN_CARD_REPOS_PLUGINS: "repositories,stacks",
+        PLUGIN_CARD_PEOPLE_PLUGINS: "people",
+        PLUGIN_OUTPUT_DIR: dir,
+      }),
+    })
+
+    assert.equal(code, 0)
+    const svgs = names.map(name => fs.readFileSync(path.join(dir, `${name}.svg`), "utf8"))
+    for (const svg of svgs) assert.ok(svg.startsWith("<svg"))
+
+    // 等高：并排时高度不齐会让拼图参差
+    const heights = svgs.map(svgHeight)
+    assert.equal(new Set(heights).size, 1, `高度不一致: ${heights.join(", ")}`)
+
+    // 时间戳只印一次，否则拼图里会重复 N 遍
+    assert.ok(!svgs[0].includes("Last updated"))
+    assert.ok(svgs[svgs.length - 1].includes("Last updated"))
+
+    const embed = fs.readFileSync(path.join(dir, "embed.md"), "utf8")
+    assert.match(embed, /align="left"/)
+    assert.match(embed, /align="right"/)
+    assert.match(embed, /placeholder\.svg/)
+    assert.ok(fs.existsSync(path.join(dir, "placeholder.svg")))
+  })
+
+  test("卡片级参数覆盖全局参数，且失败只影响该卡片", () => {
+    const dir = tempDir()
+    const { code, stdout, stderr } = runCli({
+      env: cleanEnv({
+        PLUGIN_USERNAME: "someone",
+        PLUGIN_MOCK: "true",
+        PLUGIN_CARDS: "general,repos",
+        PLUGIN_CARD_GENERAL_PLUGINS: "calendar",
+        PLUGIN_CARD_REPOS_PLUGINS: "calendar",
+        // 全局合法，只有 general 卡被覆盖成非法值
+        PLUGIN_CALENDAR_METRIC: "commits",
+        PLUGIN_CARD_GENERAL_CALENDAR_METRIC: "bogus",
+        PLUGIN_OUTPUT_DIR: dir,
+        PLUGIN_ALIGN_HEIGHT: "off",
+      }),
+    })
+
+    assert.equal(code, 0)
+    // 覆盖确实生效：全局值是合法的 commits，只有读到卡片级覆盖才会失败。
+    // 失败的插件不会登记取数任务，因此只剩 repos 那一份
+    assert.match(stderr, /calendar\.metric 取值无效/)
+    assert.match(stdout, /2 张卡片 · 1 次取数/)
+    assert.ok(!fs.existsSync(path.join(dir, "general.svg")), "全部插件失败的卡片不应产出半成品")
+    const repos = fs.readFileSync(path.join(dir, "repos.svg"), "utf8")
+    assert.ok(!repos.includes('<section class="plugin-warnings"'))
+  })
+
+  test("同一插件被多张卡片共用时只取一次数", () => {
+    const dir = tempDir()
+    const { code, stdout } = runCli({
+      env: cleanEnv({
+        PLUGIN_USERNAME: "someone",
+        PLUGIN_MOCK: "true",
+        PLUGIN_CARDS: "a,b",
+        PLUGIN_CARD_A_PLUGINS: "calendar,base",
+        PLUGIN_CARD_B_PLUGINS: "calendar",
+        PLUGIN_OUTPUT_DIR: dir,
+      }),
+    })
+    assert.equal(code, 0)
+    assert.match(stdout, /2 张卡片 · 2 次取数/)
   })
 })

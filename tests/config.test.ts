@@ -15,9 +15,13 @@ describe("loadConfig", () => {
       endpoint: "https://api.cnb.cool",
       template: "classic",
       plugins: ["base"],
+      // 未配置 cards 即单卡片模式，沿用 plugins / output
+      cards: [],
       output: "cnb-metrics.svg",
+      outputDir: "cnb-metrics",
+      alignHeight: true,
       theme: "light",
-      width: 480,
+      width: 390,
       padding: LAYOUT.padding.default,
       gap: LAYOUT.gap.default,
       mock: false,
@@ -80,8 +84,48 @@ describe("loadConfig", () => {
 
   test("width 非数字时回落默认，避免 NaN 进入模板", async () => {
     assert.equal(await withEnv(cleanEnv({ PLUGIN_WIDTH: "640" }), () => loadConfig().width), 640)
-    assert.equal(await withEnv(cleanEnv({ PLUGIN_WIDTH: "wide" }), () => loadConfig().width), 480)
-    assert.equal(await withEnv(cleanEnv({ PLUGIN_WIDTH: "" }), () => loadConfig().width), 480)
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_WIDTH: "wide" }), () => loadConfig().width), 390)
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_WIDTH: "" }), () => loadConfig().width), 390)
+  })
+
+  test("cards 决定卡片顺序，每张卡的插件各自读取", async () => {
+    const config = await withEnv(cleanEnv({
+      PLUGIN_CARDS: "general, repos ",
+      PLUGIN_CARD_GENERAL_PLUGINS: "base,calendar",
+      PLUGIN_CARD_REPOS_PLUGINS: "repositories,stacks",
+    }), () => loadConfig())
+
+    assert.deepEqual(config.cards, [
+      { name: "general", plugins: ["base", "calendar"] },
+      { name: "repos", plugins: ["repositories", "stacks"] },
+    ])
+  })
+
+  test("未配置插件的卡片保留为空列表，由入口跳过并告警", async () => {
+    // 卡片名合法但没写 card_<名>_plugins：配置层只负责解析，是否报错交给入口决定，
+    // 这样 loadConfig 仍是纯函数，单条配置写错不至于让整份配置解析失败
+    const config = await withEnv(cleanEnv({ PLUGIN_CARDS: "general" }), () => loadConfig())
+    assert.deepEqual(config.cards, [{ name: "general", plugins: [] }])
+  })
+
+  test("卡片名同时是输出文件名，含路径分隔符时立即报错", async () => {
+    // 这是少数会抛错的全局参数：写错会把文件写到目录之外
+    for (const name of ["../escape", "a/b", "-lead", ".hidden"]) {
+      await assert.rejects(
+        withEnv(cleanEnv({ PLUGIN_CARDS: name }), () => loadConfig()),
+        /不合法/,
+        `卡片名 "${name}" 应被拒绝`,
+      )
+    }
+  })
+
+  test("output_dir / align_height 可覆盖", async () => {
+    const config = await withEnv(cleanEnv({
+      PLUGIN_OUTPUT_DIR: "assets/cards",
+      PLUGIN_ALIGN_HEIGHT: "off",
+    }), () => loadConfig())
+    assert.equal(config.outputDir, "assets/cards")
+    assert.equal(config.alignHeight, false)
   })
 
   test("mock 接受常见布尔写法，无法识别时按 false 处理", async () => {

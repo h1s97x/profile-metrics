@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
-import { describeInputs, pluginOptions } from "../src/inputs.ts"
+import { cardEnv, describeInputs, pluginOptions } from "../src/inputs.ts"
 import type { InputDeclaringPlugin } from "../src/inputs.ts"
 import { captureConsole } from "./helpers.ts"
 
@@ -111,5 +111,45 @@ describe("describeInputs", () => {
 
   test("没有 inputs 时返回空数组", () => {
     assert.deepEqual(describeInputs({ name: "bare" }), [])
+  })
+})
+
+describe("cardEnv", () => {
+  const env = {
+    PLUGIN_DEMO_COUNT: "5",
+    PLUGIN_CARD_GENERAL_DEMO_COUNT: "9",
+    PLUGIN_CARD_REPOS_DEMO_COUNT: "2",
+  }
+
+  test("卡片级参数覆盖全局同名参数", () => {
+    const options = pluginOptions(plugin, cardEnv("general", env))
+    assert.equal(options.count, 9)
+  })
+
+  test("未覆盖时回落到全局参数与默认值", () => {
+    // repos 卡覆盖了 count，其余沿用全局；全局没配的取默认值
+    const options = pluginOptions(plugin, cardEnv("repos", env))
+    assert.equal(options.count, 2)
+    assert.equal(options.mode, "a")
+
+    const other = pluginOptions(plugin, cardEnv("nobody", env))
+    assert.equal(other.count, 5)
+  })
+
+  test("卡片名为空串时不覆盖，避免把全局值抹成默认", () => {
+    const options = pluginOptions(plugin, cardEnv("empty", {
+      PLUGIN_DEMO_COUNT: "5",
+      PLUGIN_CARD_EMPTY_DEMO_COUNT: "",
+    }))
+    assert.equal(options.count, 5)
+  })
+
+  test("卡片前缀不会触发「未声明参数」告警", async () => {
+    // 覆盖视图是 env 的副本：PLUGIN_CARD_X_DEMO_* 不以 PLUGIN_DEMO_ 开头，
+    // 否则每张卡都会被当成拼写错误刷一遍日志
+    const { output, result } = await captureConsole(["warn"], () =>
+      pluginOptions(plugin, cardEnv("general", { PLUGIN_CARD_GENERAL_DEMO_COUNT: "9" })))
+    assert.equal(result.count, 9)
+    assert.deepEqual(output, [])
   })
 })

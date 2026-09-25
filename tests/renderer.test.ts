@@ -3,7 +3,7 @@ import { describe, test } from "node:test"
 
 import * as utils from "../src/utils.ts"
 import { registry } from "../src/plugins/index.ts"
-import { listTemplates, renderPartial, renderSvg } from "../src/renderer.ts"
+import { canvasHeight, listTemplates, renderPartial, renderSvg } from "../src/renderer.ts"
 import type { Plugin } from "../src/types.ts"
 import { makeApi } from "./helpers.ts"
 
@@ -136,9 +136,29 @@ describe("renderSvg", () => {
   test("产物是完整 SVG：根标签带尺寸，内含各区块与页脚", async () => {
     const { svg } = await renderSvg({ sections: [section("<b>hi</b>", 100)], footer: "Last updated" })
     assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)
-    assert.match(svg, /viewBox="0 0 480 \d+"/)
+    assert.match(svg, /viewBox="0 0 390 \d+"/)
     assert.ok(svg.trimEnd().endsWith("</svg>"))
     assert.match(svg, /<b>hi<\/b>/)
     assert.match(svg, /Last updated/)
+  })
+})
+
+describe("canvasHeight", () => {
+  test("不渲染即可算出高度，与 renderSvg 的结果一致", async () => {
+    const sections = [section("a", 100), section("b", 40)]
+    const shared = { sections, padding: 16, gap: 12 }
+    // 32 + (100 + 12 + 40) + 24
+    assert.equal(canvasHeight({ ...shared, footer: "Last updated" }), 208)
+    const { height } = await renderSvg({ ...shared, footer: "Last updated" })
+    assert.equal(height, 208)
+  })
+
+  test("minHeight 把矮的卡片补高，内容仍顶对齐", async () => {
+    const short = await renderSvg({ sections: [section("a", 100)], minHeight: 400 })
+    assert.equal(short.height, 400)
+    assert.match(short.svg, /height="400"/)
+    // 高于 minHeight 时不受影响
+    const tall = await renderSvg({ sections: [section("a", 900)], minHeight: 400 })
+    assert.equal(tall.height, 932)
   })
 })
