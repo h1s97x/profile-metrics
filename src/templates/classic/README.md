@@ -1,89 +1,87 @@
 # classic 模板
 
-默认模板。单列纵向排布，类 GitHub 卡片风格，支持 light / dark 双主题。
+默认模板。单列纵向排布，类 GitHub 卡片风格，**纯 SVG 图元**（不内嵌 HTML，不用 `foreignObject`），
+支持 light / dark 双版与 5 个主题预设。
 
 ## 文件
 
 ```
 src/templates/classic/
-├── image.svg.ejs         SVG 外壳：根元素、样式、foreignObject、告警块、页脚
-├── icons.ejs             区块标题用的线性图标（被各 partial include）
-├── style.css             样式（含主题变量）
-└── partials/<插件名>.ejs  每个插件一个渲染片段
+├── image.svg.ejs          SVG 外壳：根元素、样式、背景/色带、告警块、各区块、页脚
+├── style.css              样式（语义色 class + 花括号占位符，由 palette 替换成具体色值）
+└── partials/<插件名>.ejs   每个插件一个渲染片段（根节点 <g class="plugin-<名>" data-height="N">）
 ```
 
-## 视觉约定
+图标与绘图基元不在模板里，而是从 `src/svg.ts` 以 `h` 引入：`h.text(...)`、`h.rect(...)`、
+`h.circle(...)`、`h.line(...)`、`h.icon("calendar", ...)`、`h.head({ icon, title, metric })`、
+`h.fitText(...)` / `h.stackLines(...)` / `h.pill(...)` 等，全部输出纯 SVG 字符串。
 
-整张图是一张**圆角描边卡片**：容器 `.cnb-metrics` 用 `border` + `border-radius`，
-背景矩形的 `rx` 与之保持一致（当前 10），否则描边会戳出底色。
+## 可用变量
 
-区块之间用**分隔线**而非纯留白。分隔线不能写成 `section` 的 `border-top` / `padding-top` ——
-`section` 是 `border-box` 且高度由插件写死，多出来的盒子尺寸会挤压内容（表现为文字被裁）。
-因此用绝对定位的伪元素画在间距正中，两端渐隐，不占高度。
+partial 里可用：`data`（插件 `prepare` 返回值）、`height`（`height(data)`）、`plugin`、
+`width`（画布宽）、`padding`（画布内边距）、`innerWidth`（= `width - padding*2`，默认 390-32=358）、`h`（svg 基元）。
 
-标题图标集中在 `icons.ejs`，partial 只声明要哪个：
+外壳 `image.svg.ejs` 另外可用：`style`、`sections`、`theme`、`footer`、`background`、`palette`、
+`warnings` / `warningsHeight`、`gap`、`username`。
 
-```ejs
-<span class="stacks-title"><%- include("../icons.ejs", { name: "layers" }) %>Stacks</span>
-```
+## 版式约定
 
-图标是线性图标，`stroke="currentColor"`，颜色由 `.head-icon` 的 `color` 跟随主题。
+- 画布是一张圆角描边卡片：`<clipPath id="cm-card">` 裁出 `rx=10` 的底，边框单独画一条
+  `x/y=0.5` 的描边矩形，因此边框落在画布内、不占高度。
+- 顶部有一条 150px 高的主色色带（`cm-band` 渐变），`transparent` 预设不画。
+- 区块没有分隔线，靠 `gap` 留白；每个区块内部左右各缩进 8。
+- 每个区块的头部是**图标 + 标题（主色 12/600）+ 右对齐主指标（次要色 10.5）**，
+  基线统一由 `h.head` 放在 `top=8, height=24` 的行里；正文从 `y=32` 开始。
+- 列表行距 24（行高 22），通过 `h.rowBaseline(i, size)` 取基线；空态文案画在 `y=32` 的行中心。
+- 标题太长时用 `h.fitText(text, maxWidth, size)` 截断加 `…`，**不会**溢出到相邻列。
 
-> 写 `icons.ejs` 时注意：EJS 找脚本结束符时不看 JS 注释，
-> 注释里出现结束标记会让整段模板解析失败，且报错指向引用它的 partial（include 在编译期内联展开）。
+## 主题：预设 × 深浅 × 自定义主色
 
-## 主题变量
+配色集中在 `src/palette.ts`，模板只写语义：
 
-样式通过 CSS 自定义属性实现主题切换，插件片段应复用这些变量而非硬编码颜色：
-
-| 变量 | 用途 | light | dark |
-| --- | --- | --- | --- |
-| `--bg` | 背景 | `#ffffff` | `#0d1117` |
-| `--fg` | 主文字 | `#1f2328` | `#e6edf3` |
-| `--muted` | 次要文字 | `#656d76` | `#8b949e` |
-| `--border` | 边框 | `#d0d7de` | `#30363d` |
-| `--accent` | 强调色 | `#0969da` | `#58a6ff` |
-| `--card` | 头像底色 / 告警块底色 | `#f6f8fa` | `#161b22` |
-| `--track` | 进度条槽 | `#eaeef2` | `#21262d` |
-| `--cal-0` ~ `--cal-4` | 热力图色阶 | 见 `style.css` | 见 `style.css` |
-
-主题由根元素上的 `theme-light` / `theme-dark` 类切换（`theme` 参数）。
-
-## 插件片段约定
-
-模板按**插件名**查找片段：`partials/<插件名>.ejs`。
-插件不声明自己用哪个片段，否则插件就得知道自己被哪些模板渲染 —— 新增模板时要回头改所有插件。
-
-片段可用变量：
-
-| 变量 | 说明 |
+| 来源 | 取值 |
 | --- | --- |
-| `data` | 插件 `prepare()` 的返回值 |
-| `height` | 插件 `height(data)` 的结果 |
-| `plugin` | 插件模块本身 |
+| 预设 `preset` | `github`（默认）、`tokyonight`、`gruvbox`、`radical`、`transparent` |
+| 深浅 `theme` / `themes` | `light` / `dark`；`themes: light,dark` 一次出两版 |
+| 自定义主色 `accent` | `#rgb` 或 `#rrggbb`，覆盖预设强调色 |
+
+`style.css` 里是 `{{fg}}` `{{accent}}` `{{cal0}}` 之类的占位符，由 `applyTokens(css, cssTokens(palette))` 替换。
+partial 只使用命名色：
+
+| class | 用途 |
+| --- | --- |
+| `cm-fg` / `cm-muted` / `cm-accent` / `cm-accent-fg` | 文字与图形的填充色 |
+| `cm-card` / `cm-track` / `cm-border` / `cm-white` | 卡片底、进度条槽、边框、固定白 |
+| `cm-s-fg` / `cm-s-muted` / `cm-s-accent` / `cm-s-border` | 描边色 |
+| `cm-c-fg` / `cm-c-muted` / `cm-c-accent` / `cm-c-accent-fg` / `cm-c-white` | 嵌套图标（`currentColor`）颜色 |
+| `cal-l0` ~ `cal-l4`、`cal-today` | 热力图色阶与今日描边 |
+| `achv-locked` | 未解锁成就整格半透明 |
+
+预设的具体色值见 `palette.ts` 的 `SCHEMES`；`transparent` 与 `github` 同色但背景为 `none`、不画色带。
+指定 `accent` 时：`accentFg` 按主色亮度在 `#0d1117` / `#ffffff` 中选，热力图色阶改为从底色到主色逐级加深。
+
+**双版不重排版**：同一张卡的 light / dark 只换颜色表，几何完全相同，因此高度一致，
+README 用 `<picture>` 切换时不会跳动。
 
 ## 两条硬性约定
 
-**1. 必须显式声明高度**
+**1. 必须显式声明高度（`data-height`）**
 
 ```ejs
-<section class="plugin-x" style="height:<%= height %>px">
+<g class="plugin-x" data-height="<%= height %>">
 ```
 
-高度契约的前提是 HTML 实际高度与插件声明一致（本项目不引入 Puppeteer 实测）。
-用 `auto` 会导致累加出错，出现空白或裁切。
+高度契约的前提是片段实际占用高度与插件声明一致（本项目不引入 Puppeteer 实测）。
+所有坐标都按 `height` 内的固定行高排布：`top=8` 的头部 24px、`y=32` 起的正文，
+行距/块高常量与插件里的 `height(data)` 一一对应，改动时两处要一起改。
 
 **2. 宽度需自行把控**
 
-可用宽度 = `width - 32`（画布左右内边距各 16）。超出不会裁切，但会挤压布局。
-尺寸随内容变化的部分（如热力图格子）建议在 `prepare()` 中按可用宽度算好。
+可用宽度是 `innerWidth`（默认 358）。超出不会裁切，但会盖到右列或相邻字段；
+变宽后依赖 `innerWidth` 计算，不要写死 358。
 
-## 新增模板
+## 空头像
 
-在 `src/templates/` 下建同名目录，包含 `image.svg.ejs` 与 `style.css`，
-再用 `template: <name>` 指定即可。插件片段按插件名查找，因此**新模板只需提供
-自己支持的插件片段**，未提供的插件会报明确错误而非崩溃：
-
-```
-模板 "x" 未提供 calendar 的渲染片段（缺少 partials/calendar.ejs）
-```
+头像来自 API；当 `avatar` 为空或等于占位图（`utils.PLACEHOLDER`）时不再画灰色人形，
+而是画一个主色圆 + 姓名首字母 monogram（`base-monogram` / `base-monogram-text`，文字色 `accent-fg`）。
+头像区从 96px 缩到 64px，仍在插件声明的 104 区块高度内居中。

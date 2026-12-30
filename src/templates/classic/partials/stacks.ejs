@@ -1,19 +1,19 @@
-<section class="plugin-stacks" style="height:<%= height %>px;padding:<%= 8 %>px">
-  <div class="stacks-head">
-    <span class="stacks-title"><%- include("../icons.ejs", { name: "layers" }) %>Stacks</span>
-    <span class="stacks-subtitle"><%= data.scanned %> repositories</span>
-  </div>
-
-  <ul class="stacks-list">
-    <% for (const item of data.stacks) { %>
-      <li class="stacks-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
-        <i class="stacks-dot" style="background:<%= item.color %>"></i>
-        <span class="stacks-name"><%= item.name %></span>
-        <span class="stacks-bar">
-          <i style="width:<%= item.percent.toFixed(2) %>%;background:<%= item.color %>"></i>
-        </span>
-        <span class="stacks-percent"><%= item.percent.toFixed(1) %>%</span>
-      </li>
-    <% } %>
-  </ul>
-</section>
+<%
+  /* 语言栈占比：圆点 + 名称 + 进度条 + 百分比。 */
+  const L = 8
+  const R = innerWidth - 8
+  const nameW = 84
+  const valueW = 40
+  const barX = L + 14 + nameW + 8
+  const barW = Math.max(0, R - valueW - 8 - barX)
+%>
+<g class="plugin-stacks" data-height="<%= height %>">
+  <%- h.head({ icon: "layers", title: "Stacks", metric: `${data.scanned} repositories`, right: R }) %>
+  <% (data.stacks || []).forEach((item, index) => { const center = h.rowCenter(index); const fillW = barW * Math.max(0, Math.min(100, item.percent)) / 100 %>
+    <%- h.circle(L + 4, center, 4, { fill: item.color }) %>
+    <%- h.text(h.fitText(item.name, nameW, 11), { x: L + 14, y: h.rowBaseline(index, 11), size: 11, tone: "fg" }) %>
+    <%- h.rect({ x: barX, y: center - 3, width: barW, height: 6, rx: 3, fill: "track" }) %>
+    <%- h.rect({ x: barX, y: center - 3, width: fillW > 0 ? Math.max(2, fillW) : 0, height: 6, rx: 3, fill: item.color }) %>
+    <%- h.text(`${item.percent.toFixed(1)}%`, { x: R, y: h.rowBaseline(index, 10), size: 10, tone: "muted", anchor: "end", cls: "cm-num" }) %>
+  <% }) %>
+</g>

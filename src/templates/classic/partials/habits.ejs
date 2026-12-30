@@ -1,15 +1,21 @@
-<section class="plugin-habits" style="height:<%= height %>px;padding:<%= 8 %>px">
-  <div class="habits-head">
-    <span class="habits-title"><%- include("../icons.ejs", { name: "clock" }) %>Habits</span>
-    <span class="habits-subtitle">活跃分按星期 · 峰值 <%= data.best %></span>
-  </div>
-
-  <div class="habits-chart">
-    <% for (const day of data.days) { %>
-      <span class="habits-col">
-        <span class="habits-bar"><i style="height:<%= day.percent.toFixed(2) %>%"></i></span>
-        <span class="habits-label"><%= day.label %></span>
-      </span>
-    <% } %>
-  </div>
-</section>
+<%
+  /* 活跃习惯：按星期的柱状图，正文 56（柱区 40 + 间隔 2 + 标签 12）。 */
+  const L = 8
+  const R = innerWidth - 8
+  const W = R - L
+  const top = 32
+  const barH = 40
+  const gap = 4
+  const days = data.days || []
+  const colW = days.length ? (W - (days.length - 1) * gap) / days.length : 0
+%>
+<g class="plugin-habits" data-height="<%= height %>">
+  <%- h.head({ icon: "clock", title: "Habits", metric: `活跃分按星期 · 峰值 ${data.best}`, right: R }) %>
+  <g class="habits-chart">
+    <% days.forEach((day, index) => { const x = L + index * (colW + gap); const cx = x + colW / 2; const percent = Math.max(0, Math.min(100, day.percent)); const fillH = percent > 0 ? Math.max(1, barH * percent / 100) : 0 %>
+      <%- h.rect({ x, y: top, width: colW, height: barH, rx: 3, fill: "track" }) %>
+      <%- h.rect({ x, y: top + barH - fillH, width: colW, height: fillH, rx: 3, fill: "accent" }) %>
+      <%- h.text(day.label, { x: cx, y: h.mid(top + barH + 2, 12, 8), size: 8, tone: "muted", anchor: "middle" }) %>
+    <% }) %>
+  </g>
+</g>

@@ -1,21 +1,25 @@
-<section class="plugin-achievements" style="height:<%= height %>px;padding:<%= 8 %>px">
-  <div class="achv-head">
-    <span class="achv-title"><%- include("../icons.ejs", { name: "award" }) %>Achievements</span>
-    <span class="achv-subtitle"><%= data.unlocked %> unlocked</span>
-  </div>
-
-  <% if (data.badges.length) { %>
-    <ul class="achv-grid">
-      <% for (const badge of data.badges) { %>
-        <li class="achv-cell<%= badge.reached ? "" : " is-locked" %>">
-          <span class="achv-icon" style="background:<%= badge.color %>">
-            <%- include("../icons.ejs", { name: badge.icon }) %>
-          </span>
-          <span class="achv-label"><%= badge.label %></span>
-        </li>
-      <% } %>
-    </ul>
+<%
+  /* 成就徽章：4 列网格，每格 42（图标 26 + 间距 + 标签），格距 4。 */
+  const L = 8
+  const R = innerWidth - 8
+  const W = R - L
+  const COLS = 4
+  const cellH = 42
+  const cellGap = 4
+  const cellW = (W - (COLS - 1) * cellGap) / COLS
+  const top = 32
+%>
+<g class="plugin-achievements" data-height="<%= height %>">
+  <%- h.head({ icon: "award", title: "Achievements", metric: `${data.unlocked} unlocked`, right: R }) %>
+  <% if (data.badges && data.badges.length) { %>
+    <% data.badges.forEach((badge, index) => { const row = Math.floor(index / COLS); const col = index % COLS; const x = L + col * (cellW + cellGap); const y = top + row * (cellH + cellGap); const cx = x + cellW / 2 %>
+      <g class="achv-cell<%= badge.reached ? "" : " achv-locked" %>">
+        <%- h.rect({ x: cx - 13, y: y + 1, width: 26, height: 26, rx: 8, fill: badge.color }) %>
+        <%- h.icon(badge.icon, { x: cx - 7, y: y + 7, size: 14, tone: "white" }) %>
+        <%- h.text(h.fitText(badge.label, cellW - 2, 9), { x: cx, y: y + 38, size: 9, tone: "muted", anchor: "middle" }) %>
+      </g>
+    <% }) %>
   <% } else { %>
-    <div class="achv-empty" style="height:<%= 20 %>px">还没有解锁成就</div>
+    <%- h.text("还没有解锁成就", { x: L, y: h.mid(32, 20, 11), size: 11, tone: "muted" }) %>
   <% } %>
-</section>
+</g>

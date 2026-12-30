@@ -117,14 +117,14 @@ describe("renderSvg", () => {
     })
     // 32 + (告警 18 + 2*20 + 间距 12 + 100) + 24
     assert.equal(height, 226)
-    assert.match(svg, /<section class="plugin-warnings"/)
+    assert.match(svg, /<g class="plugin-warnings"/)
     assert.match(svg, /calendar: boom/)
   })
 
   test("无告警时不渲染告警块", async () => {
     const { svg } = await renderSvg({ sections: [section("a", 100)] })
     // 只匹配标签：style.css 里也有 .plugin-warnings 选择器
-    assert.ok(!svg.includes('<section class="plugin-warnings"'))
+    assert.ok(!svg.includes('<g class="plugin-warnings"'))
   })
 
   test("dark 主题换背景色，width 原样透传", async () => {

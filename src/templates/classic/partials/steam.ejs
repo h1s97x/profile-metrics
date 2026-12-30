@@ -1,63 +1,102 @@
-<%/* 两个游戏列表的块结构完全相同，用循环渲染，避免两份拷贝漂移 */%>
-<% const gameSections = [
-  data.showMostPlayed && [data.labels.mostPlayed, data.mostPlayed, data.labels.noGames],
-  data.showRecentlyPlayed && [data.labels.recentlyPlayed, data.recentlyPlayed, data.labels.noRecent],
-].filter(Boolean) %>
-<section class="plugin-steam" style="height:<%= height %>px;padding:<%= 8 %>px">
-  <div class="steam-head">
-    <span class="steam-title"><%- include("../icons.ejs", { name: "steam" }) %>Steam</span>
-  </div>
+<%
+  /* 两个游戏列表的块结构完全相同，用循环渲染，避免两份拷贝漂移。
+     几何与 steam 插件的常量一一对应：HEADER 24 / BLOCK_GAP 10 / PLAYER 44 /
+     SUB_TITLE 20 / GAME_GAP 10 / NAME_ROW 16 / META_ROW 14 / ACH 26+2 / ICON 32。 */
+  const L = 8
+  const R = innerWidth - 8
+  const W = R - L
+  const gameSections = [
+    data.showMostPlayed && [data.labels.mostPlayed, data.mostPlayed || [], data.labels.noGames],
+    data.showRecentlyPlayed && [data.labels.recentlyPlayed, data.recentlyPlayed || [], data.labels.noRecent],
+  ].filter(Boolean)
+
+  let cursor = 32 // 标题行（8 + 24）之后
+  const metaRow = (iconName, label, rowTop, x, maxW) =>
+    h.icon(iconName, { x, y: rowTop + 1, size: 12, tone: "muted" })
+    + h.text(h.fitText(label, maxW, 12), { x: x + 18, y: h.mid(rowTop, 14, 12), size: 12, tone: "muted" })
+%>
+<g class="plugin-steam" data-height="<%= height %>">
+  <g class="steam-head">
+    <%- h.icon("steam", { x: L, y: 13, size: 14, tone: "accent" }) %>
+    <%- h.text("Steam", { x: L + 19, y: h.mid(8, 24, 14), size: 14, weight: 600, tone: "accent" }) %>
+  </g>
 
   <% if (data.hint) { %>
-    <div class="steam-hint" style="height:<%= 20 %>px;margin-top:<%= 10 %>px"><%= data.hint %></div>
+    <% cursor += 10 %>
+    <%- h.text(h.fitText(data.hint, W, 11), { x: L, y: h.mid(cursor, 20, 11), size: 11, tone: "muted" }) %>
+    <% cursor += 20 %>
   <% } else { %>
     <% if (data.showPlayer && data.player) { %>
-      <div class="steam-player" style="height:<%= 44 %>px;margin-top:<%= 10 %>px">
-        <div class="steam-col">
-          <div class="steam-field" style="height:<%= 20 %>px"><%- include("../icons.ejs", { name: "users" }) %><%= data.player.name %></div>
-          <div class="steam-field" style="height:<%= 20 %>px;margin-top:<%= 4 %>px"><%- include("../icons.ejs", { name: "star" }) %><%= data.player.levelLabel %></div>
-        </div>
-        <div class="steam-col">
-          <div class="steam-field" style="height:<%= 20 %>px"><%- include("../icons.ejs", { name: "package" }) %><%= data.countLabel %></div>
-          <div class="steam-field" style="height:<%= 20 %>px;margin-top:<%= 4 %>px"><%- include("../icons.ejs", { name: "clock" }) %><%= data.playtimeLabel %></div>
-        </div>
-      </div>
+      <% cursor += 10 %>
+      <% const colW = (W - 16) / 2 %>
+      <% const fields = [
+        [L, 0, "users", data.player.name],
+        [L, 24, "star", data.player.levelLabel],
+        [L + colW + 16, 0, "package", data.countLabel],
+        [L + colW + 16, 24, "clock", data.playtimeLabel],
+      ] %>
+      <g class="steam-player">
+        <% for (const [x, dy, iconName, label] of fields) { const rowTop = cursor + dy %>
+          <%- h.icon(iconName, { x, y: rowTop + 3, size: 14, tone: "muted" }) %>
+          <%- h.text(h.fitText(label, colW - 20, 12), { x: x + 20, y: h.mid(rowTop, 20, 12), size: 12, tone: "fg" }) %>
+        <% } %>
+      </g>
+      <% cursor += 44 %>
     <% } %>
 
-    <% for (const [title, rows, emptyText] of gameSections) { %>
-      <div class="steam-block" style="margin-top:<%= 10 %>px">
-        <div class="steam-sub" style="height:<%= 20 %>px"><%- include("../icons.ejs", { name: "package" }) %><%= title %></div>
+    <% gameSections.forEach(([title, rows, emptyText], sectionIndex) => { %>
+      <% cursor += 10 %>
+      <g class="steam-block">
+        <%- h.icon("package", { x: L, y: cursor + 4, size: 12, tone: "accent" }) %>
+        <%- h.text(title, { x: L + 18, y: h.mid(cursor, 20, 11), size: 11, weight: 600, tone: "accent" }) %>
+        <% cursor += 20 %>
         <% if (rows.length) { %>
-          <% for (const game of rows) { %>
-            <div class="steam-game" style="height:<%= game.blockHeight %>px;margin-bottom:<%= 10 %>px">
-              <% if (game.icon) { %><img class="steam-game-icon" src="<%= game.icon %>" alt="" /><% } else { %><i class="steam-game-fallback"></i><% } %>
-              <div class="steam-game-body">
-                <div class="steam-game-name" style="height:<%= 16 %>px"><%= game.name %></div>
-                <% if (game.genres) { %><div class="steam-game-meta" style="height:<%= 14 %>px"><%- include("../icons.ejs", { name: "tag" }) %><%= game.genres %></div><% } %>
-                <div class="steam-game-meta" style="height:<%= 14 %>px"><%- include("../icons.ejs", { name: "clock" }) %><%= game.hours %></div>
-                <% if (game.played) { %><div class="steam-game-meta" style="height:<%= 14 %>px"><%- include("../icons.ejs", { name: "calendar" }) %><%= game.played %></div><% } %>
-                <% if (game.rateTotal > 0) { %>
-                  <div class="steam-game-meta" style="height:<%= 14 %>px"><%- include("../icons.ejs", { name: "award" }) %><%= game.achievementsText %></div>
-                  <% for (const ach of game.achievements) { %>
-                    <div class="steam-ach" style="height:<%= 26 %>px;margin-bottom:<%= 2 %>px">
-                      <% if (ach.icon) { %><img class="steam-ach-icon" src="<%= ach.icon %>" alt="" /><% } else { %><i class="steam-ach-fallback"></i><% } %>
-                      <div class="steam-ach-body">
-                        <div class="steam-ach-name" style="height:<%= 14 %>px"><span class="steam-ach-title"><%= ach.name %></span><span class="steam-ach-date"><%= ach.unlocked %></span></div>
-                        <div class="steam-ach-desc" style="height:<%= 12 %>px"><%= ach.description %></div>
-                      </div>
-                    </div>
+          <% rows.forEach((game, gameIndex) => { %>
+            <% const top = cursor %>
+            <% const bodyX = L + 42 %>
+            <% const bodyW = R - bodyX %>
+            <g class="steam-game">
+              <% if (game.icon) { %>
+                <defs><clipPath id="cm-steam-<%= sectionIndex %>-<%= gameIndex %>"><rect x="<%= L %>" y="<%= h.num(top) %>" width="32" height="32" rx="7" /></clipPath></defs>
+                <image class="steam-game-icon" href="<%= game.icon %>" xlink:href="<%= game.icon %>" x="<%= L %>" y="<%= h.num(top) %>" width="32" height="32" preserveAspectRatio="xMidYMid slice" clip-path="url(#cm-steam-<%= sectionIndex %>-<%= gameIndex %>)" />
+              <% } else { %>
+                <%- h.rect({ x: L, y: top, width: 32, height: 32, rx: 7, fill: "card" }) %>
+                <%- h.icon("gamepad", { x: L + 8, y: top + 8, size: 16, tone: "muted" }) %>
+              <% } %>
+              <%- h.text(h.fitText(game.name, bodyW, 14), { x: bodyX, y: h.mid(top, 16, 14), size: 14, weight: 600, tone: "accent" }) %>
+              <% let rowTop = top + 16 %>
+              <% if (game.genres) { %><%- metaRow("tag", game.genres, rowTop, bodyX, bodyW - 18) %><% rowTop += 14 %><% } %>
+              <%- metaRow("clock", game.hours, rowTop, bodyX, bodyW - 18) %><% rowTop += 14 %>
+              <% if (game.played) { %><%- metaRow("calendar", game.played, rowTop, bodyX, bodyW - 18) %><% rowTop += 14 %><% } %>
+              <% if (game.rateTotal > 0) { %>
+                <%- metaRow("award", game.achievementsText, rowTop, bodyX, bodyW - 18) %><% rowTop += 14 %>
+                <% (game.achievements || []).forEach((ach, achIndex) => { const achTop = rowTop; const achBodyX = bodyX + 34; const achBodyW = R - achBodyX %>
+                  <% if (ach.icon) { %>
+                    <defs><clipPath id="cm-steam-ach-<%= sectionIndex %>-<%= gameIndex %>-<%= achIndex %>"><rect x="<%= h.num(bodyX + 4) %>" y="<%= h.num(achTop + 1) %>" width="22" height="22" rx="5" /></clipPath></defs>
+                    <image class="steam-ach-icon" href="<%= ach.icon %>" xlink:href="<%= ach.icon %>" x="<%= h.num(bodyX + 4) %>" y="<%= h.num(achTop + 1) %>" width="22" height="22" preserveAspectRatio="xMidYMid slice" clip-path="url(#cm-steam-ach-<%= sectionIndex %>-<%= gameIndex %>-<%= achIndex %>)" />
+                  <% } else { %>
+                    <%- h.rect({ x: bodyX + 4, y: achTop + 1, width: 22, height: 22, rx: 5, fill: "card" }) %>
+                    <%- h.icon("award", { x: bodyX + 10, y: achTop + 7, size: 10, tone: "muted" }) %>
                   <% } %>
-                  <% if (game.more > 0) { %>
-                    <div class="steam-ach-more" style="height:<%= 14 %>px"><%= game.moreText %></div>
-                  <% } %>
+                  <% const dateText = ach.unlocked || ""; const dateW = dateText ? h.textWidth(dateText, 9.5) : 0 %>
+                  <%- h.text(h.fitText(ach.name, achBodyW - dateW - 8, 11), { x: achBodyX, y: achTop + 10.5, size: 11, weight: 600, tone: "fg" }) %>
+                  <% if (dateText) { %><%- h.text(dateText, { x: R, y: achTop + 10.5, size: 9.5, tone: "muted", anchor: "end" }) %><% } %>
+                  <%- h.text(h.fitText(ach.description, achBodyW, 10), { x: achBodyX, y: achTop + 22.5, size: 10, tone: "muted" }) %>
+                  <% rowTop += 28 %>
+                <% }) %>
+                <% if (game.more > 0) { %>
+                  <%- h.text(h.fitText(game.moreText, bodyW, 10), { x: bodyX, y: h.mid(rowTop, 14, 10), size: 10, tone: "muted" }) %>
+                  <% rowTop += 14 %>
                 <% } %>
-              </div>
-            </div>
-          <% } %>
+              <% } %>
+            </g>
+            <% cursor += game.blockHeight + 10 %>
+          <% }) %>
         <% } else { %>
-          <div class="steam-empty" style="height:<%= 20 %>px"><%= emptyText %></div>
+          <%- h.text(emptyText, { x: L, y: h.mid(cursor, 20, 11), size: 11, tone: "muted" }) %>
+          <% cursor += 20 %>
         <% } %>
-      </div>
-    <% } %>
+      </g>
+    <% }) %>
   <% } %>
-</section>
+</g>

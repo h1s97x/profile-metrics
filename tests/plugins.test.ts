@@ -228,9 +228,10 @@ describe("高度契约", () => {
         const { html, height } = await renderPartial({ template, plugin, data })
 
         assert.ok(height > 0, `高度必须为正数，收到 ${height}`)
-        const declared = /^<section\b[^>]*\bstyle="height:(\d+(?:\.\d+)?)px/.exec(html.trim())
+        // classic 模板是纯 SVG，用 <g data-height="N">；terminal 仍是 <section style="height:Npx">
+        const declared = /^<(?:g|section)\b[^>]*\b(?:data-height="(\d+(?:\.\d+)?)"|style="height:(\d+(?:\.\d+)?)px)/.exec(html.trim())
         assert.ok(declared, `${template} 的 partial 未显式声明高度（不要用 auto）: ${html.trim().slice(0, 80)}`)
-        assert.equal(declared[1], String(height))
+        assert.equal(declared[1] ?? declared[2], String(height))
         assert.ok(!html.includes("<%"), "EJS 标签未渲染完")
       })
     }

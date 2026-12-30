@@ -1,20 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>" role="img" aria-label="cnb-metrics for <%= username %>">
+<%
+  /* 纯 SVG 骨架：不再用 <foreignObject>，文字/图标/告警/页脚全部是 SVG 图元。
+     高度契约不变：每个插件片段声明自己的高度（data-height），
+     这里按「padding + 块高之和 + 块间距 + 页脚 24（不计间距）」排布，
+     与 renderer.ts 的 canvasHeight 完全一致。 */
+  const placed = []
+  let cursor = 0
+  if (warnings.length) {
+    placed.push({ kind: "warnings", y: cursor })
+    cursor += warningsHeight + gap
+  }
+  for (const section of sections) {
+    placed.push({ kind: "section", y: cursor, section })
+    cursor += section.height + gap
+  }
+  // 最后一块之后回到它的底部：页脚紧贴最后一块，不额外留 gap（与 canvasHeight 一致）
+  const footerY = placed.length ? cursor - gap : 0
+-%>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>" role="img" aria-label="cnb-metrics for <%= username %>" class="cnb-metrics theme-<%= theme %> preset-<%= palette.preset %>">
   <style><![CDATA[<%- style %>]]></style>
-  <%/* 圆角与 .cnb-metrics 的 border-radius 保持一致，边框才不会戳出底色 */%>
-  <rect width="100%" height="100%" fill="<%= background %>" rx="10" />
-  <foreignObject x="0" y="0" width="100%" height="100%">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="cnb-metrics theme-<%= theme %>" style="padding:<%= padding %>px;--cnb-metrics-gap:<%= gap %>px">
-      <% if (warnings.length) { %>
-        <section class="plugin-warnings" style="height:<%= warningsHeight %>px">
-          <% for (const warning of warnings) { %>
-            <div class="warning"><%= warning %></div>
-          <% } %>
-        </section>
+  <defs>
+    <% if (palette.bandOpacity > 0) { %>
+    <linearGradient id="cm-band" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="<%= palette.accent %>" stop-opacity="<%= palette.bandOpacity %>" />
+      <stop offset="1" stop-color="<%= palette.accent %>" stop-opacity="0" />
+    </linearGradient>
+    <% } %>
+    <clipPath id="cm-card"><rect x="0" y="0" width="<%= width %>" height="<%= height %>" rx="10" /></clipPath>
+  </defs>
+  <g clip-path="url(#cm-card)">
+    <rect x="0" y="0" width="<%= width %>" height="<%= height %>" fill="<%= background %>" />
+    <% if (palette.bandOpacity > 0) { %><rect x="0" y="0" width="<%= width %>" height="150" fill="url(#cm-band)" /><% } %>
+    <g transform="translate(<%= padding %>, <%= padding %>)">
+      <% for (const block of placed) { %>
+        <% if (block.kind === "warnings") { %>
+          <g class="plugin-warnings" data-height="<%= warningsHeight %>" transform="translate(0, <%= block.y %>)">
+            <%- h.rect({ x: 0, y: 0, width: innerWidth, height: warningsHeight, rx: 8, fill: "card", stroke: "border", strokeWidth: 1 }) %>
+            <%- h.rect({ x: 1, y: 1, width: 3, height: warningsHeight - 2, rx: 1.5, fill: "#d29922" }) %>
+            <% warnings.forEach((warning, i) => { %>
+              <%- h.text(h.fitText(warning, innerWidth - 26, 11), { x: 12, y: h.mid(9 + i * 20, 20, 11), size: 11, tone: "muted" }) %>
+            <% }) %>
+          </g>
+        <% } else { %>
+          <g class="plugin-section" transform="translate(0, <%= block.y %>)"><%- block.section.html %></g>
+        <% } %>
       <% } %>
-      <% for (const section of sections) { %><%- section.html %><% } %>
       <% if (footer) { %>
-        <footer><%- include("icons.ejs", { name: "clock" }) %><%= footer %></footer>
+        <% const footerText = h.fitText(footer, innerWidth - 18, 10) %>
+        <% const footerW = h.textWidth(footerText, 10) %>
+        <g class="plugin-footer" transform="translate(0, <%= footerY %>)">
+          <%- h.icon("clock", { x: Math.max(0, innerWidth - footerW - 4 - 10), y: 7, size: 10, tone: "muted" }) %>
+          <%- h.text(footerText, { x: innerWidth, y: h.mid(0, 24, 10), size: 10, tone: "muted", anchor: "end" }) %>
+        </g>
       <% } %>
-    </div>
-  </foreignObject>
+    </g>
+  </g>
+  <rect x="0.5" y="0.5" width="<%= width - 1 %>" height="<%= height - 1 %>" rx="9.5" fill="none" stroke="<%= palette.border %>" stroke-width="1" />
 </svg>

@@ -1,12 +1,22 @@
-<section class="plugin-streaks" style="height:<%= height %>px;padding:<%= 8 %>px">
-  <div class="streak-head">
-    <span class="streak-title"><%- include("../icons.ejs", { name: "zap" }) %>Streaks</span>
-    <span class="streak-subtitle"><%= data.activeDays %> active days</span>
-  </div>
-
-  <ul class="streak-list">
-    <li><b><%= data.current %></b><span>current</span></li>
-    <li><b><%= data.longest %></b><span>longest</span></li>
-    <li><b><%= data.activeDays %></b><span>active days</span></li>
-  </ul>
-</section>
+<%
+  /* 连续活跃：三列「大数字 + 标签」，正文 48。 */
+  const L = 8
+  const R = innerWidth - 8
+  const W = R - L
+  const top = 32
+  const items = [
+    { value: data.current, label: "current" },
+    { value: data.longest, label: "longest" },
+    { value: data.activeDays, label: "active days" },
+  ]
+  const itemW = W / items.length
+%>
+<g class="plugin-streaks" data-height="<%= height %>">
+  <%- h.head({ icon: "zap", title: "Streaks", metric: `${data.activeDays} active days`, right: R }) %>
+  <g class="streak-list">
+    <% items.forEach((item, index) => { const cx = L + itemW * (index + 0.5) %>
+      <%- h.text(item.value, { x: cx, y: top + 22, size: 18, weight: 600, tone: "accent", anchor: "middle", cls: "cm-num" }) %>
+      <%- h.text(item.label, { x: cx, y: top + 37, size: 10, tone: "muted", anchor: "middle" }) %>
+    <% }) %>
+  </g>
+</g>

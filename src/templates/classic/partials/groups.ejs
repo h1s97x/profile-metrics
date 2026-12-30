@@ -1,21 +1,22 @@
-<section class="plugin-groups" style="height:<%= height %>px;padding:<%= 8 %>px">
-  <div class="groups-head">
-    <span class="groups-title"><%- include("../icons.ejs", { name: "users" }) %>Groups</span>
-    <span class="groups-subtitle"><%= data.total %> groups</span>
-  </div>
-
-  <% if (data.groups.length) { %>
-    <ul class="groups-list">
-      <% for (const group of data.groups) { %>
-        <li class="groups-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
-          <i class="groups-dot"></i>
-          <span class="groups-name"><%= group.name %></span>
-          <span class="groups-slug"><%= group.slug %></span>
-          <% if (group.repos) { %><span class="groups-repos"><%= group.repos %> repos</span><% } %>
-        </li>
-      <% } %>
-    </ul>
+<%
+  /* 组织/团队列表：圆点 + 名称 + slug + 仓库数。 */
+  const L = 8
+  const R = innerWidth - 8
+  const nameX = L + 14
+  const reposW = 46
+  const slugRight = R - reposW - 8
+%>
+<g class="plugin-groups" data-height="<%= height %>">
+  <%- h.head({ icon: "users", title: "Groups", metric: `${data.total} groups`, right: R }) %>
+  <% if (data.groups && data.groups.length) { %>
+    <% data.groups.forEach((group, index) => { const center = h.rowCenter(index); const baseline = h.rowBaseline(index, 11) %>
+      <%- h.circle(L + 4, center, 4, { fill: "accent" }) %>
+      <% const slug = h.fitText(group.slug || "", 90, 10); const slugW = slug ? h.textWidth(slug, 10) : 0 %>
+      <%- h.text(h.fitText(group.name, (slug ? slugRight - slugW - 8 : slugRight) - 8 - nameX, 11), { x: nameX, y: baseline, size: 11, tone: "fg" }) %>
+      <% if (slug) { %><%- h.text(slug, { x: slugRight, y: h.rowBaseline(index, 10), size: 10, tone: "muted", anchor: "end" }) %><% } %>
+      <% if (group.repos) { %><%- h.text(`${group.repos} repos`, { x: R, y: h.rowBaseline(index, 10), size: 10, tone: "muted", anchor: "end", cls: "cm-num" }) %><% } %>
+    <% }) %>
   <% } else { %>
-    <div class="groups-empty" style="height:<%= 20 %>px"><%= data.total %> groups</div>
+    <%- h.text(`${data.total} groups`, { x: L, y: h.mid(32, 20, 11), size: 11, tone: "muted" }) %>
   <% } %>
-</section>
+</g>

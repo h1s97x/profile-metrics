@@ -1,15 +1,21 @@
-<section class="plugin-score" style="height:<%= height %>px;padding:<%= 8 %>px">
-  <div class="score-head">
-    <span class="score-title"><%- include("../icons.ejs", { name: "trending" }) %>Activity score</span>
-    <span class="score-subtitle"><%= data.total %> · avg <%= data.average %>/day · peak <%= data.peak %></span>
-  </div>
-
-  <div class="score-chart">
-    <% for (const month of data.months) { %>
-      <span class="score-col">
-        <span class="score-bar"><i style="height:<%= month.percent.toFixed(2) %>%"></i></span>
-        <span class="score-label"><%= month.label %></span>
-      </span>
-    <% } %>
-  </div>
-</section>
+<%
+  /* 活跃分：按月柱状图，正文 56（与 habits 同一套几何）。 */
+  const L = 8
+  const R = innerWidth - 8
+  const W = R - L
+  const top = 32
+  const barH = 40
+  const gap = 4
+  const months = data.months || []
+  const colW = months.length ? (W - (months.length - 1) * gap) / months.length : 0
+%>
+<g class="plugin-score" data-height="<%= height %>">
+  <%- h.head({ icon: "trending", title: "Activity score", metric: `${data.total} · avg ${data.average}/day · peak ${data.peak}`, right: R }) %>
+  <g class="score-chart">
+    <% months.forEach((month, index) => { const x = L + index * (colW + gap); const cx = x + colW / 2; const percent = Math.max(0, Math.min(100, month.percent)); const fillH = percent > 0 ? Math.max(1, barH * percent / 100) : 0 %>
+      <%- h.rect({ x, y: top, width: colW, height: barH, rx: 3, fill: "track" }) %>
+      <%- h.rect({ x, y: top + barH - fillH, width: colW, height: fillH, rx: 3, fill: "accent" }) %>
+      <%- h.text(month.label, { x: cx, y: h.mid(top + barH + 2, 12, 8), size: 8, tone: "muted", anchor: "middle" }) %>
+    <% }) %>
+  </g>
+</g>

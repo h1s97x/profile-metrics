@@ -1,33 +1,52 @@
-<section class="plugin-base" style="height:<%= height %>px;padding:<%= 8 %>px">
-  <% if (data.showAvatar) { %>
-    <div class="base-head">
-      <img class="base-avatar" src="<%= data.avatar %>" alt="<%= data.login %>" width="96" height="96" />
-      <div class="base-id">
-        <h1 class="base-name">
-          <%= data.name %>
-          <% if (data.verified) { %><span class="base-badge">verified</span><% } %>
-        </h1>
-        <div class="base-login">@<%= data.login %></div>
-        <% if (data.bio) { %><p class="base-bio"><%= data.bio %></p><% } %>
-        <% if (data.meta) { %><div class="base-meta"><%= data.meta %><% if (data.joined) { %> · joined <%= data.joined %><% } %></div><% } %>
-      </div>
-    </div>
+<%
+  /* 身份区 + 统计条。
+     头像从 96px 缩到 64px（区块高度仍是插件声明的 104，向上/下留白更透气）；
+     没有可用头像时画主色圆 + 首字母 monogram，不再回落到灰色人形占位图。 */
+  const L = 8
+  const R = innerWidth - 8
+  const W = R - L
+  const TOP = 8
+  const showAvatar = !!data.showAvatar
+  const showStats = !!data.showStats
+  const statsH = showStats ? 60 : 0
+  const blockH = Number(data.identityHeight) || Math.max(0, height - 16 - statsH)
+  const hasAvatar = showAvatar && !!data.avatar && data.avatar !== h.PLACEHOLDER_AVATAR
+  const avatarSize = 64
+  const textX = hasAvatar ? L + avatarSize + 14 : L
+  const textW = R - textX
+  const verified = !!data.verified
+  const meta = [data.meta, data.joined ? "joined " + data.joined : ""].filter(Boolean).join(" · ")
+  const lines = [
+    { text: data.name || data.login || "", size: 20, weight: 700, tone: "fg", maxLines: 1, width: verified ? textW - 58 : textW, badge: verified ? "verified" : "" },
+    { text: "@" + (data.login || ""), size: 12, tone: "muted", maxLines: 1 },
+  ]
+  if (data.bio) lines.push({ text: data.bio, size: 11.5, tone: "fg", maxLines: 2 })
+  if (meta) lines.push({ text: meta, size: 10.5, tone: "muted", maxLines: 1 })
+%>
+<g class="plugin-base" data-height="<%= height %>">
+  <% if (showAvatar) { %>
+    <% if (hasAvatar) { %>
+      <defs><clipPath id="cm-avatar"><circle cx="<%= h.num(L + avatarSize / 2) %>" cy="<%= h.num(TOP + blockH / 2) %>" r="<%= avatarSize / 2 - 1 %>" /></clipPath></defs>
+      <image class="base-avatar" href="<%= data.avatar %>" xlink:href="<%= data.avatar %>" x="<%= L %>" y="<%= h.num(TOP + (blockH - avatarSize) / 2) %>" width="<%= avatarSize %>" height="<%= avatarSize %>" preserveAspectRatio="xMidYMid slice" clip-path="url(#cm-avatar)" />
+      <%- h.circle(L + avatarSize / 2, TOP + blockH / 2, avatarSize / 2 - 0.75, { fill: "none", stroke: "accent", strokeWidth: 1.5 }) %>
+    <% } else { %>
+      <%- h.circle(L + avatarSize / 2, TOP + blockH / 2, avatarSize / 2, { fill: "accent", cls: "base-monogram" }) %>
+      <%- h.text(h.initials(data.name, data.login), { x: L + avatarSize / 2, y: h.mid(TOP + (blockH - avatarSize) / 2, avatarSize, 24), size: 24, weight: 700, tone: "accent-fg", anchor: "middle", cls: "base-monogram-text" }) %>
+    <% } %>
+    <g class="base-id"><%- h.stackLines(lines, { x: textX, top: TOP, height: blockH, width: textW }) %></g>
   <% } else { %>
-    <div class="base-identity" style="height:<%= data.identityHeight %>px">
-      <div class="base-name">
-        <%= data.name %>
-        <% if (data.verified) { %><span class="base-badge">verified</span><% } %>
-      </div>
-      <div class="base-login">@<%= data.login %></div>
-      <% if (data.bio) { %><div class="base-bio"><%= data.bio %></div><% } %>
-      <% if (data.meta) { %><div class="base-meta"><%= data.meta %><% if (data.joined) { %> · joined <%= data.joined %><% } %></div><% } %>
-    </div>
+    <g class="base-identity"><%- h.stackLines(lines, { x: L, top: TOP, height: blockH, width: W }) %></g>
   <% } %>
-  <% if (data.showStats) { %>
-    <ul class="base-stats">
-      <% for (const stat of data.stats) { %>
-        <li><b><%= stat.value %></b><span><%= stat.label %></span></li>
-      <% } %>
-    </ul>
+  <% if (showStats) { %>
+    <% const statsTop = TOP + blockH + 8 %>
+    <% const items = data.stats || [] %>
+    <% const itemW = W / Math.max(1, items.length) %>
+    <g class="base-stats">
+      <%- h.line(L, statsTop, R, statsTop, { stroke: "border", strokeWidth: 1 }) %>
+      <% items.forEach((stat, index) => { const cx = L + itemW * (index + 0.5) %>
+        <%- h.text(stat.value, { x: cx, y: statsTop + 21, size: 15, weight: 700, tone: "accent", anchor: "middle", cls: "cm-num" }) %>
+        <%- h.text(h.fitText(stat.label, itemW - 4, 9.5), { x: cx, y: statsTop + 36, size: 9.5, tone: "muted", anchor: "middle" }) %>
+      <% }) %>
+    </g>
   <% } %>
-</section>
+</g>

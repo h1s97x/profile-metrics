@@ -1,19 +1,20 @@
-<section class="plugin-contributions" style="height:<%= height %>px;padding:<%= 8 %>px">
-  <div class="contrib-head">
-    <span class="contrib-title"><%- include("../icons.ejs", { name: "activity" }) %>Contributions · <%= data.year %></span>
-    <span class="contrib-subtitle"><%= data.activeDays %> active days</span>
-  </div>
-
-  <ul class="contrib-list">
-    <% for (const item of data.items) { %>
-      <li class="contrib-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
-        <i class="contrib-dot" style="background:<%= item.color %>"></i>
-        <span class="contrib-name"><%= item.label %></span>
-        <span class="contrib-bar">
-          <i style="width:<%= item.percent.toFixed(2) %>%;background:<%= item.color %>"></i>
-        </span>
-        <span class="contrib-value"><%= item.display %></span>
-      </li>
-    <% } %>
-  </ul>
-</section>
+<%
+  /* 年度贡献（按语言/维度分组）：圆点 + 名称 + 进度条 + 数值。
+     行高 22 + 间距 2，节距 24，与插件声明高度（16 + 24 + n*24）一致。 */
+  const L = 8
+  const R = innerWidth - 8
+  const nameW = 84
+  const valueW = 44
+  const barX = L + 14 + nameW + 8
+  const barW = Math.max(0, R - valueW - 8 - barX)
+%>
+<g class="plugin-contributions" data-height="<%= height %>">
+  <%- h.head({ icon: "activity", title: `Contributions · ${data.year}`, metric: `${data.activeDays} active days`, right: R }) %>
+  <% (data.items || []).forEach((item, index) => { const center = h.rowCenter(index); const fillW = barW * Math.max(0, Math.min(100, item.percent)) / 100 %>
+    <%- h.circle(L + 4, center, 4, { fill: item.color }) %>
+    <%- h.text(h.fitText(item.label, nameW, 11), { x: L + 14, y: h.rowBaseline(index, 11), size: 11, tone: "fg" }) %>
+    <%- h.rect({ x: barX, y: center - 3, width: barW, height: 6, rx: 3, fill: "track" }) %>
+    <%- h.rect({ x: barX, y: center - 3, width: fillW > 0 ? Math.max(2, fillW) : 0, height: 6, rx: 3, fill: item.color }) %>
+    <%- h.text(item.display, { x: R, y: h.rowBaseline(index, 10), size: 10, tone: "muted", anchor: "end", cls: "cm-num" }) %>
+  <% }) %>
+</g>

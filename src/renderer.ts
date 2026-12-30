@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url"
 import ejs from "ejs"
 
 import type { LayoutSpec, RenderTarget, Section } from "./types.ts"
+import { applyTokens, cssTokens, resolvePalette } from "./palette.ts"
+import * as svg from "./svg.ts"
 
 export const TEMPLATES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "templates")
 
@@ -43,6 +45,10 @@ export interface RenderSvgOptions {
   warnings?: string[]
   padding?: number
   gap?: number
+  /** 主题预设：github / tokyonight / gruvbox / radical / transparent */
+  preset?: string
+  /** 自定义主色（#rgb / #rrggbb），覆盖预设强调色并按它推导日历色阶 */
+  accent?: string
   /**
    * 画布最小高度。多卡片并排时用它把矮的卡片补到与最高的齐平 ——
    * 高度不够就在底部留白，内容保持顶对齐。
@@ -97,39 +103,51 @@ export async function renderSvg({
   warnings = [],
   padding = LAYOUT.padding.default,
   gap = LAYOUT.gap.default,
+  preset = "github",
+  accent,
   minHeight = 0,
 }: RenderSvgOptions): Promise<{ svg: string; height: number }> {
   const dir = path.join(TEMPLATES_DIR, template)
-  const style = await fs.readFile(path.join(dir, "style.css"), "utf8")
+  const rawStyle = await fs.readFile(path.join(dir, "style.css"), "utf8")
+
+  // 配色由调色板决定：style.css 里的 {{token}} 按预设 × 深浅替换。
+  // 没有占位符的模板（terminal）原样不变。
+  const palette = resolvePalette({ preset, theme, accent })
+  const style = applyTokens(rawStyle, cssTokens(palette))
 
   const height = Math.max(
     canvasHeight({ sections, warnings, footer, padding, gap }),
     Math.ceil(minHeight),
   )
-  const background = theme === "dark" ? "#0d1117" : "#ffffff"
 
-  const svg = await ejs.renderFile(path.join(dir, "image.svg.ejs"), {
+  const rendered = await ejs.renderFile(path.join(dir, "image.svg.ejs"), {
     width,
     height,
     style,
     sections,
     theme,
     footer,
-    background,
+    background: palette.background,
+    palette,
     warnings,
     warningsHeight: warningsHeight(warnings),
     padding,
     gap,
+    innerWidth: width - padding * 2,
+    h: svg,
     username: sections[0]?.data?.login ?? "",
   }, { async: false })
 
-  return { svg, height }
+  return { svg: rendered, height }
 }
 
 export interface RenderPartialOptions<TData = any> {
   template: string
   plugin: RenderTarget<TData>
   data: TData
+  /** 画布宽度与内边距：纯 SVG 片段要按可用宽度算截断与右对齐 */
+  width?: number
+  padding?: number
 }
 
 /**
@@ -143,13 +161,16 @@ export async function renderPartial<TData>({
   template,
   plugin,
   data,
+  width = DEFAULT_WIDTH,
+  padding = LAYOUT.padding.default,
 }: RenderPartialOptions<TData>): Promise<Section<TData> & { name: string; data: TData }> {
   const file = path.join(TEMPLATES_DIR, template, "partials", `${plugin.name}.ejs`)
   const height = Number(plugin.height(data)) || 0
+  const innerWidth = width - padding * 2
 
   let html: string
   try {
-    html = await ejs.renderFile(file, { data, height, plugin }, { async: false })
+    html = await ejs.renderFile(file, { data, height, plugin, width, padding, innerWidth, h: svg }, { async: false })
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new Error(`模板 "${template}" 未提供 ${plugin.name} 的渲染片段（缺少 partials/${plugin.name}.ejs）`)

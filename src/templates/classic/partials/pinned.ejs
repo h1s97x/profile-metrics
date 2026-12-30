@@ -1,32 +1,33 @@
-<section class="plugin-pinned" style="height:<%= height %>px;padding:<%= 8 %>px">
-  <div class="pinned-head">
-    <span class="pinned-title"><%- include("../icons.ejs", { name: "bookmark" }) %>Pinned</span>
-    <span class="pinned-subtitle"><%= data.total %> repositories</span>
-  </div>
-
-  <% if (data.repos.length) { %>
-    <ul class="pinned-list">
-      <% for (const repo of data.repos) { %>
-        <li class="pinned-row" style="height:<%= data.rowHeight %>px;margin-bottom:<%= 6 %>px">
-          <i class="pinned-dot" style="background:<%= repo.color %>"></i>
-          <div class="pinned-body">
-            <div class="pinned-title-row">
-              <span class="pinned-name"><%= repo.name %></span>
-              <% if (repo.language) { %><span class="pinned-lang"><%= repo.language %></span><% } %>
-              <% if (repo.license) { %><span class="pinned-license"><%= repo.license %></span><% } %>
-            </div>
-            <% if (data.description) { %>
-              <div class="pinned-desc"><%= repo.description %></div>
-            <% } %>
-          </div>
-          <span class="pinned-stats">
-            <span class="pinned-stat">★ <%= repo.stars %></span>
-            <span class="pinned-stat">⑂ <%= repo.forks %></span>
-          </span>
-        </li>
+<%
+  /* 置顶仓库：有描述时行高 34（两行），无描述 18，行距 6。 */
+  const L = 8
+  const R = innerWidth - 8
+  const nameX = L + 14
+  const statsRight = R
+  const statsW = 96
+  const rowH = Number(data.rowHeight) || 18
+  const withDesc = !!data.description
+%>
+<g class="plugin-pinned" data-height="<%= height %>">
+  <%- h.head({ icon: "bookmark", title: "Pinned", metric: `${data.total} repositories`, right: R }) %>
+  <% if (data.repos && data.repos.length) { %>
+    <% data.repos.forEach((repo, index) => { const top = 32 + index * (rowH + 6); const nameBase = withDesc ? top + 13 : h.mid(top, rowH, 12); const statsBase = withDesc ? top + 13 : h.mid(top, rowH, 10); const nameMax = statsRight - statsW - 8 - nameX; const name = h.fitText(repo.name, nameMax - 44, 12); const nameW = h.textWidth(name, 12) %>
+      <%- h.circle(L + 4, top + (withDesc ? 9 : rowH / 2), 4, { fill: repo.color }) %>
+      <%- h.text(name, { x: nameX, y: nameBase, size: 12, weight: 600, tone: "accent" }) %>
+      <% let pillX = nameX + nameW + 6 %>
+      <% if (repo.language) { const r = h.pill(h.fitText(repo.language, 64, 9), { x: pillX, y: nameBase - 10, tone: "muted" }); pillX += r.width + 4 %>
+        <%- r.svg %>
       <% } %>
-    </ul>
+      <% if (repo.license && pillX < statsRight - statsW - 20) { const r = h.pill(h.fitText(repo.license, 60, 9), { x: pillX, y: nameBase - 10, tone: "muted" }); pillX += r.width + 4 %>
+        <%- r.svg %>
+      <% } %>
+      <%- h.text(`★ ${repo.stars}`, { x: statsRight, y: statsBase, size: 10, tone: "muted", anchor: "end", cls: "cm-num" }) %>
+      <%- h.text(`⑂ ${repo.forks}`, { x: statsRight - 50, y: statsBase, size: 10, tone: "muted", anchor: "end", cls: "cm-num" }) %>
+      <% if (withDesc) { %>
+        <%- h.text(h.fitText(repo.description, R - nameX, 10), { x: nameX, y: top + 28, size: 10, tone: "muted" }) %>
+      <% } %>
+    <% }) %>
   <% } else { %>
-    <div class="pinned-empty" style="height:<%= 20 %>px">No pinned repositories</div>
+    <%- h.text("No pinned repositories", { x: L, y: h.mid(32, 20, 11), size: 11, tone: "muted" }) %>
   <% } %>
-</section>
+</g>

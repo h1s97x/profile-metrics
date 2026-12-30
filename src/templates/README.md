@@ -14,7 +14,7 @@ src/templates/<name>/
 
 | 模板 | 风格 | 文档 |
 | --- | --- | --- |
-| `classic` | 单列纵向，类 GitHub 卡片，light / dark 双主题 | [→](./classic/README.md) |
+| `classic` | 单列纵向，类 GitHub 卡片，纯 SVG 图元（无 foreignObject），5 套预设 × light / dark 双版 | [→](./classic/README.md) |
 | `terminal` | 等宽字体 + `$` 提示符，命令行输出风格 | [→](./terminal/README.md) |
 
 ## 高度由插件决定，模板改不了
