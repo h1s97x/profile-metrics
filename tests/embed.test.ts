@@ -40,6 +40,21 @@ describe("buildEmbed", () => {
     assert.equal(embed, '[<img width="390" src="cnb-metrics/only.svg">](#)')
   })
 
+  test("给了深色源时每张卡包进 <picture>，浅色作 <img>、深色作 source", () => {
+    const themed = cards("general", "repos").map(card => ({ ...card, darkSrc: card.src.replace(".svg", "-dark.svg") }))
+    const embed = buildEmbed(themed, { width: 390 })
+    assert.equal(embed, [
+      "<picture>",
+      '  <source media="(prefers-color-scheme: dark)" srcset="cnb-metrics/general-dark.svg">',
+      '  <img align="left" width="390" src="cnb-metrics/general.svg">',
+      "</picture>",
+      "<picture>",
+      '  <source media="(prefers-color-scheme: dark)" srcset="cnb-metrics/repos-dark.svg">',
+      '  <img align="right" width="390" src="cnb-metrics/repos.svg">',
+      "</picture>",
+    ].join("\n"))
+  })
+
   test("没有卡片时返回空串", () => {
     assert.equal(buildEmbed([], { width: 390 }), "")
   })

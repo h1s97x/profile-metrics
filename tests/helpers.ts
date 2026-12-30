@@ -22,11 +22,12 @@ export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."
 export const CLI = path.join(ROOT, "src", "index.ts")
 
 /** config.ts 会读这些环境变量，测试前需清干净，避免宿主环境污染 */
-const CNB_ENV_KEYS = ["CNB_BUILD_USER", "CNB_REPO_SLUG", "CNB_TOKEN", "CNB_API_ENDPOINT"]
+const CNB_ENV_KEYS = ["CNB_BUILD_USER", "CNB_REPO_SLUG", "CNB_TOKEN", "CNB_API_ENDPOINT", "CNB_BRANCH"]
 const PLUGIN_ENV_KEYS = [
   "PLUGIN_USERNAME", "PLUGIN_TOKEN", "PLUGIN_TEMPLATE", "PLUGIN_PLUGINS",
   "PLUGIN_OUTPUT", "PLUGIN_THEME", "PLUGIN_WIDTH", "PLUGIN_MOCK", "PLUGIN_TIMEOUT",
   "PLUGIN_CARDS", "PLUGIN_OUTPUT_DIR", "PLUGIN_ALIGN_HEIGHT", "PLUGIN_PADDING", "PLUGIN_GAP",
+  "PLUGIN_PRESET", "PLUGIN_ACCENT", "PLUGIN_THEMES", "PLUGIN_RAW_BASE",
 ]
 
 /** 生成一份「清空的 config 环境变量 + 指定覆盖值」 */

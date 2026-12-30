@@ -86,11 +86,53 @@ function loadCards(): Card[] {
   })
 }
 
+const THEMES = ["light", "dark"]
+
+/**
+ * 主题列表：`themes: light,dark` 一次产出深浅两版（README 用 <picture> 自动切）；
+ * 不写 `themes` 时只产出 `theme` 指定的那一版（向后兼容）。
+ */
+function loadThemes(fallback: string): string[] {
+  const wanted = array("PLUGIN_THEMES")
+  if (!wanted.length) return [fallback]
+  const list = [...new Set(wanted.map(item => item.toLowerCase()))]
+  for (const item of list) {
+    if (!THEMES.includes(item)) {
+      throw new Error(`themes 里有不支持的主题 "${item}"（可用: ${THEMES.join(", ")}）`)
+    }
+  }
+  return list
+}
+
+/**
+ * 成品卡片所在目录的对外 raw 地址前缀（含结尾斜杠）。
+ * CNB 的 README 渲染只把 <img src> 改写成绝对地址，<source srcset> 原样保留，
+ * 所以 <picture> 的深色源必须自己拼绝对地址（前缀 + 卡片的文件名）。
+ * 默认由 CNB_API_ENDPOINT（api.cnb.cool → cnb.cool）+ CNB_REPO_SLUG + 分支 + 输出目录推出；
+ * 如果流水线会把成品挪到别的目录（如 assets/），用 PLUGIN_RAW_BASE 指过去。
+ * 本地没有仓库上下文时回落为空串，此时不生成 <picture>。
+ */
+function rawBase(outputDir: string): string {
+  const explicit = string("PLUGIN_RAW_BASE")
+  if (explicit) return explicit.endsWith("/") ? explicit : `${explicit}/`
+  const endpoint = process.env.CNB_API_ENDPOINT || "https://api.cnb.cool"
+  const host = endpoint.replace(/^https?:\/\//, "").replace(/^api\./, "").replace(/\/.*$/, "")
+  const slug = process.env.CNB_REPO_SLUG || ""
+  if (!host || !slug) return ""
+  const branch = process.env.CNB_BRANCH || "main"
+  // 输出目录可能是绝对路径（本地调试），那种情况不带目录，只拼文件名
+  const dir = outputDir.replace(/\\/g, "/").replace(/^\.?\//, "").replace(/^\/+/, "").replace(/\/+$/, "")
+  const middle = dir && !/^[A-Za-z]:\//.test(dir) ? `${dir}/` : ""
+  return `https://${host}/${slug}/-/git/raw/${branch}/${middle}`
+}
+
 export function loadConfig(): Config {
   const username = string("PLUGIN_USERNAME")
     || process.env.CNB_BUILD_USER
     || process.env.CNB_REPO_SLUG?.split("/")[0]
     || ""
+  const theme = string("PLUGIN_THEME", "light")!
+  const outputDir = string("PLUGIN_OUTPUT_DIR", "cnb-metrics")!
 
   return {
     username,
@@ -103,10 +145,14 @@ export function loadConfig(): Config {
     cards: loadCards(),
     output: string("PLUGIN_OUTPUT", "cnb-metrics.svg")!,
     // 多卡片模式写入该目录，每张卡一个 <卡片名>.svg
-    outputDir: string("PLUGIN_OUTPUT_DIR", "cnb-metrics")!,
+    outputDir,
     // 并排的卡片高度不齐会让拼图参差，默认取最大值补白
     alignHeight: boolean("PLUGIN_ALIGN_HEIGHT", true),
-    theme: string("PLUGIN_THEME", "light")!,
+    theme,
+    preset: string("PLUGIN_PRESET", "github")!,
+    accent: string("PLUGIN_ACCENT", "")!,
+    themes: loadThemes(theme),
+    rawBase: rawBase(outputDir),
     width: number("PLUGIN_WIDTH", DEFAULT_WIDTH)!,
     // 画布布局。此前写死在渲染器里，卡片调宽后内边距却固定，比例会失衡。
     // 取值范围与默认值由 renderer.ts 导出，配置与渲染共用同一份常量。

@@ -176,7 +176,13 @@ async function main(): Promise<void> {
       }
 
       try {
-        sections.push(await renderPartial({ template: config.template, plugin, data: result.value }))
+        sections.push(await renderPartial({
+          template: config.template,
+          plugin,
+          data: result.value,
+          width: config.width,
+          padding: config.padding,
+        }))
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         console.error(`[cnb-metrics] 插件 ${plugin.name} 渲染失败: ${message}`)
@@ -214,28 +220,41 @@ async function main(): Promise<void> {
   }
 
   const multi = config.cards.length > 0
-  const outputs: Array<{ name: string; file: string; height: number }> = []
+  const themes = config.themes.length ? config.themes : [config.theme]
+  const themed = themes.length > 1
+  const outputs: Array<{ name: string; theme: string; file: string; height: number }> = []
+
+  // 单主题沿用旧文件名（<卡片名>.svg / output）；多主题时每版加 -<主题> 后缀
+  const fileFor = (cardName: string, theme: string): string => {
+    if (multi) return `${config.outputDir}/${cardName}${themed ? `-${theme}` : ""}.svg`
+    if (!themed) return config.output
+    return config.output.replace(/\.svg$/i, "") + `-${theme}.svg`
+  }
 
   for (const [index, item] of rendered.entries()) {
-    const relative = multi ? `${config.outputDir}/${item.card.name}.svg` : config.output
-    const output = path.resolve(process.cwd(), relative)
-    await fs.mkdir(path.dirname(output), { recursive: true })
+    for (const theme of themes) {
+      const relative = fileFor(item.card.name, theme)
+      const output = path.resolve(process.cwd(), relative)
+      await fs.mkdir(path.dirname(output), { recursive: true })
 
-    const { svg, height } = await renderSvg({
-      template: config.template,
-      sections: item.sections,
-      width: config.width,
-      theme: config.theme,
-      footer: index === lastIndex ? footer : "",
-      warnings: item.warnings,
-      padding: config.padding,
-      gap: config.gap,
-      minHeight,
-    })
+      const { svg, height } = await renderSvg({
+        template: config.template,
+        sections: item.sections,
+        width: config.width,
+        theme,
+        preset: config.preset,
+        accent: config.accent || undefined,
+        footer: index === lastIndex ? footer : "",
+        warnings: item.warnings,
+        padding: config.padding,
+        gap: config.gap,
+        minHeight,
+      })
 
-    await fs.writeFile(output, svg, "utf8")
-    outputs.push({ name: item.card.name, file: relative, height })
-    console.log(`[cnb-metrics] 已生成 ${relative} (${config.width}x${height}, ${item.sections.length} 个插件)`)
+      await fs.writeFile(output, svg, "utf8")
+      outputs.push({ name: item.card.name, theme, file: relative, height })
+      console.log(`[cnb-metrics] 已生成 ${relative} (${config.width}x${height}, ${item.sections.length} 个插件, ${config.preset}/${theme}${config.accent ? `, accent ${config.accent}` : ""})`)
+    }
   }
 
   // 拼图所需的两件东西：行间占位图 + 可直接粘进 README 的片段
@@ -244,26 +263,48 @@ async function main(): Promise<void> {
     await fs.mkdir(dir, { recursive: true })
     await fs.writeFile(path.join(dir, "placeholder.svg"), PLACEHOLDER_SVG, "utf8")
 
-    const src = (file: string) => [config.outputDir, file].join("/")
-    const embed = buildEmbed(
-      outputs.map(item => ({ name: item.name, src: src(`${item.name}.svg`) })),
-      { width: config.width, placeholder: src("placeholder.svg") },
-    )
+    const byName = new Map<string, Map<string, string>>()
+    for (const item of outputs) {
+      if (!byName.has(item.name)) byName.set(item.name, new Map())
+      byName.get(item.name)!.set(item.theme, item.file)
+    }
+    // 深浅两版都在时，<picture> 用浅色版做 <img>、深色版做 <source>。
+    // CNB 不改写 <source srcset>，深色源必须是绝对 raw 地址；推算不出前缀就不写 <picture>。
+    const lightTheme = themes.includes("light") ? "light" : themes[0]
+    const hasDark = themes.includes("dark") && lightTheme !== "dark"
+    if (themed && hasDark && !config.rawBase) {
+      console.warn("[cnb-metrics] 已产出深色版但无法推算仓库 raw 地址前缀，embed.md 只保留浅色 <img>："
+        + "请设置 PLUGIN_RAW_BASE（如 https://cnb.cool/<owner>/<repo>/-/git/raw/main/）")
+    }
+    const cards = rendered.map(item => {
+      const files = byName.get(item.card.name)!
+      const src = files.get(lightTheme) ?? files.get(themes[0])!
+      const darkFile = hasDark ? files.get("dark") : undefined
+      return {
+        name: item.card.name,
+        src,
+        // rawBase 指向成品最终所在目录，深色源只拼文件名
+        darkSrc: darkFile && config.rawBase ? config.rawBase + path.posix.basename(darkFile.replace(/\\/g, "/")) : undefined,
+      }
+    })
+    const embed = buildEmbed(cards, { width: config.width, placeholder: `${config.outputDir}/placeholder.svg` })
+    const embedPath = [config.outputDir, "embed.md"].join("/")
     await fs.writeFile(path.join(dir, "embed.md"), `<!-- 由 cnb-metrics 生成：整段粘进 README 即可 -->\n${embed}\n`, "utf8")
-    console.log(`[cnb-metrics] 拼图片段: ${src("embed.md")}`)
+    console.log(`[cnb-metrics] 拼图片段: ${embedPath}`)
   }
 
   reportUsage(api)
 
   // 供流水线 exports 导出。多卡片时 svg_path 指向第一张（向后兼容），
-  // svg_paths 是全部路径，另有每张卡的 svg_path_<卡片名>
+  // svg_paths 是全部路径，另有每张卡的 svg_path_<卡片名>（多主题时为 <卡片名>_<主题>）
   const first = outputs[0]
   console.log(`##[set-output svg_path=${first.file}]`)
   console.log(`##[set-output svg_paths=${outputs.map(item => item.file).join(",")}]`)
   console.log(`##[set-output svg_width=${config.width}]`)
   console.log(`##[set-output svg_height=${first.height}]`)
   for (const item of outputs) {
-    console.log(`##[set-output svg_path_${normalize(item.name).toLowerCase()}=${item.file}]`)
+    const base = `svg_path_${normalize(item.name).toLowerCase()}`
+    console.log(`##[set-output ${themed ? `${base}_${item.theme}` : base}=${item.file}]`)
   }
 }
 

@@ -36,7 +36,7 @@ describe("CLI：成功路径", () => {
     }
     // 插件失败才出现告警块；CI 的冒烟测试也依赖这一点
     // 只匹配标签：style.css 里也有 .plugin-warnings 选择器
-    assert.ok(!svg.includes('<section class="plugin-warnings"'))
+    assert.ok(!svg.includes('<g class="plugin-warnings"'))
 
     const outputs = parseSetOutput(stdout)
     // 单卡片模式：svg_path 与每张卡的 svg_path_<卡片名> 指向同一份产物
@@ -121,7 +121,7 @@ describe("CLI：插件失败隔离", () => {
 
     assert.equal(code, 0)
     const svg = fs.readFileSync(output, "utf8")
-    assert.ok(svg.includes('<section class="plugin-warnings"'))
+    assert.ok(svg.includes('<g class="plugin-warnings"'))
     assert.ok(svg.includes('class="plugin-base"'))
     assert.ok(!svg.includes('class="plugin-calendar"'))
     // 失败原因与可用参数都要打印到日志，方便对着改
@@ -204,7 +204,7 @@ describe("CLI：多卡片模式", () => {
     assert.match(stdout, /2 张卡片 · 1 次取数/)
     assert.ok(!fs.existsSync(path.join(dir, "general.svg")), "全部插件失败的卡片不应产出半成品")
     const repos = fs.readFileSync(path.join(dir, "repos.svg"), "utf8")
-    assert.ok(!repos.includes('<section class="plugin-warnings"'))
+    assert.ok(!repos.includes('<g class="plugin-warnings"'))
   })
 
   test("同一插件被多张卡片共用时只取一次数", () => {
@@ -221,5 +221,128 @@ describe("CLI：多卡片模式", () => {
     })
     assert.equal(code, 0)
     assert.match(stdout, /2 张卡片 · 2 次取数/)
+  })
+})
+
+describe("CLI：深浅双版与主题", () => {
+  test("themes=light,dark 时每张卡出两版，embed 用 <picture> 自动切深色", () => {
+    const dir = tempDir().replace(/\\/g, "/")
+    const { code, stdout } = runCli({
+      env: cleanEnv({
+        PLUGIN_USERNAME: "someone",
+        PLUGIN_MOCK: "true",
+        PLUGIN_CARDS: "general,contrib",
+        PLUGIN_CARD_GENERAL_PLUGINS: "base,calendar",
+        PLUGIN_CARD_CONTRIB_PLUGINS: "streaks",
+        PLUGIN_THEMES: "light,dark",
+        PLUGIN_OUTPUT_DIR: dir,
+        PLUGIN_RAW_BASE: "https://cnb.cool/h1s97x/h1s97x/-/git/raw/main/assets",
+      }),
+    })
+
+    assert.equal(code, 0)
+    for (const file of ["general-light.svg", "general-dark.svg", "contrib-light.svg", "contrib-dark.svg"]) {
+      assert.ok(fs.existsSync(path.join(dir, file)), `缺少 ${file}`)
+    }
+    const light = fs.readFileSync(path.join(dir, "general-light.svg"), "utf8")
+    const dark = fs.readFileSync(path.join(dir, "general-dark.svg"), "utf8")
+    assert.match(light, /class="cnb-metrics theme-light preset-github"/)
+    assert.match(dark, /class="cnb-metrics theme-dark preset-github"/)
+    assert.ok(light.includes('fill="#ffffff"'))
+    assert.ok(dark.includes('fill="#0d1117"'))
+    // 同一张卡的深浅两版高度一致，<picture> 切换时不会跳动
+    assert.equal(svgHeight(light), svgHeight(dark))
+
+    const embed = fs.readFileSync(path.join(dir, "embed.md"), "utf8")
+    assert.match(embed, /<picture>/)
+    assert.match(
+      embed,
+      /<source media="\(prefers-color-scheme: dark\)" srcset="https:\/\/cnb\.cool\/h1s97x\/h1s97x\/-\/git\/raw\/main\/assets\/general-dark\.svg">/,
+    )
+    assert.match(embed, /<img align="left" width="390" src="[^"]*general-light\.svg">/)
+
+    const outputs = parseSetOutput(stdout)
+    assert.equal(outputs.svg_path_general_light, `${dir}/general-light.svg`)
+    assert.equal(outputs.svg_path_general_dark, `${dir}/general-dark.svg`)
+    assert.equal(outputs.svg_path_contrib_light, `${dir}/contrib-light.svg`)
+    assert.equal(outputs.svg_path_contrib_dark, `${dir}/contrib-dark.svg`)
+    assert.ok(!("svg_path_general" in outputs), "多主题时不应再输出不带主题的 svg_path_<卡片名>")
+  })
+
+  test("单卡片双主题：文件名加 -<主题> 后缀", () => {
+    const dir = tempDir().replace(/\\/g, "/")
+    const output = `${dir}/card.svg`
+    const { code, stdout } = runCli({
+      env: cleanEnv({
+        PLUGIN_USERNAME: "someone",
+        PLUGIN_MOCK: "true",
+        PLUGIN_PLUGINS: "base",
+        PLUGIN_THEMES: "light,dark",
+        PLUGIN_PRESET: "tokyonight",
+        PLUGIN_OUTPUT: output,
+      }),
+    })
+
+    assert.equal(code, 0)
+    const light = fs.readFileSync(`${dir}/card-light.svg`, "utf8")
+    const dark = fs.readFileSync(`${dir}/card-dark.svg`, "utf8")
+    assert.match(light, /preset-tokyonight/)
+    assert.ok(light.includes('fill="#e1e2e7"'))
+    assert.ok(dark.includes('fill="#1a1b26"'))
+    assert.ok(!fs.existsSync(output), "单主题文件名不应出现")
+    const outputs = parseSetOutput(stdout)
+    assert.equal(outputs.svg_path_card_light, `${dir}/card-light.svg`)
+    assert.equal(outputs.svg_path_card_dark, `${dir}/card-dark.svg`)
+  })
+
+  test("双主题但推算不出 raw 地址前缀时只写浅色 <img> 并告警", () => {
+    const dir = tempDir()
+    const { code, stderr } = runCli({
+      env: cleanEnv({
+        PLUGIN_USERNAME: "someone",
+        PLUGIN_MOCK: "true",
+        PLUGIN_CARDS: "a,b",
+        PLUGIN_CARD_A_PLUGINS: "base",
+        PLUGIN_CARD_B_PLUGINS: "streaks",
+        PLUGIN_THEMES: "light,dark",
+        PLUGIN_OUTPUT_DIR: dir,
+      }),
+    })
+
+    assert.equal(code, 0)
+    assert.match(stderr, /PLUGIN_RAW_BASE/)
+    const embed = fs.readFileSync(path.join(dir, "embed.md"), "utf8")
+    assert.ok(!embed.includes("<picture>"))
+    assert.match(embed, /<img align="left" width="390" src="[^"]*a-light\.svg">/)
+  })
+
+  test("主题列表写错时立即失败", () => {
+    const { code, stderr } = runCli({
+      env: cleanEnv({ PLUGIN_USERNAME: "someone", PLUGIN_MOCK: "true", PLUGIN_THEMES: "light,sepia" }),
+    })
+    assert.equal(code, 1)
+    assert.match(stderr, /themes 里有不支持的主题 "sepia"（可用: light, dark）/)
+  })
+
+  test("自定义 accent 与预设从环境变量透传到 SVG", () => {
+    const output = path.join(tempDir(), "accent.svg")
+    const { code } = runCli({
+      env: cleanEnv({
+        PLUGIN_USERNAME: "someone",
+        PLUGIN_MOCK: "true",
+        PLUGIN_PLUGINS: "base,calendar",
+        PLUGIN_PRESET: "gruvbox",
+        PLUGIN_THEME: "dark",
+        PLUGIN_ACCENT: "#e0357a",
+        PLUGIN_OUTPUT: output,
+      }),
+    })
+
+    assert.equal(code, 0)
+    const svg = fs.readFileSync(output, "utf8")
+    assert.match(svg, /preset-gruvbox/)
+    assert.ok(svg.includes('fill="#282828"'))
+    assert.match(svg, /\.cm-accent \{ fill: #e0357a; \}/)
+    assert.ok(!svg.includes("foreignObject"))
   })
 })

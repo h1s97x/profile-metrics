@@ -4,12 +4,19 @@
  * 上游 metrics 的呈现形态不是「一张长图」，而是多张 ~390px 的独立卡片，
  * 在 README 里用 `align="left"` / `align="right"` 两两并排，行间插一条 1px 占位图。
  * 所以产物里除了 SVG 本身，还要给出能直接粘进 README 的那段标记。
+ *
+ * 一次产出深浅两版时，每张卡包进 `<picture>`：`<source media="(prefers-color-scheme: dark)">`
+ * 指向深色版、`<img>` 指向浅色版，读者系统配色是深色就自动切深色。
+ * 注意：CNB 只改写 `<img src>` 的地址，`<source srcset>` 原样保留，
+ * 因此 darkSrc 必须是绝对地址（由 index.ts 用仓库 raw 地址前缀拼好）。
  */
 
 export interface EmbedCard {
   name: string
-  /** README 中引用的相对路径 */
+  /** README 中引用的图片地址（浅色版；单主题时就是唯一一版） */
   src: string
+  /** 深色版绝对地址；给了就包进 <picture>，不给就只是普通 <img> */
+  darkSrc?: string
 }
 
 export interface EmbedOptions {
@@ -33,10 +40,18 @@ export const PLACEHOLDER_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="1
 export function buildEmbed(cards: EmbedCard[], { width, placeholder }: EmbedOptions): string {
   if (!cards.length) return ""
 
-  const link = (card: EmbedCard, align?: "left" | "right"): string =>
-    align
-      ? `[<img align="${align}" width="${width}" src="${card.src}">](#)`
-      : `[<img width="${width}" src="${card.src}">](#)`
+  const link = (card: EmbedCard, align?: "left" | "right"): string => {
+    const attrs = `${align ? ` align="${align}"` : ""} width="${width}" src="${card.src}"`
+    if (!card.darkSrc) {
+      return align ? `[<img${attrs}>](#)` : `[<img width="${width}" src="${card.src}">](#)`
+    }
+    return [
+      "<picture>",
+      `  <source media="(prefers-color-scheme: dark)" srcset="${card.darkSrc}">`,
+      `  <img${attrs}>`,
+      "</picture>",
+    ].join("\n")
+  }
 
   // 只有一张卡片时不必浮动，按块级元素渲染即可；落单的最后一张仍要 align=left 占住左列
   const single = cards.length === 1

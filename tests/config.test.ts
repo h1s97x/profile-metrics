@@ -21,12 +21,56 @@ describe("loadConfig", () => {
       outputDir: "cnb-metrics",
       alignHeight: true,
       theme: "light",
+      preset: "github",
+      accent: "",
+      // 不写 themes 时只产出一版，沿用 theme
+      themes: ["light"],
+      // 本地/测试环境没有仓库上下文，推不出 raw 地址前缀
+      rawBase: "",
       width: 390,
       padding: LAYOUT.padding.default,
       gap: LAYOUT.gap.default,
       mock: false,
       timeout: 15000,
     })
+  })
+
+  test("themes 接受 light/dark 去重，非法值报错", async () => {
+    assert.deepEqual(
+      await withEnv(cleanEnv({ PLUGIN_THEMES: "light, dark, LIGHT" }), () => loadConfig().themes),
+      ["light", "dark"],
+    )
+    await assert.rejects(
+      () => withEnv(cleanEnv({ PLUGIN_THEMES: "light,sepia" }), () => loadConfig()),
+      /themes 里有不支持的主题 "sepia"（可用: light, dark）/,
+    )
+    // 只写 themes 不写 theme：单主题回落到 theme 的默认值 light
+    assert.deepEqual(await withEnv(cleanEnv({ PLUGIN_THEMES: "dark" }), () => loadConfig().themes), ["dark"])
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_THEME: "dark" }), () => loadConfig().theme), "dark")
+  })
+
+  test("rawBase 由仓库上下文推算，PLUGIN_RAW_BASE 可覆盖", async () => {
+    const env = { CNB_API_ENDPOINT: "https://api.cnb.cool", CNB_REPO_SLUG: "h1s97x/h1s97x", CNB_BRANCH: "main" }
+    assert.equal(
+      await withEnv(cleanEnv(env), () => loadConfig().rawBase),
+      "https://cnb.cool/h1s97x/h1s97x/-/git/raw/main/cnb-metrics/",
+    )
+    // 显式覆盖时补全结尾斜杠（流水线把成品挪到 assets/ 时指过去）
+    assert.equal(
+      await withEnv(cleanEnv({ CNB_REPO_SLUG: "a/b", PLUGIN_RAW_BASE: "https://example.com/raw" }), () => loadConfig().rawBase),
+      "https://example.com/raw/",
+    )
+    // 输出目录是绝对路径时不拼进地址
+    assert.equal(
+      await withEnv(cleanEnv({ ...env, PLUGIN_OUTPUT_DIR: "C:/tmp/out" }), () => loadConfig().rawBase),
+      "https://cnb.cool/h1s97x/h1s97x/-/git/raw/main/",
+    )
+  })
+
+  test("preset 与 accent 原样读入", async () => {
+    const config = await withEnv(cleanEnv({ PLUGIN_PRESET: "tokyonight", PLUGIN_ACCENT: "#ff8800" }), () => loadConfig())
+    assert.equal(config.preset, "tokyonight")
+    assert.equal(config.accent, "#ff8800")
   })
 
   test("padding / gap 在合法区间内生效", async () => {

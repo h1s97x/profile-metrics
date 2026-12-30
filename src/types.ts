@@ -36,6 +36,14 @@ export interface Config {
   /** 同批卡片统一高度（取最大值，短的补白） */
   alignHeight: boolean
   theme: string
+  /** 主题预设：github / tokyonight / gruvbox / radical / transparent */
+  preset: string
+  /** 自定义主色（#rgb/#rrggbb）；空串表示沿用预设强调色 */
+  accent: string
+  /** 要产出的主题模式列表（light / dark），至少一项；多于一项时每张卡产出多份 SVG */
+  themes: string[]
+  /** 成品卡片所在目录的对外 raw 地址前缀（含结尾斜杠），用于 <picture> 的深色源；未知时为空串 */
+  rawBase: string
   width: number
   padding: number
   gap: number
