@@ -493,8 +493,8 @@ export interface StarsData {
 6. 在 `tests/plugins.test.ts` 补用例：取数逻辑、边界（空数据 / 非法参数）、partial 是否存在
 
 > 高度相关的两个注意事项：
-> 1. partial 必须显式声明高度（`style="height:Npx"`），且 N 与 `height(data)` 一致
-> 2. 宽度也要自行把控 —— 可用宽度为 `width - 32`（画布左右内边距各 16）
+> 1. partial 必须显式声明高度（classic 根元素 `data-height="N"`、terminal `style="height:Npx"`），且 N 与 `height(data)` 一致
+> 2. 宽度也要自行把控 —— 可用宽度为 `innerWidth`（默认 `width - 32`，画布左右内边距各 16）
 
 ## 相关文档
 

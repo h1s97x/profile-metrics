@@ -76,7 +76,7 @@ tests/
 | --- | --- |
 | `pinned 插件` | 原样展示不重排、字段整理、`limit`、行高随 `description` 变化、空数据提示行、非法颜色回退、HTML 转义 |
 | `插件注册表` | `registry` 键与 `name` 一致、`available`、`resolve` 保序去重、未知插件报错 |
-| `高度契约` | **逐模板 × 逐插件**比对 `height(data)` 与 partial 里写死的 `style="height:Npx"` |
+| `高度契约` | **逐模板 × 逐插件**比对 `height(data)` 与 partial 根节点声明的高度（classic `data-height="N"` / terminal `style="height:Npx"`） |
 | `base 插件` | 字段整理、`sections` 各组合的高度、重复声明不重复计高、非法项在解析期报错、头像内联开关与失败兜底、缺字段安全默认值、大数字缩写 |
 | `calendar 插件` | 缺失日期补零、`metric=all` 汇总、非法 metric 在解析期失败、空对象不报错、带连字符的 key、格子自适应、`limit` 限制列数 |
 | `stacks 插件` | 加权统计与空语言过滤、占比之和为 100%、超出 `limit` 合并为 Other |
@@ -154,8 +154,8 @@ tests/
 2. **入口用子进程测。** 插件参数靠环境变量注入、结果靠 `##[set-output]` 输出、失败靠退出码表达，
    这些只有真起一个进程才覆盖得到。
 3. **高度契约必须有断言。** 高度不符只会表现为空白或裁切，肉眼看不出来，
-   因此 `tests/plugins.test.ts` 逐插件比对 `height(data)` 与 partial 里写死的
-   `style="height:Npx"`。改布局常量时这里会立刻失败。
+   因此 `tests/plugins.test.ts` 逐插件比对 `height(data)` 与 partial 根节点声明的高度
+   （classic 的 `data-height` / terminal 的 `style="height:Npx"`）。改布局常量时这里会立刻失败。
 
 ---
 

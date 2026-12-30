@@ -13,7 +13,7 @@ main:
           image: docker.cnb.cool/<group>/cnb-metrics:latest
           settings:
             username: h1s97x
-            theme: dark
+            themes: light, dark       # 每张卡各出浅/深两版，README 用 <picture> 自动切
             cards: general, repos, social
             card_general_plugins: base, calendar, contributions
             card_repos_plugins: repositories, stacks, pinned
@@ -96,7 +96,8 @@ main:
   image: docker.cnb.cool/<group>/cnb-metrics:latest
   settings:
     username: h1s97x
-    theme: dark
+    themes: light, dark
+    preset: github
     cards: general, repos, social, habits
     card_general_plugins: base, calendar, contributions
     card_repos_plugins: repositories, stacks, pinned
@@ -115,19 +116,27 @@ main:
     git push
 ```
 
-产物落在 `output_dir`（默认 `cnb-metrics/`）：
+产物落在 `output_dir`（默认 `cnb-metrics/`）；单主题（默认，只配 `theme`）与双版（`themes: light, dark`）分别长这样：
 
 ```
-cnb-metrics/
+cnb-metrics/                              # 单主题
 ├── general.svg        每张卡片一个 SVG
 ├── repos.svg
 ├── social.svg
 ├── habits.svg
 ├── placeholder.svg    行间占位图（清浮动用）
 └── embed.md           可直接粘进 README 的拼图片段
+
+cnb-metrics/                              # themes: light, dark
+├── general-light.svg  / general-dark.svg
+├── repos-light.svg    / repos-dark.svg
+├── social-light.svg   / social-dark.svg
+├── habits-light.svg   / habits-dark.svg
+├── placeholder.svg
+└── embed.md            <picture> 拼图（深色源由 raw_base 拼出）
 ```
 
-把 `embed.md` 的内容整段粘进 README 就是两列拼图：
+把 `embed.md` 的内容整段粘进 README 就是两列拼图。单主题是 `<img>`：
 
 ```html
 [<img align="left" width="390" src="cnb-metrics/general.svg">](#)
@@ -139,12 +148,32 @@ cnb-metrics/
 [<img align="right" width="390" src="cnb-metrics/habits.svg">](#)
 ```
 
+双版用 `<picture>`，深色系统下自动换 `-dark.svg`（同一张卡浅/深几何完全相同，切换不跳动）：
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://cnb.cool/<owner>/<repo>/-/git/raw/main/cnb-metrics/general-dark.svg">
+  <img align="left" width="390" src="cnb-metrics/general-light.svg">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://cnb.cool/<owner>/<repo>/-/git/raw/main/cnb-metrics/repos-dark.svg">
+  <img align="right" width="390" src="cnb-metrics/repos-light.svg">
+</picture>
+
+[<img width="100%" height="1" src="cnb-metrics/placeholder.svg">](#)
+...
+```
+
 约定与可调项：
 
 - **卡片名即文件名**，也是卡片级参数的前缀；只允许字母数字与 `. _ -`，含路径分隔符会直接报错。
 - **等高对齐**：默认把同批卡片补到与最高的一张齐平（`align_height: false` 可关），
   否则并排的两张会一高一低。
 - **页脚只印在最后一张**：每张都带时间戳，拼在一起会重复 N 遍。
+- **`<source srcset>` 只能写绝对地址**：深色源自动按 `CNB_API_ENDPOINT` / `CNB_REPO_SLUG` / `CNB_BRANCH` /
+  `output_dir` 推算成 `https://<host>/<slug>/-/git/raw/<branch>/<output_dir>/<卡片>-dark.svg`；
+  产物最终放到别的目录（如 `assets/`）或推算失败时，用 `raw_base` 显式指定成品目录的 raw 前缀
+  （如 `https://cnb.cool/<owner>/<repo>/-/git/raw/main/assets/`）。拿不到前缀时只输出浅色 `<img>` 并告警，不会瞎拼地址。
 - **取数按「插件 + 参数」去重**：同一插件被多张卡用到时只请求一次。
   注意不同插件常常共用一个接口（`calendar` / `contributions` / `habits` / `score` / `streaks`
   都是 `/users/{u}/calendar`），把它们拆到不同卡片会各拉一遍 ——
@@ -165,7 +194,11 @@ cnb-metrics/
 | `output` | string | `cnb-metrics.svg` | 单卡片模式的输出文件（相对工作区） |
 | `output_dir` | string | `cnb-metrics` | 多卡片模式的输出目录 |
 | `align_height` | bool | `true` | 同批卡片统一高度（取最大值，短的补白） |
-| `theme` | string | `light` | `light` / `dark` |
+| `theme` | string | `light` | `light` / `dark`；不写 `themes` 时只出这一版 |
+| `themes` | 数组 | `[theme]` | 要产出的主题列表（`light,dark`）：多于一项时每张卡各出一版，文件名加 `-<主题>` 后缀，`embed.md` 用 `<picture>` 自动切深色 |
+| `preset` | string | `github` | 主题预设：`github` / `tokyonight` / `gruvbox` / `radical` / `transparent`（`transparent` 不铺底色、不画色带） |
+| `accent` | string | 沿用预设 | 自定义主色 `#rgb` / `#rrggbb`，同时覆盖强调色、主色上的文字色与热力图色阶 |
+| `raw_base` | string | 自动推算 | 成品卡片目录的对外 raw 地址前缀（如 `https://cnb.cool/<owner>/<repo>/-/git/raw/main/assets/`），用于拼 `<picture>` 的绝对深色地址 |
 | `width` | number | `390` | 画布宽度；两列 390×2 正好放进 README 内容区 |
 | `padding` | number | `16` | 画布内边距（0–64） |
 | `gap` | number | `12` | 区块间距（0–48） |
@@ -220,6 +253,7 @@ settings:
 | `svg_path` | 第一张卡片的路径（单卡片模式下同 `output`） |
 | `svg_paths` | 全部卡片路径，逗号分隔 |
 | `svg_path_<卡片名>` | 每张卡片的路径 |
+| `svg_path_<卡片名>_<主题>` | 多主题模式下每张卡每版的路径（如 `svg_path_general_light`），取代不带主题后缀的写法 |
 | `svg_width` | 画布宽度 |
 | `svg_height` | 画布高度（按插件声明高度累加得出；等高对齐时为公共高度） |
 
@@ -327,17 +361,16 @@ export default {
 }
 ```
 
-再建 `src/templates/classic/partials/repositories.ejs`：
+再建 `src/templates/classic/partials/repositories.ejs`（纯 SVG 片段，根节点 `data-height` 声明高度）：
 
 ```ejs
-<section class="plugin-repositories" style="height:<%= height %>px">
-  <% for (const repo of data.repos) { %>
-    <div class="repo-row" style="height:20px">
-      <span class="repo-name"><%= repo.name %></span>
-      <span class="repo-lang"><%= repo.language %></span>
-    </div>
-  <% } %>
-</section>
+<g class="plugin-repositories" data-height="<%= height %>">
+  <%- h.head({ icon: "package", title: "Repositories", metric: `${data.repos.length} repos`, right: innerWidth - 8 }) %>
+  <% data.repos.forEach((repo, i) => { %>
+    <%- h.text(h.fitText(repo.name, 120, 11), { x: 8, y: h.rowBaseline(i, 11), size: 11, tone: "fg" }) %>
+    <%- h.text(repo.language || "", { x: innerWidth - 8, y: h.rowBaseline(i, 10), size: 10, tone: "muted", anchor: "end" }) %>
+  <% }) %>
+</g>
 ```
 
 最后在 `src/plugins/index.ts` 注册：
@@ -348,13 +381,15 @@ import repositories from "./repositories/index.ts"
 export const registry = { base, calendar, repositories }
 ```
 
-模板中可用变量：`data`（`prepare` 的返回值）、`height`（`height(data)` 的结果）、`plugin`（插件模块本身）。
+模板中可用变量：`data`（`prepare` 的返回值）、`height`（`height(data)` 的结果）、`plugin`（插件模块本身）、
+`innerWidth`（画布可用宽度，默认 358）、`h`（`src/svg.ts` 的 SVG 基元，含 `escapeXml`）。
 
 **高度相关的两个注意事项**：
 
-1. partial 必须显式声明高度（`style="height:Npx"`），且 N 与 `height(data)` 一致。
-2. 宽度也要自行把控 —— 画布可用宽度为 `width - 32`（画布左右内边距各 16）。
-   超出不会被裁切，但会挤压布局。
+1. partial 必须显式声明高度且与 `height(data)` 一致：classic 根元素写 `data-height="<%= height %>"`
+   （`<g class="plugin-…" data-height="N">`），terminal 写 `style="height:<%= height %>px"`。
+2. 宽度也要自行把控 —— 画布可用宽度为 `innerWidth`（`width - 32`，画布左右内边距各 16）。
+   超出不会被裁切，但会盖到相邻内容；长文本用 `h.fitText(text, maxWidth, size)` 截断。
 
 ## 本地开发
 

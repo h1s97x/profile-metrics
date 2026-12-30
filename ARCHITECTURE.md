@@ -92,8 +92,8 @@ settings → PLUGIN_* 环境变量
 常出现大片空白或裁切）。代价是要引入整套浏览器渲染栈。
 
 本项目不做浏览器渲染，改为**高度契约**：每个插件导出 `height(data)`，
-其 partial 用内联 `style="height:Npx"` 保证 HTML 实际高度与声明一致，
-累加即得精确总高。
+其 partial 显式声明高度（classic 根元素 `<g class="plugin-…" data-height="N">`，terminal 内联
+`style="height:Npx"`），保证实际占用与声明一致，累加即得精确总高。
 
 ```
 总高 = 画布上下内边距(padding × 2)
@@ -201,8 +201,8 @@ inputs 声明 ──┬──> 运行时解析与校验（src/inputs.ts）
 2. **入口用子进程测。** 插件参数靠环境变量注入、结果靠 `##[set-output]` 输出、
    失败靠退出码表达，这些只有真起一个进程才覆盖得到。
 3. **高度契约必须有断言。** 高度不符只会表现为空白或裁切，肉眼看不出来，
-   因此 `tests/plugins.test.ts` 逐插件比对 `height(data)` 与 partial 里
-   写死的 `style="height:Npx"`。改布局常量时这里会立刻失败。
+   因此 `tests/plugins.test.ts` 逐插件比对 `height(data)` 与 partial 根节点声明的高度
+   （classic 的 `data-height="N"`、terminal 的 `style="height:Npx"`）。改布局常量时这里会立刻失败。
 
 测试与 CI 的关系：CI 跑 `npm run docs:check`、`npm run typecheck` 与 `npm test`，
 冒烟检查已并入端到端用例，不再单独维护一份脚本。

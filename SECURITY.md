@@ -75,13 +75,15 @@ CNB 的 Issue 附件可公开访问，因此**不要**通过 Issue 附件传递�
 
 **SVG / HTML 注入**
 
-产物通过 `foreignObject` 内嵌 HTML，用户昵称、bio、仓库名、语言名等
-来自 API 的字段都会进入 SVG。这些字段均使用 EJS 的 `<%= %>` 输出，会做 HTML 转义。
+产物是纯 SVG：`classic` 模板的文字、图标、进度条、徽章全部由 SVG 图元（`text` / `rect` / `circle` /
+嵌套 `svg`）拼成，不再用 `foreignObject` 内嵌 HTML（`terminal` 模板仍保留旧的 `foreignObject` 外壳）。
+用户昵称、bio、仓库名、语言名等来自 API 的字段都会进入 SVG，这些字段由 EJS 的 `<%= %>` 或
+`src/svg.ts` 的 `escapeXml`（partial 通过 `h.text` 等基元）输出，会做 XML 转义。
 
 已验证：以 `<script>alert(1)</script>` 作为用户名时，产物中被转义为
 `&lt;script&gt;`，且 XML 仍合法。
 
-新增插件时请沿用 `<%= %>`，**不要**对用户可控字段使用 `<%- %>`（不转义）。
+新增插件时请沿用 `<%= %>` / `h.text` 等转义基元，**不要**对用户可控字段使用 `<%- %>`（不转义）。
 
 **令牌处理**
 

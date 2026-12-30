@@ -101,8 +101,8 @@ tests/
   保证离线可跑、结果稳定。
 - **端到端用例以子进程运行。** 插件入口读的是环境变量，
   只有真起一个进程才能覆盖参数注入、退出码与 `##[set-output]`。
-- **改动插件要同步改高度契约用例。** 该用例比对 `height(data)` 与
-  partial 里写死的 `style="height:Npx"`，不一致即失败。
+- **改动插件要同步改高度契约用例。** 该用例比对 `height(data)` 与 partial 根节点声明的高度
+  （classic 的 `data-height="N"`、terminal 的 `style="height:Npx"`），不一致即失败。
 - **新增插件至少补两条用例**：正常取数与边界（空数据 / 非法参数）。
 
 ## 提交前检查
@@ -157,7 +157,7 @@ npm run docs          # 重新生成参数表
 且本地不易察觉。请同时检查：
 
 - `height(data)` 的计算覆盖了所有行高、间距与内边距
-- partial 上写了 `style="height:Npx"`，没有用 `auto`
+- partial 根节点显式声明了高度（classic：`<g class="plugin-…" data-height="N">`；terminal：`style="height:Npx"`），没有用 `auto`
 
 **新增 mock 数据要与真实接口一致。** `src/mock.ts` 用于无令牌调试，
 若与真实返回结构不符，会出现"本地正常、线上报错"。例如日历的 key 是 `YYYYMMDD`

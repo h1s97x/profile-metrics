@@ -6,8 +6,8 @@
 
 ```
 src/templates/<name>/
-├── image.svg.ejs         SVG 外壳（根元素、样式、foreignObject、告警块、页脚）
-├── style.css             样式（含主题变量）
+├── image.svg.ejs         SVG 外壳（根元素、样式、告警块、各区块与页脚）
+├── style.css             样式（语义色 class / 主题变量）
 ├── partials/<插件名>.ejs   每个插件一个渲染片段
 └── README.md             模板文档
 ```
@@ -18,40 +18,70 @@ src/templates/<name>/
 
 | 模板 | 风格 | 特色 | 文档 |
 | --- | --- | --- | --- |
-| `classic` | 单列纵向，类 GitHub 卡片 | light / dark 双主题，圆角描边卡片、区块分隔线、标题图标、div 进度条、色块热力图 | [→](../src/templates/classic/README.md) |
-| `terminal` | 等宽字体 + `$` 提示符，命令行输出风格 | `█` / `░` 字符条、`$ ls ~/pinned` 式命令标题 | [→](../src/templates/terminal/README.md) |
+| `classic` | 单列纵向，类 GitHub 卡片 | **纯 SVG 图元**（无 foreignObject）：圆角描边卡片、顶部主色色带、图标+标题+右主指标、SVG 进度条与热力图；5 套预设 × light / dark 双版 | [→](../src/templates/classic/README.md) |
+| `terminal` | 等宽字体 + `$` 提示符，命令行输出风格 | `█` / `░` 字符条、`$ ls ~/pinned` 式命令标题（仍是 foreignObject 内嵌 HTML） | [→](../src/templates/terminal/README.md) |
 
 ## 外壳模板 `image.svg.ejs`
-
-两个模板的外壳**同构**，差异仅在根元素的 class（terminal 多一个 `term`）。
 
 ### 可用变量（由 `renderSvg` 传入）
 
 | 变量 | 说明 |
 | --- | --- |
 | `width` / `height` | 画布尺寸（写死在根元素，由插件声明高度累加得出，不做实测回填） |
-| `style` | `style.css` 内容，经 `<![CDATA[]]>` 包裹、`<%- %>` 原样输出 |
+| `style` | `style.css` 内容（classic 先经调色板替换 `{{token}}`）经 `<![CDATA[]]>` 包裹、`<%- %>` 原样输出 |
 | `sections` | 片段数组，逐个用 `<%- section.html %>` 输出 |
-| `theme` / `background` | 主题名与背景色 |
+| `theme` | `light` / `dark`（写进根节点 class `theme-<theme>`） |
+| `palette` | 当前调色板：`preset` / `background` / `fg` / `muted` / `border` / `accent` / `accentFg` / `card` / `track` / `cal[5]` / `bandOpacity` |
+| `background` | 画布背景色（transparent 预设为 `none`） |
 | `footer` | 页脚文本 |
 | `warnings` / `warningsHeight` | 告警列表与告警块高度 |
-| `padding` / `gap` | 布局参数（`gap` 以 CSS 变量 `--cnb-metrics-gap` 透传） |
+| `padding` / `gap` | 布局参数（classic 按它们手工算 y 坐标；terminal 以 CSS 变量 `--cnb-metrics-gap` 透传） |
+| `innerWidth` | `width - padding * 2` |
+| `h` | `src/svg.ts` 基元命名空间（classic 外壳用它画告警块与页脚） |
 | `username` | 用于 `aria-label` |
 
-### 结构
+### classic：纯 SVG 结构
 
-背景矩形的圆角 `rx` 需与容器 `.cnb-metrics` 的 `border-radius` 一致，否则描边会戳出底色：
-classic 为 `rx="10"`，terminal 仍是 `rx="0"`（直角，符合命令行观感）。
+classic 外壳不使用 `foreignObject`：所有内容都是 `<g>` / `<rect>` / `<text>`，根节点带
+`class="cnb-metrics theme-<theme> preset-<preset>"`。外壳先算好各块 `y` 坐标，再统一平移到
+`translate(padding, padding)` 的坐标系里：
 
 ```ejs
-<svg width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>" role="img" aria-label="cnb-metrics for <%= username %>">
+<svg xmlns="http://www.w3.org/2000/svg" width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>"
+     role="img" aria-label="cnb-metrics for <%= username %>" class="cnb-metrics theme-<%= theme %> preset-<%= palette.preset %>">
   <style><![CDATA[<%- style %>]]></style>
-  <rect width="100%" height="100%" fill="<%= background %>" rx="10" />
+  <defs>
+    <linearGradient id="cm-band" ...>…</linearGradient>
+    <clipPath id="cm-card"><rect width="<%= width %>" height="<%= height %>" rx="10" /></clipPath>
+  </defs>
+  <g clip-path="url(#cm-card)">
+    <rect width="<%= width %>" height="<%= height %>" fill="<%= background %>" />
+    <!-- 主色色带（有 bandOpacity 时） -->
+    <g transform="translate(<%= padding %>, <%= padding %>)">
+      <!-- 告警块 <g class="plugin-warnings" data-height="N"> -->
+      <!-- 各插件片段 <g class="plugin-section" transform="translate(0, y)"> -->
+      <!-- 页脚 <g class="plugin-footer"> -->
+    </g>
+  </g>
+  <rect x="0.5" y="0.5" width="<%= width - 1 %>" height="<%= height - 1 %>" rx="9.5" fill="none"
+        stroke="<%= palette.border %>" stroke-width="1" />
+</svg>
+```
+
+卡片底色用 `<clipPath id="cm-card">` 裁出 `rx=10` 的圆角，边框单独画在 `0.5` 偏移处，
+因此边框落在画布内、不占高度。
+
+### terminal：HTML-in-foreignObject 结构
+
+terminal 保持旧结构（根元素无 class，容器 div 多一个 `term` 类，背景矩形 `rx="0"`）：
+
+```ejs
+<svg xmlns="http://www.w3.org/2000/svg" width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>" role="img" aria-label="cnb-metrics for <%= username %>">
+  <style><![CDATA[<%- style %>]]></style>
+  <rect width="100%" height="100%" fill="<%= background %>" rx="0" />
   <foreignObject x="0" y="0" width="100%" height="100%">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="cnb-metrics theme-<%= theme %>" style="padding:<%= padding %>px;--cnb-metrics-gap:<%= gap %>px">
-      <!-- 告警块（可选） -->
-      <!-- 各插件片段 -->
-      <!-- 页脚（可选） -->
+    <div xmlns="http://www.w3.org/1999/xhtml" class="cnb-metrics term theme-<%= theme %>" style="padding:<%= padding %>px;--cnb-metrics-gap:<%= gap %>px">
+      <!-- 告警块（可选） / 各插件片段 / 页脚（可选） -->
     </div>
   </foreignObject>
 </svg>
@@ -79,31 +109,47 @@ classic 为 `rx="10"`，terminal 仍是 `rx="0"`（直角，符合命令行观�
 | `data` | 插件 `prepare()` 的返回值 |
 | `height` | 插件 `height(data)` 的结果 |
 | `plugin` | 插件模块本身（可访问 `name` / `inputs`） |
+| `width` / `padding` | 画布宽度与内边距 |
+| `innerWidth` | `width - padding * 2`（默认 358） |
+| `h` | `src/svg.ts` 纯 SVG 基元（classic 片段用它画文字/图标/进度条） |
 
 ### 两条硬性约定
 
 **1. 必须显式声明高度**
 
 ```ejs
+<!-- classic：纯 SVG 片段，data-height 写在根 <g> 上 -->
+<g class="plugin-x" data-height="<%= height %>">
+<!-- terminal：HTML 片段，style 写死高度 -->
 <section class="plugin-x" style="height:<%= height %>px">
 ```
 
-高度契约的前提是 HTML 实际高度与插件声明一致（不做浏览器实测）。
-用 `auto` 会导致累加出错，出现空白或裁切。
+高度契约的前提是片段实际占用高度与插件声明一致（不做浏览器实测）。
+classic 的几何全部按 `height` 内的固定行高排布（头部 `top=8 h=24`、正文 `y=32` 起、行距 24），
+写 `auto` 或让内容超出 `height` 都会导致重叠或裁切。
 
 **2. 宽度需自行把控**
 
-可用宽度 = `width - 32`（画布左右内边距各 16）。超出不会裁切，但会挤压布局。
+可用宽度 = `innerWidth`（默认 `width - 32`，即画布左右内边距各 16）。超出不会裁切，但会盖到相邻列；
 尺寸随内容变化的部分（如热力图格子）应在 `prepare()` 中按可用宽度算好，通过 `data` 传给模板。
+classic 片段里超长文本用 `h.fitText(text, maxWidth, size)` 截断加 `…`，不要写死 358。
 
-### 示例：`classic` 的日历片段
+### 示例：`classic` 的 contributions 片段
 
 ```ejs
-1:1:src/templates/classic/partials/calendar.ejs
-<section class="plugin-calendar" style="height:<%= height %>px;--cal-cell:<%= data.cell %>px;--cal-gap:<%= data.gap %>px">
+<g class="plugin-contributions" data-height="<%= height %>">
+  <%- h.head({ icon: "activity", title: `Contributions · ${data.year}`, metric: `${data.activeDays} active days`, right: R }) %>
+  <% (data.items || []).forEach((item, index) => { %>
+    <%- h.circle(L + 4, h.rowCenter(index), 4, { fill: item.color }) %>
+    <%- h.text(h.fitText(item.label, nameW, 11), { x: L + 14, y: h.rowBaseline(index, 11), size: 11, tone: "fg" }) %>
+    <%- h.rect({ x: barX, y: h.rowCenter(index) - 3, width: barW, height: 6, rx: 3, fill: "track" }) %>
+    ...
+  <% }) %>
+</g>
 ```
 
-高度由 `height` 写死，格子尺寸由 `prepare()` 算好后经 `data.cell` / `data.gap` 传入 CSS 变量。
+高度由 `data-height` 声明；行坐标由 `h.rowCenter(i)` / `h.rowBaseline(i, size)` 按固定节距 24 算出，
+一切用户文本经 `h.text(...)` 输出（内部 `escapeXml` 转义）。
 
 ### 转义约定
 
@@ -132,51 +178,51 @@ terminal  -> 480x778
 
 该约束由测试双向锁住：同一插件在各模板下**高度一致**（解耦成立）、**呈现不同**（解耦有意义）。
 
-## 主题变量
+## 主题机制
 
-样式通过 CSS 自定义属性实现主题切换，插件片段应复用这些变量而非硬编码颜色。
-主题由根元素上的 `theme-light` / `theme-dark` 类切换（`theme` 参数）。
+### `classic`：调色板预设 × 深浅 × 自定义主色
 
-### `classic`
+配色集中在 `src/palette.ts`。`renderSvg` 先 `resolvePalette({ preset, theme, accent })` 得到一张调色板，
+再用 `applyTokens(css, cssTokens(palette))` 把 `style.css` 里的 `{{fg}}` / `{{accent}}` / `{{cal0}}` 之类占位符
+替换成具体色值，最后把处理过的 CSS 内联进 `<style>`。模板与 partial 只写**语义 class**，不写死色值：
 
-| 变量 | 用途 | light | dark |
-| --- | --- | --- | --- |
-| `--bg` | 背景 | `#ffffff` | `#0d1117` |
-| `--fg` | 主文字 | `#1f2328` | `#e6edf3` |
-| `--muted` | 次要文字 | `#656d76` | `#8b949e` |
-| `--border` | 边框 | `#d0d7de` | `#30363d` |
-| `--accent` | 强调色 | `#0969da` | `#58a6ff` |
-| `--card` | 头像底色 / 告警块底色 | `#f6f8fa` | `#161b22` |
-| `--track` | 进度条槽 | `#eaeef2` | `#21262d` |
-| `--cal-0` ~ `--cal-4` | 热力图色阶 | 见 `style.css` | 见 `style.css` |
+| 来源 | 取值 |
+| --- | --- |
+| `preset` | `github`（默认）、`tokyonight`、`gruvbox`、`radical`、`transparent` |
+| `theme` / `themes` | `light` / `dark`；`themes: light,dark` 一次出两版 |
+| `accent` | `#rgb` / `#rrggbb`，覆盖预设强调色，并按主色亮度推导 `accentFg` 与热力图色阶 |
+
+| class 组 | 用途 |
+| --- | --- |
+| `cm-fg` / `cm-muted` / `cm-accent` / `cm-accent-fg` | 文字与图形填充色 |
+| `cm-card` / `cm-track` / `cm-border` / `cm-white` | 卡片底、进度条槽、边框、固定白 |
+| `cm-s-fg` / `cm-s-muted` / `cm-s-accent` / `cm-s-border` | 描边色 |
+| `cm-c-fg` / `cm-c-muted` / `cm-c-accent` / `cm-c-accent-fg` / `cm-c-white` | 嵌套图标（`currentColor`）颜色 |
+| `cal-l0` ~ `cal-l4`、`cal-today` | 热力图色阶与今日描边 |
+| `achv-locked` | 未解锁成就整格半透明 |
+
+预设名与深浅同时写在根节点 class 上：`class="cnb-metrics theme-<theme> preset-<preset>"`，
+便于排查与外部样式覆盖。`transparent` 预设与 `github` 同色，但背景填充为 `none`（不铺底色）、不画色带，
+仍保留卡片描边（`palette.border`）；`bandOpacity = 0` 时外壳不输出 `<linearGradient id="cm-band">`。
+
+**双版不重排版**：`themes: light,dark` 时每张卡只换调色板重新渲染一次，几何完全相同、字节数相同，
+README 用 `<picture>` 切深色时不会跳动或错位。
 
 ### classic 的视觉约定
 
-整张卡片画成一张圆角描边卡片：容器 `.cnb-metrics` 用 `border` + `border-radius`，
-配合背景矩形的 `rx`。容器是 `border-box`，边框落在画布内而不撑高盒子 ——
-画布高度是插件声明值累加出来的，多 2px 就会把页脚挤出可视区。
-
-区块之间用一条分隔线而非纯留白。分隔线**不能**写成 `section` 的 `border-top` 或 `padding-top`：
-`section` 是 `border-box` 且高度由插件写死，任何额外的盒子尺寸都会挤压内容（表现为文字被裁）。
-因此用绝对定位的伪元素画在间距正中，两端渐隐：
-
-```css
-.cnb-metrics > section + section::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(var(--cnb-metrics-gap, 12px) / -2);
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--border) 15%, var(--border) 85%, transparent);
-}
-```
-
-区块标题的线性图标集中在 `classic/icons.ejs`，partial 只声明要哪个图标：
-`include("../icons.ejs", { name: "calendar" })`。
-图标走 `stroke="currentColor"`，颜色由 `.head-icon` 的 `color` 跟随主题，不硬编码。
+- 卡片是一张圆角描边卡片：`<clipPath id="cm-card">` 裁出 `rx=10` 的底色圆角，边框单独一条
+  `x/y=0.5` 的描边矩形，落在画布内、不占高度。
+- 顶部 150px 主色渐变色带（`cm-band`），`transparent` 预设不画。
+- 区块之间**没有分隔线**，靠 `gap` 留白；也不要改回 border/padding 式的分隔 —— 几何是手工算的，
+  任何额外高度都会把页脚挤出画布。
+- 每个区块头部是「图标 + 标题（主色）+ 右对齐主指标」，由 `h.head({ icon, title, metric, right })`
+  统一放在 `top=8, height=24` 的行内；正文从 `y=32` 开始。图标在 `src/svg.ts` 的 `ICONS` 里，
+  由 `h.icon(name, …)` 输出纯 SVG `<path>`，用语义色 class 着色，不硬编码颜色。
+- 空头像（空串或 `utils.PLACEHOLDER`）画主色圆 + 首字母 monogram，而不是灰色人形占位图。
 
 ### `terminal`
+
+terminal 仍是 HTML-in-`foreignObject`，样式通过 CSS 自定义属性实现主题切换，不使用调色板占位符：
 
 | 变量 | 用途 | light | dark |
 | --- | --- | --- | --- |
@@ -195,7 +241,7 @@ terminal 的 class 名带 `term-` 前缀，与 classic 的样式互不干扰。
 | `base` | 头像 + 昵称 + 统计条 | `$ whoami` + 文本行 + 统计短语 |
 | `pinned` | 卡片列表 + 语言色点 | `$ ls ~/pinned` + 单行条目 |
 | `calendar` | 色块热力图 + 月份标签 | `$ activity --metric=x` + 色块 + 图例 |
-| `stacks` | div 进度条 | `███░░░` 字符条 |
+| `stacks` | SVG 进度条 | `███░░░` 字符条 |
 | `repositories` | 仓库行 + 语言胶囊 + 更新时间 | `$ ls ~/repos` + 单行条目 |
 | `activity` | 计数副标题 + 仓库行 | `$ activity` + 单行条目 |
 | `achievements` | 4 列徽章墙（图标块 + 标签） | 两列文本 + `✓` / `·` 标记 |
@@ -204,6 +250,8 @@ terminal 的 class 名带 `term-` 前缀，与 classic 的样式互不干扰。
 | `habits` | 7 根星期柱子 | `▁▃▇…` 字符柱 |
 | `groups` | 团队名 + slug | `$ ls ~/groups`（拿不到列表时只报计数） |
 | `steam` | 玩家信息行 + 每款游戏一块（图标/类型/时长/成就） | `$ steam` + 文本行 |
+| `contributions` | 圆点 + 名称 + 进度条 + 数值 | `$ contributions --year=…` + 字符条行 |
+| `people` | 粉丝 / 关注 / 互关名单 | `$ people` + 文本行 |
 
 高度由插件声明，因此上表每一行在两个模板下**高度相同**、呈现不同 ——
 `achievements` 尤其明显：classic 排 4 列，terminal 必须排 2 列才装得下同一个高度。

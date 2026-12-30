@@ -123,6 +123,17 @@ main:
 [<img align="left" width="390" src="cnb-metrics/social.svg">](#)
 ```
 
+配置了 `themes: light, dark` 时每张卡产出 `-light.svg` / `-dark.svg` 两份，
+`embed.md` 改为 `<picture>`，`<source media="(prefers-color-scheme: dark)">` 的 `srcset` 需要用
+`raw_base` 拼绝对地址（不配时按仓库与 `output_dir` 自动推算；推算不出则只保留浅色 `<img>` 并告警）：
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://cnb.cool/<owner>/<repo>/-/git/raw/main/cnb-metrics/general-dark.svg">
+  <img align="left" width="390" src="cnb-metrics/general-light.svg">
+</picture>
+```
+
 单卡片模式则直接引用：
 
 ```markdown
@@ -144,7 +155,11 @@ main:
 | `output` | string | `cnb-metrics.svg` | 输出文件（相对工作区，单卡片模式） |
 | `output_dir` | string | `cnb-metrics` | 多卡片模式的输出目录 |
 | `align_height` | bool | `true` | 同批卡片统一高度（取最大值，短的补白） |
-| `theme` | string | `light` | `light` / `dark` |
+| `theme` | string | `light` | `light` / `dark`（不写 `themes` 时只出这一版） |
+| `themes` | 数组 | `[theme]` | 要产出的主题列表（`light,dark`），多于一项时文件名加 `-<主题>` 后缀、embed 用 `<picture>` |
+| `preset` | string | `github` | `github` / `tokyonight` / `gruvbox` / `radical` / `transparent` |
+| `accent` | string | 沿用预设 | 自定义主色 `#rgb` / `#rrggbb` |
+| `raw_base` | string | 自动推算 | 成品目录的对外 raw 地址前缀，用于 `<picture>` 的深色绝对地址 |
 | `width` | number | `390` | 画布宽度（两列拼图的半宽） |
 | `padding` | number | `16` | 画布内边距（0–64，越界夹取） |
 | `gap` | number | `12` | 区块间距（0–48，越界夹取） |
@@ -163,6 +178,7 @@ main:
 | `svg_path` | 第一张卡片的路径（单卡片模式下同 `output`） |
 | `svg_paths` | 全部卡片路径，逗号分隔 |
 | `svg_path_<卡片名>` | 每张卡片的路径 |
+| `svg_path_<卡片名>_<主题>` | 多主题模式下每张卡每版的路径（如 `svg_path_general_light`） |
 | `svg_width` | 画布宽度 |
 | `svg_height` | 画布高度（等高对齐时为公共高度） |
 

@@ -42,7 +42,11 @@ settings:
 | `output` | `PLUGIN_OUTPUT` | string | `cnb-metrics.svg` | 单卡片模式的输出文件，相对工作区 |
 | `output_dir` | `PLUGIN_OUTPUT_DIR` | string | `cnb-metrics` | 多卡片模式的输出目录 |
 | `align_height` | `PLUGIN_ALIGN_HEIGHT` | boolean | `true` | 同批卡片统一高度（取最大值，短的补白） |
-| `theme` | `PLUGIN_THEME` | string | `light` | `light` / `dark` |
+| `theme` | `PLUGIN_THEME` | string | `light` | `light` / `dark`；不写 `themes` 时只出这一版 |
+| `themes` | `PLUGIN_THEMES` | array | `[theme]` | 要产出的主题列表（`light,dark`）：多于一项时每张卡各出一版，文件名加 `-<主题>` 后缀，embed 用 `<picture>` 自动切深色；非法值抛错 |
+| `preset` | `PLUGIN_PRESET` | string | `github` | 主题预设：`github` / `tokyonight` / `gruvbox` / `radical` / `transparent`；未知值抛错 |
+| `accent` | `PLUGIN_ACCENT` | string | `""`（沿用预设） | 自定义主色 `#rgb` / `#rrggbb`；同时覆盖强调色、主色上的文字色与热力图色阶 |
+| `raw_base` | `PLUGIN_RAW_BASE` | string | 自动推算 | 成品目录的对外 raw 地址前缀（如 `https://cnb.cool/<owner>/<repo>/-/git/raw/main/assets/`）；`<picture>` 的深色源只能写绝对地址，自动推算不出时不生成 `<picture>` 并告警 |
 | `width` | `PLUGIN_WIDTH` | number | `390` | 画布宽度，默认取自 `renderer.DEFAULT_WIDTH` |
 | `padding` | `PLUGIN_PADDING` | number | `16` | 画布内边距，夹到 `[0, 64]` |
 | `gap` | `PLUGIN_GAP` | number | `12` | 区块间距，夹到 `[0, 48]` |

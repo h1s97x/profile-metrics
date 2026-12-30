@@ -79,7 +79,9 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 | `template` | `"classic"` | 模板目录名 |
 | `sections` | 必填 | `renderPartial` 的产物数组 |
 | `width` | `DEFAULT_WIDTH`（390） | 画布宽度 |
-| `theme` | `"light"` | `light` / `dark`，决定背景色 |
+| `theme` | `"light"` | `light` / `dark`，决定取预设的哪套配色 |
+| `preset` | `"github"` | 主题预设：`github` / `tokyonight` / `gruvbox` / `radical` / `transparent` |
+| `accent` | 无 | 自定义主色（`#rgb` / `#rrggbb`），覆盖预设强调色并推导日历色阶 |
 | `footer` | `""` | 页脚文本；非空则计入 24px |
 | `warnings` | `[]` | 告警文本数组 |
 | `padding` | `LAYOUT.padding.default` | 画布内边距 |
@@ -105,32 +107,41 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 | 变量 | 说明 |
 | --- | --- |
 | `width` / `height` | 画布尺寸 |
-| `style` | 模板目录下 `style.css` 的内容（原样内联进 `<style>`） |
+| `style` | 模板目录下 `style.css` 的原始内容；classic 里带 `{{fg}}` 一类占位符，先经 `applyTokens(css, cssTokens(palette))` 替换成当前配色再内联 |
 | `sections` | 各片段 `{ html, height, name, data }` |
-| `theme` / `background` | 主题名与背景色（dark `#0d1117` / light `#ffffff`） |
+| `theme` | `light` / `dark`（根节点 class `theme-<theme>`） |
+| `palette` | `resolvePalette({ preset, theme, accent })` 的结果：`preset` / `background` / `fg` / `muted` / `border` / `accent` / `accentFg` / `card` / `track` / `cal[5]` / `bandOpacity` |
+| `background` | 画布背景色（`palette.background`，transparent 预设为 `none`） |
 | `footer` | 页脚文本 |
 | `warnings` / `warningsHeight` | 告警列表与其占用高度 |
-| `padding` / `gap` | 布局参数（`gap` 以 CSS 变量 `--cnb-metrics-gap` 透传） |
+| `padding` / `gap` | 布局参数（SVG 坐标全部手工计算，不再有 CSS 变量 `--cnb-metrics-gap`） |
+| `innerWidth` | `width - padding * 2`，区块可用的横向宽度 |
+| `h` | `src/svg.ts` 命名空间：纯 SVG 基元（`text` / `rect` / `circle` / `icon` / `head` / `pill` / `stackLines` 等） |
 | `username` | 取 `sections[0]?.data?.login`，用于 `aria-label` |
 
 ```typescript
-72:85:src/renderer.ts
-  const svg = await ejs.renderFile(path.join(dir, "image.svg.ejs"), {
-    width,
-    height,
-    style,
-    sections,
-    theme,
-    footer,
-    background,
-    warnings,
-    warningsHeight: warningsHeight(warnings),
-    padding,
-    gap,
-    username: sections[0]?.data?.login ?? "",
-  }, { async: false })
+const rendered = await ejs.renderFile(path.join(dir, "image.svg.ejs"), {
+  width,
+  height,
+  style,
+  sections,
+  theme,
+  footer,
+  background: palette.background,
+  palette,
+  warnings,
+  warningsHeight: warningsHeight(warnings),
+  padding,
+  gap,
+  innerWidth: width - padding * 2,
+  h: svg,
+  username: sections[0]?.data?.login ?? "",
+}, { async: false })
 ```
 
+> 预设名与强调色不单独传变量：外壳模板只读 `palette.preset` / `palette.accent`（写进根节点 class 与色带渐变）。
+
+> `preset` 未知或 `accent` 非法时 `resolvePalette` 直接抛错（在渲染之前，不做静默回落）。
 > 使用 `ejs.renderFile` 的回调式同步模式（`{ async: false }`），因此模板里**不能**用 `await`。
 
 ---
@@ -156,10 +167,13 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 ### 缺失片段的明确错误
 
 ```typescript
-111:119:src/renderer.ts
+  const file = path.join(TEMPLATES_DIR, template, "partials", `${plugin.name}.ejs`)
+  const height = Number(plugin.height(data)) || 0
+  const innerWidth = width - padding * 2
+
   let html: string
   try {
-    html = await ejs.renderFile(file, { data, height, plugin }, { async: false })
+    html = await ejs.renderFile(file, { data, height, plugin, width, padding, innerWidth, h: svg }, { async: false })
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new Error(`模板 "${template}" 未提供 ${plugin.name} 的渲染片段（缺少 partials/${plugin.name}.ejs）`)
@@ -177,6 +191,9 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 | `data` | 插件 `prepare()` 的返回值 |
 | `height` | 插件 `height(data)` 的结果 |
 | `plugin` | 插件模块本身（可访问 `name`、`inputs` 等） |
+| `width` / `padding` | 画布宽度与内边距，缺省 `DEFAULT_WIDTH` / `LAYOUT.padding.default` |
+| `innerWidth` | `width - padding * 2`，片段可用的横向宽度（默认 358） |
+| `h` | `src/svg.ts` 命名空间：纯 SVG 基元（`text` / `rect` / `head` / `fitText` 等） |
 
 ---
 
@@ -196,37 +213,41 @@ export async function listTemplates(): Promise<string[]> {
 
 ## 产物结构
 
-两个模板的 `image.svg.ejs` 同构（terminal 只在根元素多一个 `term` 类）：
+`classic` 模板是纯 SVG 图元（无 `foreignObject`），结构如下（节选，行号即时查）：
 
 ```ejs
-1:19:src/templates/classic/image.svg.ejs
-<svg xmlns="http://www.w3.org/2000/svg" width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>" role="img" aria-label="cnb-metrics for <%= username %>">
+<svg xmlns="..." width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>"
+     role="img" aria-label="cnb-metrics for <%= username %>"
+     class="cnb-metrics theme-<%= theme %> preset-<%= palette.preset %>">
   <style><![CDATA[<%- style %>]]></style>
-  <rect width="100%" height="100%" fill="<%= background %>" rx="0" />
-  <foreignObject x="0" y="0" width="100%" height="100%">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="cnb-metrics theme-<%= theme %>" style="padding:<%= padding %>px;--cnb-metrics-gap:<%= gap %>px">
-      <% if (warnings.length) { %>
-        <section class="plugin-warnings" style="height:<%= warningsHeight %>px">
-          <% for (const warning of warnings) { %>
-            <div class="warning"><%= warning %></div>
-          <% } %>
-        </section>
-      <% } %>
-      <% for (const section of sections) { %><%- section.html %><% } %>
-      <% if (footer) { %>
-        <footer><%= footer %></footer>
-      <% } %>
-    </div>
-  </foreignObject>
+  <defs>
+    <linearGradient id="cm-band" ...>…</linearGradient>            <!-- 仅非 transparent 预设 -->
+    <clipPath id="cm-card"><rect width="<%= width %>" height="<%= height %>" rx="10" /></clipPath>
+  </defs>
+  <g clip-path="url(#cm-card)">
+    <rect width="<%= width %>" height="<%= height %>" fill="<%= background %>" />
+    <rect width="<%= width %>" height="150" fill="url(#cm-band)" />
+    <g transform="translate(<%= padding %>, <%= padding %>)">
+      <g class="plugin-warnings" data-height="<%= warningsHeight %>" transform="translate(0, y)">…</g>
+      <g class="plugin-section" transform="translate(0, y)"><%- section.html %></g>
+      …
+      <g class="plugin-footer" transform="translate(0, footerY)">…</g>
+    </g>
+  </g>
+  <rect x="0.5" y="0.5" width="<%= width - 1 %>" height="<%= height - 1 %>" rx="9.5" fill="none"
+        stroke="<%= palette.border %>" stroke-width="1" />
 </svg>
 ```
 
 关键点：
 
-- 高度**直接写死**在根元素上（`height="<%= height %>"`），由插件声明值累加得出，无需浏览器实测回填
+- 高度**直接写死在**根元素上（`height="<%= height %>"`），由插件声明值累加得出，无需浏览器实测回填
+- 外壳先在 EJS 里算好每块的 y 坐标（告警块 + `gap` + 各 `section.height` + `gap`），页脚紧贴最后一块底部，与 `canvasHeight` 公式一致
+- 每个插件片段是 `<g class="plugin-<名>" data-height="<N>">`，同样按 `height` 写死几何，由 `renderPartial` 渲染并转义
 - 样式经 `<![CDATA[...]]>` 包裹，用 `<%- %>` 原样输出（样式是我们的，非用户可控）
-- 片段 HTML 用 `<%- %>` 输出（已在 `renderPartial` 中渲染并转义过用户数据）
-- 告警块位于所有片段之前，独占一个 `<section>`，高度由 `warningsHeight` 写死
+- 根节点 class 带 `theme-<theme>` 与 `preset-<preset>`，配色全部经 CSS 类与 `{{token}}` 替换落地，同一张卡的浅/深两版几何完全相同
+
+`terminal` 模板仍保留旧的 HTML-in-`foreignObject` 外壳（`<section style="height:Npx">`），本次未改。
 
 ## 相关文档
 

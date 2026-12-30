@@ -112,8 +112,9 @@ flowchart TD
 ## 高度契约
 
 卡片高度不靠浏览器实测（那需要引入 Puppeteer，镜像体积与耗时都要上一个量级），
-而是采用**高度契约**：每个插件导出 `height(data)`，其 partial 用内联 `style="height:Npx"`
-保证 HTML 实际高度与声明一致，累加即得精确总高。
+而是采用**高度契约**：每个插件导出 `height(data)`，其 partial 显式声明高度（classic 根元素
+`<g class="plugin-…" data-height="N">`，terminal 内联 `style="height:Npx"`），
+保证实际占用与声明一致，累加即得精确总高。
 
 代价是高度需要自行维护：声明值算错，产物就会出现空白或裁切。
 
@@ -135,7 +136,7 @@ flowchart TD
 
 ### 两条硬性约定
 
-1. partial 必须显式写死高度 `style="height:Npx"`，**不要用 `auto`**。
+1. partial 必须显式写死高度（classic 的 `data-height="N"` / terminal 的 `style="height:Npx"`），**不要用 `auto`**。
 2. 高度随内容变化的插件（如日历的格子数），在 `prepare()` 中算好后由 `height(data)` 回读。
 
 ### 布局常量

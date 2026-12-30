@@ -200,7 +200,9 @@ EJS 的 `<%= %>` 只做 HTML 转义，在 style 属性上下文里**不足以**�
 
 ## 安全相关约定
 
-产物通过 `foreignObject` 内嵌 HTML，昵称、bio、仓库名、语言名等都来自 API。
+产物是纯 SVG：classic 模板的文字、图标、进度条、徽章全部由 SVG 图元（`text` / `rect` / `circle` / 嵌套 `svg`）拼成，
+不再用 `foreignObject` 内嵌 HTML；昵称、bio、仓库名、语言名等都来自 API，写入 `<text>` 前由 `src/svg.ts` 的
+`escapeXml` 转义（partial 里通过 `h.text` 等基元统一处理），这是防 SVG 注入的兜底。
 
 | 规则 | 原因 |
 | --- | --- |
