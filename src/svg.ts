@@ -13,7 +13,14 @@
  *   - 不用 DOM、不引入依赖，Node 端同步执行。
  */
 
+import { formatNumber } from "./utils.ts"
+
 export { PLACEHOLDER as PLACEHOLDER_AVATAR } from "./utils.ts"
+
+/** 自然语言单位缩写（15.9k / 1.2M），模板里统一用它格式化裸数字 */
+export function compact(value: unknown): string {
+  return formatNumber(value)
+}
 
 const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
 
@@ -136,6 +143,19 @@ const classAttr = (classes: Array<string | undefined | false>): string => {
   return value ? ` class="${value}"` : ""
 }
 
+/** fill="none" 是显式的无填充，必须写成属性；其余非 HEX 值才落到主题 class */
+const isNoneTone = (tone: Tone | undefined): boolean => !tone || tone === "none"
+const fillAttr = (tone: Tone | undefined): string => {
+  if (isNoneTone(tone)) return `fill="none"`
+  return HEX.test(tone as string) ? `fill="${tone}"` : ""
+}
+const fillClass = (tone: Tone | undefined, prefix = ""): string =>
+  tone && tone !== "none" && !HEX.test(tone) ? `cm-${prefix}${tone}` : ""
+const strokeAttr = (tone: Tone | undefined, prefix = ""): string =>
+  tone && tone !== "none" && HEX.test(tone) ? ` stroke="${tone}"` : ""
+const strokeClass = (tone: Tone | undefined, prefix: string): string[] =>
+  tone && tone !== "none" && !HEX.test(tone) ? [`cm-s-${prefix}${tone}`] : []
+
 export interface TextOptions {
   x: number
   y: number
@@ -183,14 +203,14 @@ export function rect(o: RectOptions): string {
     `x="${num(o.x)}"`, `y="${num(o.y)}"`,
     `width="${num(Math.max(0, o.width))}"`, `height="${num(Math.max(0, o.height))}"`,
     o.rx !== undefined ? `rx="${num(o.rx)}"` : "",
-    o.fill && HEX.test(o.fill) ? `fill="${o.fill}"` : o.fill ? "" : `fill="none"`,
-    o.stroke && HEX.test(o.stroke) ? `stroke="${o.stroke}"` : "",
+    fillAttr(o.fill),
+    strokeAttr(o.stroke),
     o.strokeWidth !== undefined ? `stroke-width="${num(o.strokeWidth)}"` : "",
     o.opacity !== undefined ? `opacity="${num(o.opacity)}"` : "",
   ].filter(Boolean).join(" ")
   const cls = classAttr([
-    o.fill && !HEX.test(o.fill) ? `cm-${o.fill}` : "",
-    o.stroke && !HEX.test(o.stroke) ? `cm-s-${o.stroke}` : "",
+    fillClass(o.fill),
+    ...strokeClass(o.stroke, ""),
     o.cls,
   ])
   return `<rect${cls} ${attrs}/>`
@@ -207,14 +227,14 @@ export interface CircleOptions {
 export function circle(cx: number, cy: number, r: number, o: CircleOptions = {}): string {
   const attrs = [
     `cx="${num(cx)}"`, `cy="${num(cy)}"`, `r="${num(r)}"`,
-    o.fill && HEX.test(o.fill) ? `fill="${o.fill}"` : o.fill ? "" : `fill="none"`,
-    o.stroke && HEX.test(o.stroke) ? `stroke="${o.stroke}"` : "",
+    fillAttr(o.fill),
+    strokeAttr(o.stroke),
     o.strokeWidth !== undefined ? `stroke-width="${num(o.strokeWidth)}"` : "",
     o.opacity !== undefined ? `opacity="${num(o.opacity)}"` : "",
   ].filter(Boolean).join(" ")
   const cls = classAttr([
-    o.fill && !HEX.test(o.fill) ? `cm-${o.fill}` : "",
-    o.stroke && !HEX.test(o.stroke) ? `cm-s-${o.stroke}` : "",
+    fillClass(o.fill),
+    ...strokeClass(o.stroke, ""),
     o.cls,
   ])
   return `<circle${cls} ${attrs}/>`
@@ -257,6 +277,13 @@ const ICONS: Record<string, string> = {
   trending: '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" />',
   gamepad: '<line x1="6" x2="10" y1="11" y2="11" /><line x1="8" x2="8" y1="9" y2="13" /><line x1="15" x2="15.01" y1="12" y2="12" /><line x1="18" x2="18.01" y1="10" y2="10" /><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z" />',
   tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" />',
+  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />',
+  "git-branch": '<line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" />',
+  "message-square": '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />',
+  check: '<polyline points="20 6 9 17 4 12" />',
+  code: '<polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" />',
+  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />',
+  "alert-circle": '<circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />',
   steam: '<g transform="scale(1.5)" fill="currentColor" stroke="none"><path fill-rule="evenodd" d="M3.267 1.457c.3.286.312.76.026 1.06A6.475 6.475 0 001.5 7a6.472 6.472 0 001.793 4.483.75.75 0 01-1.086 1.034A8.89 8.89 0 01.276-.304l.569-.49-.569.49A7.971 7.971 0 010 7c0-2.139.84-4.083 2.207-5.517a.75.75 0 011.06-.026zm9.466 0a.75.75 0 011.06.026A7.975 7.975 0 0116 7c0 2.139-.84 4.083-2.207 5.517a.75.75 0 11-1.086-1.034A6.475 6.475 0 0014.5 7a6.475 6.475 0 00-1.793-4.483.75.75 0 01.026-1.06zM8.75 8.582a1.75 1.75 0 10-1.5 0v5.668a.75.75 0 001.5 0V8.582zM5.331 4.736a.75.75 0 10-1.143-.972A4.983 4.983 0 003 7c0 1.227.443 2.352 1.177 3.222a.75.75 0 001.146-.967A3.483 3.483 0 014.5 7c0-.864.312-1.654.831-2.264zm6.492-.958a.75.75 0 00-1.146.967c.514.61.823 1.395.823 2.255 0 .86-.31 1.646-.823 2.255a.75.75 0 101.146.967A4.983 4.983 0 0013 7a4.983 4.983 0 00-1.177-3.222z" /></g>',
 }
 
@@ -271,14 +298,14 @@ export interface IconOptions {
 export function icon(name: string, o: IconOptions): string {
   const shapes = ICONS[name]
   if (!shapes) return ""
-  const size = o.size ?? 12
-  const tone = o.tone ?? "accent"
+  const size = o.size ?? 16
+  const tone = o.tone ?? "icon"
   const cls = toneClass(tone, "c-")
   const stroke = HEX.test(tone) ? ` stroke="${tone}"` : ""
   return `<svg x="${num(o.x)}" y="${num(o.y)}" width="${num(size)}" height="${num(size)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${cls ? ` class="${cls}"` : ""}${stroke}>${shapes}</svg>`
 }
 
-/** 区块标题行：左侧图标 + 标题，右侧主指标（右对齐） */
+/** 区块标题行：左侧 16px 灰色图标 + 16px 主色标题，右侧 12px 关键指标（数字主色、单位灰色） */
 export interface HeadOptions {
   icon: string
   title: string
@@ -291,27 +318,38 @@ export interface HeadOptions {
   titleSize?: number
 }
 
+const METRIC_VALUE = /^[\d.,]+[kMB]?$/
+
 export function head(o: HeadOptions): string {
   const left = o.left ?? 8
   const top = o.top ?? 8
   const h = o.height ?? 24
-  const iconSize = o.iconSize ?? 12
-  const titleSize = o.titleSize ?? 12
+  const iconSize = o.iconSize ?? 16
+  const titleSize = o.titleSize ?? 16
   const baseline = top + h / 2 + titleSize * 0.36
   const parts: string[] = []
 
-  const iconX = left
-  const titleX = left + iconSize + 5
-  parts.push(icon(o.icon, { x: iconX, y: top + (h - iconSize) / 2, size: iconSize, tone: "accent" }))
+  const titleX = left + iconSize + 6
+  parts.push(icon(o.icon, { x: left, y: top + (h - iconSize) / 2, size: iconSize, tone: "icon" }))
 
-  const reserve = o.metric ? 90 : 0
+  const reserve = o.metric ? 98 : 0
   const title = fitText(o.title, o.right - titleX - reserve, titleSize)
   parts.push(text(title, { x: titleX, y: baseline, size: titleSize, weight: 600, tone: "accent" }))
 
   if (o.metric) {
     const avail = o.right - (titleX + textWidth(title, titleSize)) - 10
-    if (avail > 24) {
-      parts.push(text(fitText(o.metric, avail, 10.5), { x: o.right, y: baseline, size: 10.5, tone: "muted", anchor: "end" }))
+    if (avail > 28) {
+      const [first, ...rest] = String(o.metric).trim().split(/\s+/)
+      const unit = rest.join(" ")
+      if (unit && METRIC_VALUE.test(first)) {
+        const unitText = fitText(unit, avail - 28, 12)
+        const unitW = textWidth(unitText, 12)
+        const value = fitText(first, avail - unitW - 4, 12)
+        parts.push(text(unitText, { x: o.right, y: baseline, size: 12, tone: "muted", anchor: "end" }))
+        parts.push(text(value, { x: o.right - unitW - 4, y: baseline, size: 12, weight: 600, tone: "accent", anchor: "end", cls: "cm-num" }))
+      } else {
+        parts.push(text(fitText(o.metric, avail, 12), { x: o.right, y: baseline, size: 12, tone: "muted", anchor: "end" }))
+      }
     }
   }
   return parts.join("")
@@ -319,14 +357,14 @@ export function head(o: HeadOptions): string {
 
 /** 正文区域起点：标题行 24px + 上边距 8px */
 export const BODY_TOP = 32
-/** 列表行节距：行高 22 + 行距 2 */
-export const ROW_PITCH = 24
+/** 列表行节距：行高 24 + 行距 2 */
+export const ROW_PITCH = 26
 /** 第 index 行的垂直中心 */
 export function rowCenter(index: number, top = BODY_TOP): number {
-  return top + index * ROW_PITCH + 11
+  return top + index * ROW_PITCH + 12
 }
 /** 第 index 行、给定字号下的文字基线 */
-export function rowBaseline(index: number, size = 11, top = BODY_TOP): number {
+export function rowBaseline(index: number, size = 14, top = BODY_TOP): number {
   return rowCenter(index, top) + size * 0.36
 }
 /** 在 [top, top+height] 范围内垂直居中时的文字基线 */
@@ -339,13 +377,13 @@ export interface PillResult {
   svg: string
   width: number
 }
-export function pill(content: unknown, o: { x: number; y: number; size?: number; tone?: Tone; anchor?: "start" | "end"; stroke?: Tone }): PillResult {
-  const size = o.size ?? 9
+export function pill(content: unknown, o: { x: number; y: number; size?: number; tone?: Tone; anchor?: "start" | "middle" | "end"; stroke?: Tone }): PillResult {
+  const size = o.size ?? 11
   const label = String(content ?? "")
-  const pad = 6
+  const pad = 7
   const width = textWidth(label, size) + pad * 2
-  const height = size + 5
-  const x = o.anchor === "end" ? o.x - width : o.x
+  const height = size + 6
+  const x = o.anchor === "end" ? o.x - width : o.anchor === "middle" ? o.x - width / 2 : o.x
   const y = o.y
   const svg = rect({ x, y, width, height, rx: height / 2, fill: "none", stroke: o.stroke ?? "border", strokeWidth: 1 })
     + text(label, { x: x + width / 2, y: mid(y, height, size), size, tone: o.tone ?? "muted", anchor: "middle" })
@@ -396,16 +434,77 @@ export function stackLines(lines: StackLine[], o: { x: number; top: number; heig
     parts.push(text(row.text, { x: o.x, y: baseline, size: row.size, weight: row.weight, tone: row.tone }))
     if (row.badge) {
       const textW = textWidth(row.text, row.size)
-      const badgeSize = 9
-      const badgeH = 14
-      const badgeW = textWidth(row.badge, badgeSize) + 12
-      const bx = o.x + textW + 7
+      const badgeSize = 10
+      const badgeH = 15
+      const badgeW = textWidth(row.badge, badgeSize) + 14
+      const bx = o.x + textW + 8
       const by = baseline - row.size * 0.34 - badgeH / 2
-      parts.push(rect({ x: bx, y: by, width: badgeW, height: badgeH, rx: 7, fill: "none", stroke: "accent", strokeWidth: 1 }))
+      parts.push(rect({ x: bx, y: by, width: badgeW, height: badgeH, rx: 7.5, fill: "none", stroke: "accent", strokeWidth: 1 }))
       parts.push(text(row.badge, { x: bx + badgeW / 2, y: mid(by, badgeH, badgeSize), size: badgeSize, tone: "accent", anchor: "middle" }))
     }
     cursor += h + rowGap
   })
 
   return parts.join("")
+}
+
+export interface PathOptions {
+  fill?: Tone
+  stroke?: Tone
+  strokeWidth?: number
+  opacity?: number
+  cls?: string
+}
+
+/** 任意路径（奖牌绶带之类没有现成图元的图形） */
+export function path(d: string, o: PathOptions = {}): string {
+  const attrs = [
+    `d="${d}"`,
+    fillAttr(o.fill),
+    strokeAttr(o.stroke),
+    o.strokeWidth !== undefined ? `stroke-width="${num(o.strokeWidth)}"` : "",
+    o.opacity !== undefined ? `opacity="${num(o.opacity)}"` : "",
+  ].filter(Boolean).join(" ")
+  const cls = classAttr([
+    fillClass(o.fill),
+    ...strokeClass(o.stroke, ""),
+    o.cls,
+  ])
+  return `<path${cls} ${attrs}/>`
+}
+
+export interface MetaEntry {
+  /** 16px 灰色图标名（可省略：纯文字项） */
+  icon?: string
+  text: string
+}
+
+/**
+ * 一行元数据：16px 灰图标 + 12px 灰色文字，项间距 12。
+ * anchor="end" 时以 o.x 为右边界整体右对齐，返回实际宽度以便左簇避让。
+ */
+export function metaRun(
+  items: MetaEntry[],
+  o: { x: number; y: number; anchor?: "start" | "end"; size?: number },
+): { svg: string; width: number } {
+  const size = o.size ?? 12
+  const list = items.filter(item => item.text !== "" && item.text !== undefined)
+  if (!list.length) return { svg: "", width: 0 }
+  const iconSize = 16
+  const gap = 12
+  const iconGap = 4
+  const widths = list.map(item => (item.icon ? iconSize + iconGap : 0) + textWidth(item.text, size))
+  const total = widths.reduce((sum, w) => sum + w, 0) + gap * (list.length - 1)
+  let cursor = o.anchor === "end" ? o.x - total : o.x
+  const baseline = o.y + iconSize / 2 + size * 0.36
+  const parts: string[] = []
+  list.forEach((item, index) => {
+    if (item.icon) {
+      parts.push(icon(item.icon, { x: cursor, y: o.y, size: iconSize, tone: "icon" }))
+      cursor += iconSize + iconGap
+    }
+    parts.push(text(item.text, { x: cursor, y: baseline, size, tone: "muted" }))
+    cursor += textWidth(item.text, size) + gap
+  })
+  return { svg: parts.join(""), width: total }
 }

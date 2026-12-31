@@ -16,12 +16,15 @@ text {
 .cm-track { fill: {{track}}; }
 .cm-border { fill: {{border}}; }
 .cm-white { fill: #ffffff; }
+.cm-good { fill: {{good}}; }
+.cm-icon { fill: {{icon}}; }
 
 /* 描边色 */
 .cm-s-fg { stroke: {{fg}}; }
 .cm-s-muted { stroke: {{muted}}; }
 .cm-s-accent { stroke: {{accent}}; }
 .cm-s-border { stroke: {{border}}; }
+.cm-s-good { stroke: {{good}}; }
 
 /* 图标继承色（嵌套 svg 用 currentColor 描边） */
 .cm-c-fg { color: {{fg}}; }
@@ -29,6 +32,8 @@ text {
 .cm-c-accent { color: {{accent}}; }
 .cm-c-accent-fg { color: {{accentFg}}; }
 .cm-c-white { color: #ffffff; }
+.cm-c-icon { color: {{icon}}; }
+.cm-c-good { color: {{good}}; }
 
 /* 贡献日历色阶：0 空格 → 4 最深 */
 .cal-l0 { fill: {{cal0}}; }
@@ -43,3 +48,6 @@ text {
 
 /* 数字等宽对齐（分数、百分比、时间戳） */
 .cm-num { font-variant-numeric: tabular-nums; }
+
+/* 统一斜体小字页脚 */
+.cm-italic { font-style: italic; }

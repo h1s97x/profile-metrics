@@ -1,33 +1,32 @@
 <%
-  /* 置顶仓库：有描述时行高 34（两行），无描述 18，行距 6。 */
+  /* 置顶仓库：主色链接标题 + 可选 12px 描述 + 一行元数据（★ / fork 矢量图标、语言、license）。 */
   const L = 8
   const R = innerWidth - 8
-  const nameX = L + 14
-  const statsRight = R
-  const statsW = 96
-  const rowH = Number(data.rowHeight) || 18
+  const W = R - L
+  const rowH = Number(data.rowHeight) || 38
   const withDesc = !!data.description
+  const PITCH = rowH + 6
 %>
 <g class="plugin-pinned" data-height="<%= height %>">
-  <%- h.head({ icon: "bookmark", title: "Pinned", metric: `${data.total} repositories`, right: R }) %>
+  <%- h.head({ icon: "bookmark", title: "Pinned", metric: `${h.compact(data.total)} repositories`, right: R }) %>
   <% if (data.repos && data.repos.length) { %>
-    <% data.repos.forEach((repo, index) => { const top = 32 + index * (rowH + 6); const nameBase = withDesc ? top + 13 : h.mid(top, rowH, 12); const statsBase = withDesc ? top + 13 : h.mid(top, rowH, 10); const nameMax = statsRight - statsW - 8 - nameX; const name = h.fitText(repo.name, nameMax - 44, 12); const nameW = h.textWidth(name, 12) %>
-      <%- h.circle(L + 4, top + (withDesc ? 9 : rowH / 2), 4, { fill: repo.color }) %>
-      <%- h.text(name, { x: nameX, y: nameBase, size: 12, weight: 600, tone: "accent" }) %>
-      <% let pillX = nameX + nameW + 6 %>
-      <% if (repo.language) { const r = h.pill(h.fitText(repo.language, 64, 9), { x: pillX, y: nameBase - 10, tone: "muted" }); pillX += r.width + 4 %>
-        <%- r.svg %>
+    <% data.repos.forEach((repo, index) => {
+      const top = 32 + index * PITCH
+      const metaTop = withDesc ? top + 38 : top + 20
+      const items = []
+      if (String(repo.stars) !== "0") items.push({ icon: "star", text: String(repo.stars) })
+      if (String(repo.forks) !== "0") items.push({ icon: "git-branch", text: String(repo.forks) })
+      if (repo.language) items.push({ text: repo.language })
+      if (repo.license) items.push({ text: repo.license })
+      const meta = h.metaRun(items, { x: L, y: metaTop })
+    %>
+      <%- h.text(h.fitText(repo.name, W, 14), { x: L, y: top + 15, size: 14, weight: 600, tone: "accent" }) %>
+      <% if (withDesc && repo.description) { %>
+        <%- h.text(h.fitText(repo.description, W, 12), { x: L, y: top + 31, size: 12, tone: "muted" }) %>
       <% } %>
-      <% if (repo.license && pillX < statsRight - statsW - 20) { const r = h.pill(h.fitText(repo.license, 60, 9), { x: pillX, y: nameBase - 10, tone: "muted" }); pillX += r.width + 4 %>
-        <%- r.svg %>
-      <% } %>
-      <%- h.text(`★ ${repo.stars}`, { x: statsRight, y: statsBase, size: 10, tone: "muted", anchor: "end", cls: "cm-num" }) %>
-      <%- h.text(`⑂ ${repo.forks}`, { x: statsRight - 50, y: statsBase, size: 10, tone: "muted", anchor: "end", cls: "cm-num" }) %>
-      <% if (withDesc) { %>
-        <%- h.text(h.fitText(repo.description, R - nameX, 10), { x: nameX, y: top + 28, size: 10, tone: "muted" }) %>
-      <% } %>
+      <g class="pinned-meta"><%- meta.svg %></g>
     <% }) %>
   <% } else { %>
-    <%- h.text("No pinned repositories", { x: L, y: h.mid(32, 20, 11), size: 11, tone: "muted" }) %>
+    <%- h.text("No pinned repositories", { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
   <% } %>
 </g>

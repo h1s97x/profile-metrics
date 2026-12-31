@@ -203,13 +203,12 @@ async function main(): Promise<void> {
   }
 
   const footer = `Last updated ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC · cnb-metrics for CNB`
-  // 时间戳只印一次：每张卡都带会在拼图里重复 N 遍
-  const lastIndex = rendered.length - 1
 
-  const heights = rendered.map((item, index) => canvasHeight({
+  // 四张卡各自带统一页脚（设计规范要求），高度都含页脚 24px
+  const heights = rendered.map(item => canvasHeight({
     sections: item.sections,
     warnings: item.warnings,
-    footer: index === lastIndex ? footer : "",
+    footer,
     padding: config.padding,
     gap: config.gap,
   }))
@@ -231,7 +230,7 @@ async function main(): Promise<void> {
     return config.output.replace(/\.svg$/i, "") + `-${theme}.svg`
   }
 
-  for (const [index, item] of rendered.entries()) {
+  for (const item of rendered) {
     for (const theme of themes) {
       const relative = fileFor(item.card.name, theme)
       const output = path.resolve(process.cwd(), relative)
@@ -244,7 +243,7 @@ async function main(): Promise<void> {
         theme,
         preset: config.preset,
         accent: config.accent || undefined,
-        footer: index === lastIndex ? footer : "",
+        footer,
         warnings: item.warnings,
         padding: config.padding,
         gap: config.gap,

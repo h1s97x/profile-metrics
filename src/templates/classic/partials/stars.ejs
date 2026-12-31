@@ -1,21 +1,25 @@
 <%
-  /* 收藏的仓库：圆点 + 路径 + 语言胶囊 + ★ 数。 */
+  /* 收藏仓库：主色链接标题 + 一行元数据（★ 矢量图标、语言）；★0 省略。 */
   const L = 8
   const R = innerWidth - 8
-  const nameX = L + 14
-  const countW = 46
-  const pillRight = R - countW - 8
+  const W = R - L
+  const PITCH = 44
 %>
 <g class="plugin-stars" data-height="<%= height %>">
-  <%- h.head({ icon: "star", title: "Stars", metric: `${data.total} starred`, right: R }) %>
+  <%- h.head({ icon: "star", title: "Stars", metric: `${h.compact(data.total)} starred`, right: R }) %>
   <% if (data.repos && data.repos.length) { %>
-    <% data.repos.forEach((repo, index) => { const center = h.rowCenter(index); const lang = repo.language ? h.fitText(repo.language, 64, 9) : ""; const langW = lang ? h.textWidth(lang, 9) + 12 : 0 %>
-      <%- h.circle(L + 4, center, 4, { fill: repo.color }) %>
-      <%- h.text(h.fitText(repo.path, (lang ? pillRight - langW : pillRight) - 8 - nameX, 11), { x: nameX, y: h.rowBaseline(index, 11), size: 11, tone: "fg" }) %>
-      <% if (lang) { %><%- h.pill(lang, { x: pillRight, y: center - 7, anchor: "end" }).svg %><% } %>
-      <%- h.text(`★ ${repo.stars}`, { x: R, y: h.rowBaseline(index, 10), size: 10, tone: "muted", anchor: "end", cls: "cm-num" }) %>
+    <% data.repos.forEach((repo, index) => {
+      const top = 32 + index * PITCH
+      const metaTop = top + 20
+      const items = []
+      if (String(repo.stars) !== "0") items.push({ icon: "star", text: String(repo.stars) })
+      if (repo.language) items.push({ text: repo.language })
+      const meta = h.metaRun(items, { x: L, y: metaTop })
+    %>
+      <%- h.text(h.fitText(repo.path || repo.name, W, 14), { x: L, y: top + 15, size: 14, weight: 600, tone: "accent" }) %>
+      <g class="stars-meta"><%- meta.svg %></g>
     <% }) %>
   <% } else { %>
-    <%- h.text("No starred repositories", { x: L, y: h.mid(32, 20, 11), size: 11, tone: "muted" }) %>
+    <%- h.text("No starred repositories", { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
   <% } %>
 </g>

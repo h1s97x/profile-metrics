@@ -18,10 +18,10 @@ import type { ApiUser, Person } from "../../api.ts"
 import type { Plugin } from "../../types.ts"
 
 const TITLE_HEIGHT = 24
-const ROW_HEIGHT = 22
+const ROW_HEIGHT = 24
 const ROW_GAP = 2
 const PADDING = 8
-const EMPTY_HEIGHT = 20
+const EMPTY_HEIGHT = 24
 // people 回答的是"认识的人"，不是完整名单；翻页会把请求数放大到 N 页，不值当
 const PAGE_SIZE = 100
 

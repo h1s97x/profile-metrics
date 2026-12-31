@@ -1,22 +1,32 @@
 <%
-  /* 组织/团队列表：圆点 + 名称 + slug + 仓库数。 */
+  /* 团队列表：16px 灰图标 + 14px 名称 + 右侧 slug 与仓库数（列锚点右对齐）。 */
   const L = 8
   const R = innerWidth - 8
-  const nameX = L + 14
-  const reposW = 46
-  const slugRight = R - reposW - 8
+  const nameX = L + 22
+  const groups = data.groups || []
 %>
 <g class="plugin-groups" data-height="<%= height %>">
   <%- h.head({ icon: "users", title: "Groups", metric: `${data.total} groups`, right: R }) %>
-  <% if (data.groups && data.groups.length) { %>
-    <% data.groups.forEach((group, index) => { const center = h.rowCenter(index); const baseline = h.rowBaseline(index, 11) %>
-      <%- h.circle(L + 4, center, 4, { fill: "accent" }) %>
-      <% const slug = h.fitText(group.slug || "", 90, 10); const slugW = slug ? h.textWidth(slug, 10) : 0 %>
-      <%- h.text(h.fitText(group.name, (slug ? slugRight - slugW - 8 : slugRight) - 8 - nameX, 11), { x: nameX, y: baseline, size: 11, tone: "fg" }) %>
-      <% if (slug) { %><%- h.text(slug, { x: slugRight, y: h.rowBaseline(index, 10), size: 10, tone: "muted", anchor: "end" }) %><% } %>
-      <% if (group.repos) { %><%- h.text(`${group.repos} repos`, { x: R, y: h.rowBaseline(index, 10), size: 10, tone: "muted", anchor: "end", cls: "cm-num" }) %><% } %>
+  <% if (groups.length) { %>
+    <% groups.forEach((group, index) => {
+      const center = h.rowCenter(index)
+      const reposText = group.repos ? `${group.repos} repos` : ""
+      const reposW = reposText ? h.textWidth(reposText, 12) : 0
+      const slugRight = R - (reposText ? reposW + 12 : 0)
+      const slug = group.slug ? h.fitText(group.slug, 96, 12) : ""
+      const slugW = slug ? h.textWidth(slug, 12) : 0
+      const nameAvail = Math.max(0, (slug ? slugRight - slugW - 10 : slugRight) - nameX)
+    %>
+      <%- h.icon("folder", { x: L, y: center - 8, size: 16, tone: "icon" }) %>
+      <%- h.text(h.fitText(group.name, nameAvail, 14), { x: nameX, y: h.rowBaseline(index, 14), size: 14, tone: "fg" }) %>
+      <% if (slug) { %>
+        <%- h.text(slug, { x: slugRight, y: h.rowBaseline(index, 12), size: 12, tone: "muted", anchor: "end" }) %>
+      <% } %>
+      <% if (reposText) { %>
+        <%- h.text(reposText, { x: R, y: h.rowBaseline(index, 12), size: 12, tone: "muted", anchor: "end" }) %>
+      <% } %>
     <% }) %>
   <% } else { %>
-    <%- h.text(`${data.total} groups`, { x: L, y: h.mid(32, 20, 11), size: 11, tone: "muted" }) %>
+    <%- h.text(data.countOnly ? "Group list unavailable" : "No groups", { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
   <% } %>
 </g>

@@ -17,10 +17,10 @@ import type { Plugin } from "../../types.ts"
 
 const TITLE_HEIGHT = 24
 const PADDING = 8
-const EMPTY_ROW = 20
-/** 徽章格：图标块 26 + 间距 4 + 标签 12 */
-const CELL_HEIGHT = 42
-const CELL_GAP = 4
+const EMPTY_ROW = 24
+/** 徽章格：奖牌插画 32 + 名称 16 + 描边计数胶囊 20 */
+const CELL_HEIGHT = 68
+const CELL_GAP = 8
 
 interface Goal {
   key: string

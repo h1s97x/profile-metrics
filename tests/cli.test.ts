@@ -146,7 +146,7 @@ describe("CLI：插件失败隔离", () => {
 
 describe("CLI：多卡片模式", () => {
   // 拼图的产出：每张卡一个 SVG，外加行间占位图与可直接粘进 README 的片段
-  test("一次运行产出多张卡片，等高对齐且页脚只出现在最后一张", () => {
+  test("一次运行产出多张卡片，等高对齐且每张卡都带斜体页脚", () => {
     const dir = tempDir()
     const names = ["general", "repos", "people"]
     const { code } = runCli({
@@ -170,8 +170,10 @@ describe("CLI：多卡片模式", () => {
     assert.equal(new Set(heights).size, 1, `高度不一致: ${heights.join(", ")}`)
 
     // 时间戳只印一次，否则拼图里会重复 N 遍
-    assert.ok(!svgs[0].includes("Last updated"))
-    assert.ok(svgs[svgs.length - 1].includes("Last updated"))
+    for (const svg of svgs) {
+      assert.ok(svg.includes("Last updated"), "每张卡都应带页脚时间戳")
+      assert.ok(svg.includes("cm-italic"), "页脚统一用斜体")
+    }
 
     const embed = fs.readFileSync(path.join(dir, "embed.md"), "utf8")
     assert.match(embed, /align="left"/)

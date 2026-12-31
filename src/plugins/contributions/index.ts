@@ -20,7 +20,7 @@ import type { Calendar, CalendarEntry } from "../../api.ts"
 import type { Plugin } from "../../types.ts"
 
 const TITLE_HEIGHT = 24
-const ROW_HEIGHT = 22
+const ROW_HEIGHT = 24
 const ROW_GAP = 2
 const PADDING = 8
 

@@ -22,15 +22,15 @@ describe("palette 主题预设", () => {
     for (const preset of palette.PRESETS) {
       for (const theme of ["light", "dark"]) {
         const p = palette.resolvePalette({ preset, theme })
-        for (const key of ["fg", "muted", "border", "accent", "accentFg", "card", "track"] as const) {
+        for (const key of ["fg", "muted", "border", "accent", "accentFg", "card", "track", "good", "icon"] as const) {
           assert.match(p[key], HEX, `${preset}/${theme}.${key} 不是颜色: ${p[key]}`)
         }
         assert.equal(p.cal.length, 5)
         for (const color of p.cal) assert.match(color, HEX, `${preset}/${theme} 色阶非法: ${color}`)
-        // transparent 只去掉背景与色带，仍保留边框便于辨认卡片边界
+        // transparent 只去掉背景；其余预设都有实底色
         assert.equal(p.background === "none", preset === "transparent")
-        if (preset === "transparent") assert.equal(p.bandOpacity, 0)
-        else assert.ok(p.bandOpacity > 0)
+        // 图标固定中性灰
+        assert.equal(p.icon, "#959da5")
       }
     }
   })
@@ -100,16 +100,16 @@ describe("renderSvg 主题与预设", () => {
 
     const custom = (await renderSvg({ sections: [section("x", 40)], accent: "#e0357a" })).svg
     assert.match(custom, /\.cm-accent \{ fill: #e0357a; \}/)
-    assert.match(custom, /stop-color="#e0357a"/)
+    assert.ok(!custom.includes("stop-color"), "顶部渐变雾带已移除，不应再有 stop-color")
     // 自定义主色也进日历色阶与当前格描边
     assert.match(custom, /\.cal-l4 \{ fill: #e0357a; \}/)
     assert.match(custom, /\.cal-today \{ stroke: #e0357a;/)
 
     const transparent = (await renderSvg({ sections: [section("x", 40)], preset: "transparent" })).svg
     assert.ok(transparent.includes('fill="none"'))
-    assert.ok(!transparent.includes("cm-band"), "transparent 预设不应画顶部色带")
-    // 背景透明但仍画边框
-    assert.match(transparent, /<rect x="0\.5" y="0\.5"[^>]*fill="none" stroke="#d0d7de"/)
+    assert.ok(!transparent.includes("cm-band"), "不应再有顶部色带")
+    // 整卡厚重边框已去掉：背景透明时只有背景 rect，没有任何 x=0.5 描边 rect
+    assert.ok(!/<rect x="0\.5" y="0\.5"/.test(transparent))
   })
 
   test("非法 preset / accent 让渲染直接失败，而不是悄悄回落", async () => {
@@ -137,17 +137,17 @@ describe("renderSvg 主题与预设", () => {
       const { html } = await renderPartial({ template: "classic", plugin: registry.base, data })
       assert.ok(!html.includes("base-avatar"), "不应再画 <image> 头像")
       assert.ok(!html.includes(utils.PLACEHOLDER) && !html.includes("data:image/svg+xml;base64,"), "不应包含灰色占位图")
-      assert.match(html, /class="cm-accent base-monogram"/)
-      assert.match(html, /class="cm-accent-fg base-monogram-text"[^>]*>AL</)
+      assert.match(html, /class="cm-card cm-s-border base-monogram"/)
+      assert.match(html, /class="cm-fg base-monogram-text"[^>]*>AL</)
     }
   })
 
-  test("有头像时输出 64px 圆形头像并带主色描边", async () => {
+  test("有头像时输出 64px 圆形头像并带中性描边", async () => {
     const data = await prepare(registry.base)
     const { html } = await renderPartial({ template: "classic", plugin: registry.base, data })
     assert.match(html, /<image class="base-avatar"[^>]*width="64" height="64"/)
     assert.ok(!html.includes("base-monogram"))
-    // 头像区几何：从 96 缩到 64，身份区仍落在插件声明的 104 高度内
-    assert.match(html, /data-height="180"/)
+    // 头像区几何：头像 64，身份区 104 + 统计区 54 + 内边距 16 = 174
+    assert.match(html, /data-height="174"/)
   })
 })

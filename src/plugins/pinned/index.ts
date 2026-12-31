@@ -17,10 +17,11 @@ const PADDING = 8
 const TITLE_HEIGHT = 24
 const ROW_GAP = 6
 // 行高取决于是否显示描述，在 prepare 中定好后由 height(data) 回读
-const ROW_HEIGHT_WITH_DESC = 34
-const ROW_HEIGHT_NO_DESC = 18
+// 两行结构：14px 蓝色链接标题 + 可选 12px 描述 + 一行 16px 灰图标元数据
+const ROW_HEIGHT_WITH_DESC = 56
+const ROW_HEIGHT_NO_DESC = 38
 const OTHER_COLOR = "#8b949e"
-const EMPTY_HEIGHT = 20
+const EMPTY_HEIGHT = 24
 
 export interface PinnedRow {
   name: string

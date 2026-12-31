@@ -16,12 +16,13 @@ import type { Plugin } from "../../types.ts"
 
 // 布局常量：与 partial 内联样式一一对应，改动需同步
 const PADDING = 8          // 插件内边距（上下）
-const GAP = 1              // 格子间距
+const GAP = 3              // 格子间距
 const CELL_MIN = 5         // 格子最小边长
 const CELL_MAX = 12        // 格子最大边长
 const WEEKDAY_WIDTH = 24   // 左侧星期标签占位
-const MONTH_HEIGHT = 12    // 顶部月份标签行
-const LEGEND_HEIGHT = 14   // 底部图例行
+const TITLE_HEIGHT = 24    // 顶部区块标题行（与其它插件一致）
+const MONTH_HEIGHT = 14    // 月份标签行
+const LEGEND_HEIGHT = 16   // 底部 Less/More 图例行
 const MAX_WEEKS = 53       // 一整年
 // renderer 的外层内边距，插件可用宽度需扣掉它
 const CANVAS_PADDING = 16
@@ -231,7 +232,7 @@ const calendar: Plugin<CalendarData> = {
       metric,
       metricLabel: METRIC_LABELS[metric] ?? metric,
       gridHeight,
-      height: PADDING * 2 + MONTH_HEIGHT + gridHeight + LEGEND_HEIGHT,
+      height: PADDING * 2 + TITLE_HEIGHT + MONTH_HEIGHT + gridHeight + LEGEND_HEIGHT,
     }
   },
 }

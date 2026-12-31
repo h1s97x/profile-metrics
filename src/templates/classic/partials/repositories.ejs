@@ -1,24 +1,31 @@
 <%
-  /* 最近更新的仓库：圆点 + 名称 + 语言胶囊 + ★ 数 + 更新时间。 */
+  /* 最近更新仓库：每行 = 主色链接标题（14/600）+ 一行元数据（16px 灰图标 + 12px 灰字）。
+     ★0 省略；与上一行同日期的更新时间省略，避免重复。 */
   const L = 8
   const R = innerWidth - 8
-  const nameX = L + 14
-  const updatedW = 64
-  const statsRight = R - updatedW - 6
-  const statsW = 46
-  const pillRight = statsRight - statsW - 8
+  const W = R - L
+  const PITCH = 44
+  let lastDate = ""
 %>
 <g class="plugin-repositories" data-height="<%= height %>">
-  <%- h.head({ icon: "package", title: "Repositories", metric: `${data.total} repositories`, right: R }) %>
+  <%- h.head({ icon: "package", title: "Repositories", metric: `${h.compact(data.total)} repositories`, right: R }) %>
   <% if (data.repos && data.repos.length) { %>
-    <% data.repos.forEach((repo, index) => { const center = h.rowCenter(index); const lang = repo.language ? h.fitText(repo.language, 64, 9) : ""; const langW = lang ? h.textWidth(lang, 9) + 12 : 0 %>
-      <%- h.circle(L + 4, center, 4, { fill: repo.color }) %>
-      <%- h.text(h.fitText(repo.name, (lang ? pillRight - langW : pillRight) - 8 - nameX, 11), { x: nameX, y: h.rowBaseline(index, 11), size: 11, tone: "fg" }) %>
-      <% if (lang) { %><%- h.pill(lang, { x: pillRight, y: center - 7, anchor: "end" }).svg %><% } %>
-      <%- h.text(`★ ${repo.stars}`, { x: statsRight, y: h.rowBaseline(index, 10), size: 10, tone: "muted", anchor: "end", cls: "cm-num" }) %>
-      <%- h.text(repo.updated, { x: R, y: h.rowBaseline(index, 10), size: 10, tone: "muted", anchor: "end", cls: "cm-num" }) %>
+    <% data.repos.forEach((repo, index) => {
+      const top = 32 + index * PITCH
+      const metaTop = top + 20
+      const items = []
+      if (String(repo.stars) !== "0") items.push({ icon: "star", text: String(repo.stars) })
+      if (repo.language) items.push({ text: repo.language })
+      const left = h.metaRun(items, { x: L, y: metaTop })
+      const rightItems = []
+      if (repo.updated && repo.updated !== lastDate) rightItems.push({ icon: "clock", text: repo.updated })
+      if (repo.updated) lastDate = repo.updated
+      const right = h.metaRun(rightItems, { x: R, y: metaTop, anchor: "end" })
+    %>
+      <%- h.text(h.fitText(repo.name, W, 14), { x: L, y: top + 15, size: 14, weight: 600, tone: "accent" }) %>
+      <g class="repo-meta"><%- left.svg %><%- right.svg %></g>
     <% }) %>
   <% } else { %>
-    <%- h.text("No repositories", { x: L, y: h.mid(32, 20, 11), size: 11, tone: "muted" }) %>
+    <%- h.text("No repositories", { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
   <% } %>
 </g>

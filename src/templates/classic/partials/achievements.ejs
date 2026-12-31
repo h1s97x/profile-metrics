@@ -1,25 +1,47 @@
 <%
-  /* 成就徽章：4 列网格，每格 42（图标 26 + 间距 + 标签），格距 4。 */
+  /* 成就墙：4 列网格。每格 = 手绘感奖牌（两条绶带 + 圆盘 + 内圈描边 + 图标）
+     + 12px 名称 + 描边计数胶囊；未解锁的灰化（圆盘用边框灰、图标与文字灰）。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
   const COLS = 4
-  const cellH = 42
-  const cellGap = 4
+  const cellH = 68
+  const cellGap = 8
   const cellW = (W - (COLS - 1) * cellGap) / COLS
   const top = 32
 %>
 <g class="plugin-achievements" data-height="<%= height %>">
   <%- h.head({ icon: "award", title: "Achievements", metric: `${data.unlocked} unlocked`, right: R }) %>
   <% if (data.badges && data.badges.length) { %>
-    <% data.badges.forEach((badge, index) => { const row = Math.floor(index / COLS); const col = index % COLS; const x = L + col * (cellW + cellGap); const y = top + row * (cellH + cellGap); const cx = x + cellW / 2 %>
-      <g class="achv-cell<%= badge.reached ? "" : " achv-locked" %>">
-        <%- h.rect({ x: cx - 13, y: y + 1, width: 26, height: 26, rx: 8, fill: badge.color }) %>
-        <%- h.icon(badge.icon, { x: cx - 7, y: y + 7, size: 14, tone: "white" }) %>
-        <%- h.text(h.fitText(badge.label, cellW - 2, 9), { x: cx, y: y + 38, size: 9, tone: "muted", anchor: "middle" }) %>
+    <% data.badges.forEach((badge, index) => {
+      const row = Math.floor(index / COLS)
+      const col = index % COLS
+      const x = L + col * (cellW + cellGap)
+      const y = top + row * (cellH + cellGap)
+      const cx = x + cellW / 2
+      const reached = !!badge.reached
+      const parts = String(badge.label || "").split(" ")
+      const count = parts[0] || ""
+      const name = parts.slice(1).join(" ") || badge.label || ""
+      const disc = reached ? badge.color : "border"
+      const ring = reached ? "#ffffff" : "muted"
+      const y0 = y + 2
+      const discCy = y0 + 18
+      const ribbonL = `M ${h.num(cx - 7)} ${h.num(y0)} L ${h.num(cx - 2.5)} ${h.num(y0)} L ${h.num(cx)} ${h.num(y0 + 12)} L ${h.num(cx - 4.5)} ${h.num(y0 + 10)} Z`
+      const ribbonR = `M ${h.num(cx + 7)} ${h.num(y0)} L ${h.num(cx + 2.5)} ${h.num(y0)} L ${h.num(cx)} ${h.num(y0 + 12)} L ${h.num(cx + 4.5)} ${h.num(y0 + 10)} Z`
+      const pill = h.pill(count, { x: cx, y: y + 49, size: 10, tone: reached ? badge.color : "muted", stroke: reached ? badge.color : "border", anchor: "middle" })
+    %>
+      <g class="achv-cell<%= reached ? "" : " achv-locked" %>">
+        <%- h.path(ribbonL, { fill: disc, opacity: 0.55 }) %>
+        <%- h.path(ribbonR, { fill: disc, opacity: 0.55 }) %>
+        <%- h.circle(cx, discCy, 11, { fill: disc }) %>
+        <%- h.circle(cx, discCy, 8, { fill: "none", stroke: ring, strokeWidth: 1, opacity: 0.6 }) %>
+        <%- h.icon(badge.icon, { x: cx - 6, y: discCy - 6, size: 12, tone: reached ? "white" : "muted" }) %>
+        <%- h.text(h.fitText(name, cellW - 2, 12), { x: cx, y: y + 45, size: 12, tone: "muted", anchor: "middle" }) %>
+        <%- pill.svg %>
       </g>
     <% }) %>
   <% } else { %>
-    <%- h.text("还没有解锁成就", { x: L, y: h.mid(32, 20, 11), size: 11, tone: "muted" }) %>
+    <%- h.text("还没有解锁成就", { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
   <% } %>
 </g>

@@ -27,8 +27,10 @@ export interface Palette {
   track: string
   /** 贡献日历 5 档色阶：0 为空格子，4 为最深 */
   cal: [string, string, string, string, string]
-  /** 顶部渐变色带透明度，0 表示不画（transparent 预设） */
-  bandOpacity: number
+  /** 语义色（正向）：柱状图 / 进度 / 互关徽章，不随 accent 变化 */
+  good: string
+  /** 通用图标灰：所有 16px 线性图标统一用它，不抢主色 */
+  icon: string
   /** 是否由用户指定了 accent（色阶是按主色推导出来的） */
   customAccent: boolean
 }
@@ -42,18 +44,21 @@ interface Scheme {
   card: string
   track: string
   cal: [string, string, string, string, string]
-  band: number
+  good: string
 }
+
+/** 图标灰固定不随深浅/预设变化（与 GitHub 的 icon 前景一致） */
+const ICON_GRAY = "#959da5"
 
 const GITHUB_LIGHT: Scheme = {
   bg: "#ffffff", fg: "#1f2328", muted: "#656d76", border: "#d0d7de",
   accent: "#0969da", card: "#f6f8fa", track: "#eaeef2",
-  cal: ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"], band: 0.1,
+  cal: ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"], good: "#1a7f37",
 }
 const GITHUB_DARK: Scheme = {
   bg: "#0d1117", fg: "#e6edf3", muted: "#8b949e", border: "#30363d",
   accent: "#58a6ff", card: "#161b22", track: "#21262d",
-  cal: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"], band: 0.14,
+  cal: ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353"], good: "#3fb950",
 }
 
 const SCHEMES: Record<PresetName, { light: Scheme; dark: Scheme }> = {
@@ -62,41 +67,41 @@ const SCHEMES: Record<PresetName, { light: Scheme; dark: Scheme }> = {
     light: {
       bg: "#e1e2e7", fg: "#3760bf", muted: "#5f6fa5", border: "#a8aecb",
       accent: "#2e7de9", card: "#d4d6e4", track: "#c4c8da",
-      cal: ["#ccd0e0", "#9ece6a", "#73da70", "#41a6b5", "#2e7de9"], band: 0.1,
+      cal: ["#ccd0e0", "#9ece6a", "#73da70", "#41a6b5", "#2e7de9"], good: "#2e7d32",
     },
     dark: {
       bg: "#1a1b26", fg: "#c0caf5", muted: "#787fa6", border: "#2f334d",
       accent: "#7aa2f7", card: "#222436", track: "#292e42",
-      cal: ["#1f2335", "#2e5a88", "#3d8fb8", "#7aa2f7", "#bb9af7"], band: 0.16,
+      cal: ["#1f2335", "#2e5a88", "#3d8fb8", "#7aa2f7", "#bb9af7"], good: "#9ece6a",
     },
   },
   gruvbox: {
     light: {
       bg: "#fbf1c7", fg: "#3c3836", muted: "#7c6f64", border: "#d5c4a1",
       accent: "#af3a03", card: "#f2e5bc", track: "#ebdbb2",
-      cal: ["#ebdbb2", "#b8bb26", "#8ec07c", "#689d6a", "#458588"], band: 0.1,
+      cal: ["#ebdbb2", "#b8bb26", "#8ec07c", "#689d6a", "#458588"], good: "#79740e",
     },
     dark: {
       bg: "#282828", fg: "#ebdbb2", muted: "#a89984", border: "#3c3836",
       accent: "#fe8019", card: "#32302f", track: "#3c3836",
-      cal: ["#3c3836", "#665c54", "#b8bb26", "#8ec07c", "#fabd2f"], band: 0.16,
+      cal: ["#3c3836", "#665c54", "#b8bb26", "#8ec07c", "#fabd2f"], good: "#b8bb26",
     },
   },
   radical: {
     light: {
       bg: "#fff7fb", fg: "#2a1a2e", muted: "#8b6a83", border: "#f0d3e3",
       accent: "#e0357a", card: "#fceef5", track: "#f6e3ee",
-      cal: ["#f6e3ee", "#ffc2dd", "#ff8fbc", "#e0357a", "#9c1d63"], band: 0.1,
+      cal: ["#f6e3ee", "#ffc2dd", "#ff8fbc", "#e0357a", "#9c1d63"], good: "#1a936f",
     },
     dark: {
       bg: "#14121f", fg: "#e6e1ff", muted: "#8b86a8", border: "#2a2740",
       accent: "#ff5c8a", card: "#1c1a2e", track: "#26233a",
-      cal: ["#26233a", "#5a2a5e", "#b8297f", "#ff5c8a", "#ffb86c"], band: 0.18,
+      cal: ["#26233a", "#5a2a5e", "#b8297f", "#ff5c8a", "#ffb86c"], good: "#5ee6a8",
     },
   },
   transparent: {
-    light: { ...GITHUB_LIGHT, bg: "none", band: 0 },
-    dark: { ...GITHUB_DARK, bg: "none", band: 0 },
+    light: { ...GITHUB_LIGHT, bg: "none" },
+    dark: { ...GITHUB_DARK, bg: "none" },
   },
 }
 
@@ -177,7 +182,8 @@ export function resolvePalette({ preset = "github", theme = "light", accent }: P
     card: scheme.card,
     track: scheme.track,
     cal: [...scheme.cal] as [string, string, string, string, string],
-    bandOpacity: scheme.band,
+    good: scheme.good,
+    icon: ICON_GRAY,
     customAccent: false,
   }
 
@@ -208,6 +214,8 @@ export function cssTokens(palette: Palette): Record<string, string> {
     accentFg: palette.accentFg,
     card: palette.card,
     track: palette.track,
+    good: palette.good,
+    icon: palette.icon,
     cal0: palette.cal[0],
     cal1: palette.cal[1],
     cal2: palette.cal[2],

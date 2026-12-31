@@ -18,7 +18,7 @@ import type { Plugin } from "../../types.ts"
 
 const TITLE_HEIGHT = 24
 const PADDING = 8
-const BODY_HEIGHT = 56
+const BODY_HEIGHT = 80
 
 export interface ScoreMonth {
   label: string

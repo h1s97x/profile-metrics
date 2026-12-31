@@ -1,37 +1,38 @@
 <%
   /* 身份区 + 统计条。
-     头像从 96px 缩到 64px（区块高度仍是插件声明的 104，向上/下留白更透气）；
-     没有可用头像时画主色圆 + 首字母 monogram，不再回落到灰色人形占位图。 */
+     头像 64px 与 monogram 圆共用左列（L..L+64），文字列统一从 L+64+14 起排，
+     不再出现圆压住昵称/账号/简介的重叠；
+     字号四级：昵称 20 / 用户名 14 / 简介 14 / 元信息 12，统计值 16 / 标签 12。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
   const TOP = 8
   const showAvatar = !!data.showAvatar
   const showStats = !!data.showStats
-  const statsH = showStats ? 60 : 0
+  const statsH = showStats ? 54 : 0
   const blockH = Number(data.identityHeight) || Math.max(0, height - 16 - statsH)
   const hasAvatar = showAvatar && !!data.avatar && data.avatar !== h.PLACEHOLDER_AVATAR
   const avatarSize = 64
-  const textX = hasAvatar ? L + avatarSize + 14 : L
+  const textX = showAvatar ? L + avatarSize + 14 : L
   const textW = R - textX
   const verified = !!data.verified
   const meta = [data.meta, data.joined ? "joined " + data.joined : ""].filter(Boolean).join(" · ")
   const lines = [
-    { text: data.name || data.login || "", size: 20, weight: 700, tone: "fg", maxLines: 1, width: verified ? textW - 58 : textW, badge: verified ? "verified" : "" },
-    { text: "@" + (data.login || ""), size: 12, tone: "muted", maxLines: 1 },
+    { text: data.name || data.login || "", size: 20, weight: 700, tone: "fg", maxLines: 1, width: verified ? textW - 62 : textW, badge: verified ? "verified" : "" },
+    { text: "@" + (data.login || ""), size: 14, tone: "muted", maxLines: 1 },
   ]
-  if (data.bio) lines.push({ text: data.bio, size: 11.5, tone: "fg", maxLines: 2 })
-  if (meta) lines.push({ text: meta, size: 10.5, tone: "muted", maxLines: 1 })
+  if (data.bio) lines.push({ text: data.bio, size: 14, tone: "fg", maxLines: 2 })
+  if (meta) lines.push({ text: meta, size: 12, tone: "muted", maxLines: 1 })
 %>
 <g class="plugin-base" data-height="<%= height %>">
   <% if (showAvatar) { %>
     <% if (hasAvatar) { %>
       <defs><clipPath id="cm-avatar"><circle cx="<%= h.num(L + avatarSize / 2) %>" cy="<%= h.num(TOP + blockH / 2) %>" r="<%= avatarSize / 2 - 1 %>" /></clipPath></defs>
       <image class="base-avatar" href="<%= data.avatar %>" xlink:href="<%= data.avatar %>" x="<%= L %>" y="<%= h.num(TOP + (blockH - avatarSize) / 2) %>" width="<%= avatarSize %>" height="<%= avatarSize %>" preserveAspectRatio="xMidYMid slice" clip-path="url(#cm-avatar)" />
-      <%- h.circle(L + avatarSize / 2, TOP + blockH / 2, avatarSize / 2 - 0.75, { fill: "none", stroke: "accent", strokeWidth: 1.5 }) %>
+      <%- h.circle(L + avatarSize / 2, TOP + blockH / 2, avatarSize / 2 - 0.75, { fill: "none", stroke: "border", strokeWidth: 1.5 }) %>
     <% } else { %>
-      <%- h.circle(L + avatarSize / 2, TOP + blockH / 2, avatarSize / 2, { fill: "accent", cls: "base-monogram" }) %>
-      <%- h.text(h.initials(data.name, data.login), { x: L + avatarSize / 2, y: h.mid(TOP + (blockH - avatarSize) / 2, avatarSize, 24), size: 24, weight: 700, tone: "accent-fg", anchor: "middle", cls: "base-monogram-text" }) %>
+      <%- h.circle(L + avatarSize / 2, TOP + blockH / 2, avatarSize / 2, { fill: "card", stroke: "border", strokeWidth: 1.5, cls: "base-monogram" }) %>
+      <%- h.text(h.initials(data.name, data.login), { x: L + avatarSize / 2, y: h.mid(TOP + (blockH - avatarSize) / 2, avatarSize, 24), size: 24, weight: 700, tone: "fg", anchor: "middle", cls: "base-monogram-text" }) %>
     <% } %>
     <g class="base-id"><%- h.stackLines(lines, { x: textX, top: TOP, height: blockH, width: textW }) %></g>
   <% } else { %>
@@ -44,8 +45,8 @@
     <g class="base-stats">
       <%- h.line(L, statsTop, R, statsTop, { stroke: "border", strokeWidth: 1 }) %>
       <% items.forEach((stat, index) => { const cx = L + itemW * (index + 0.5) %>
-        <%- h.text(stat.value, { x: cx, y: statsTop + 21, size: 15, weight: 700, tone: "accent", anchor: "middle", cls: "cm-num" }) %>
-        <%- h.text(h.fitText(stat.label, itemW - 4, 9.5), { x: cx, y: statsTop + 36, size: 9.5, tone: "muted", anchor: "middle" }) %>
+        <%- h.text(stat.value, { x: cx, y: statsTop + 24, size: 16, weight: 600, tone: "fg", anchor: "middle", cls: "cm-num" }) %>
+        <%- h.text(h.fitText(stat.label, itemW + 6, 12), { x: cx, y: statsTop + 42, size: 12, tone: "muted", anchor: "middle" }) %>
       <% }) %>
     </g>
   <% } %>

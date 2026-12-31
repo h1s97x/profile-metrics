@@ -78,9 +78,9 @@
                     <%- h.rect({ x: bodyX + 4, y: achTop + 1, width: 22, height: 22, rx: 5, fill: "card" }) %>
                     <%- h.icon("award", { x: bodyX + 10, y: achTop + 7, size: 10, tone: "muted" }) %>
                   <% } %>
-                  <% const dateText = ach.unlocked || ""; const dateW = dateText ? h.textWidth(dateText, 9.5) : 0 %>
+                  <% const dateText = ach.unlocked || ""; const dateW = dateText ? h.textWidth(dateText, 10) : 0 %>
                   <%- h.text(h.fitText(ach.name, achBodyW - dateW - 8, 11), { x: achBodyX, y: achTop + 10.5, size: 11, weight: 600, tone: "fg" }) %>
-                  <% if (dateText) { %><%- h.text(dateText, { x: R, y: achTop + 10.5, size: 9.5, tone: "muted", anchor: "end" }) %><% } %>
+                  <% if (dateText) { %><%- h.text(dateText, { x: R, y: achTop + 10.5, size: 10, tone: "muted", anchor: "end" }) %><% } %>
                   <%- h.text(h.fitText(ach.description, achBodyW, 10), { x: achBodyX, y: achTop + 22.5, size: 10, tone: "muted" }) %>
                   <% rowTop += 28 %>
                 <% }) %>

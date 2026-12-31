@@ -13,10 +13,10 @@
 import type { Plugin } from "../../types.ts"
 
 const TITLE_HEIGHT = 24
-const ROW_HEIGHT = 22
+const ROW_HEIGHT = 24
 const ROW_GAP = 2
 const PADDING = 8
-const EMPTY_ROW = 20
+const EMPTY_ROW = 24
 
 export interface GroupRow {
   name: string

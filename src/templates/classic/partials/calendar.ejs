@@ -1,39 +1,36 @@
 <%
-  /* 热力日历：顶部月份行 12 + 网格（7*cell + 6*gap）+ 底部 14 的标题/图例行。
-     没有单独的标题行 —— 插件声明的高度只包含这三段，标题与主指标放在底部左侧，
-     右上是月份、右下是 Less/More 图例，正好填满。 */
+  /* 热力日历：标题行（图标 + Contributions + 右侧总数）+ 月份行 14 + 网格 + 图例行 16。
+     插件声明的高度 = 16(padding) + 24(title) + 14(months) + grid + 16(legend)。 */
   const L = 8
   const R = innerWidth - 8
   const cell = data.cell
   const gap = data.gap
   const gridX = L + 24
-  const gridTop = 8 + 12
+  const MONTH_TOP = 32
+  const MONTH_H = 14
+  const gridTop = MONTH_TOP + MONTH_H
   const gridH = 7 * cell + 6 * gap
   const legendTop = gridTop + gridH
-  const center = legendTop + 7
+  const legendH = 16
+  const center = legendTop + legendH / 2
 
-  const lessW = h.textWidth("Less", 8)
-  const moreW = h.textWidth("More", 8)
-  const legendCellsW = 5 * 8 + 4 * 3
-  const cellsX = R - moreW - 3 - legendCellsW
-  const lessX = cellsX - 3
-
-  const title = "Contributions"
-  const iconSize = 10
-  const titleX = L + iconSize + 4
-  const metricX = titleX + h.textWidth(title, 11) + 8
-  // 图例占住右下，主指标只能放在标题后：只放「数值 + 单位」，活跃天数交给 streaks 卡
-  const metric = h.fitText(`${Number(data.total).toLocaleString("en-US")} ${data.metricLabel}`, lessX - lessW - 6 - metricX, 9.5)
+  const lessW = h.textWidth("Less", 11)
+  const moreW = h.textWidth("More", 11)
+  const legendCellsW = 5 * 10 + 4 * 3
+  const cellsX = R - moreW - 4 - legendCellsW
+  const lessX = cellsX - 4
+  const metric = `${h.compact(Math.round(Number(data.total) || 0))} ${data.metricLabel}`
 %>
 <g class="plugin-calendar" data-height="<%= height %>">
+  <%- h.head({ icon: "calendar", title: "Contributions", metric, right: R }) %>
   <g class="calendar-months">
     <% for (const label of data.months) { %>
-      <%- h.text(label.text, { x: gridX + label.column * (cell + gap), y: h.mid(8, 12, 8), size: 8, tone: "muted" }) %>
+      <%- h.text(label.text, { x: gridX + label.column * (cell + gap), y: h.mid(MONTH_TOP, MONTH_H, 11), size: 11, tone: "muted" }) %>
     <% } %>
   </g>
   <g class="calendar-weekdays">
     <% (data.weekdays || []).forEach((day, row) => { if (!day) return %>
-      <%- h.text(day, { x: L, y: h.mid(gridTop + row * (cell + gap), cell, 8), size: 8, tone: "muted" }) %>
+      <%- h.text(day, { x: L, y: h.mid(gridTop + row * (cell + gap), cell, 10), size: 10, tone: "muted" }) %>
     <% }) %>
   </g>
   <g class="calendar-weeks">
@@ -51,13 +48,11 @@
     <% }) %>
   </g>
   <g class="calendar-legend">
-    <%- h.icon("calendar", { x: L, y: center - iconSize / 2, size: iconSize, tone: "accent" }) %>
-    <%- h.text(title, { x: titleX, y: h.mid(legendTop, 14, 11), size: 11, weight: 600, tone: "accent" }) %>
-    <%- h.text(metric, { x: metricX, y: h.mid(legendTop, 14, 9.5), size: 9.5, tone: "muted" }) %>
-    <%- h.text("Less", { x: lessX, y: h.mid(legendTop, 14, 8), size: 8, tone: "muted", anchor: "end" }) %>
+    <%- h.text(`${data.activeDays} active days`, { x: L, y: h.mid(legendTop, legendH, 12), size: 12, tone: "muted" }) %>
+    <%- h.text("Less", { x: lessX, y: h.mid(legendTop, legendH, 11), size: 11, tone: "muted", anchor: "end" }) %>
     <% for (let i = 0; i <= 4; i++) { %>
-      <%- h.rect({ x: cellsX + i * 11, y: center - 4, width: 8, height: 8, rx: 2, cls: `cal-cell cal-l${i}` }) %>
+      <%- h.rect({ x: cellsX + i * 13, y: center - 5, width: 10, height: 10, rx: 2, cls: `cal-cell cal-l${i}` }) %>
     <% } %>
-    <%- h.text("More", { x: R, y: h.mid(legendTop, 14, 8), size: 8, tone: "muted", anchor: "end" }) %>
+    <%- h.text("More", { x: R, y: h.mid(legendTop, legendH, 11), size: 11, tone: "muted", anchor: "end" }) %>
   </g>
 </g>

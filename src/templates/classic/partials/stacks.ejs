@@ -1,19 +1,24 @@
 <%
-  /* 语言栈占比：圆点 + 名称 + 进度条 + 百分比。 */
+  /* 语言栈：16px 灰图标 + 14px 名称 + 圆头进度条（轨道中性灰、填充用语言语义色）+ 右对齐百分比。 */
   const L = 8
   const R = innerWidth - 8
-  const nameW = 84
-  const valueW = 40
-  const barX = L + 14 + nameW + 8
+  const nameX = L + 22
+  const nameCol = 96
+  const barX = nameX + nameCol + 8
+  const valueW = 44
   const barW = Math.max(0, R - valueW - 8 - barX)
 %>
 <g class="plugin-stacks" data-height="<%= height %>">
   <%- h.head({ icon: "layers", title: "Stacks", metric: `${data.scanned} repositories`, right: R }) %>
-  <% (data.stacks || []).forEach((item, index) => { const center = h.rowCenter(index); const fillW = barW * Math.max(0, Math.min(100, item.percent)) / 100 %>
-    <%- h.circle(L + 4, center, 4, { fill: item.color }) %>
-    <%- h.text(h.fitText(item.name, nameW, 11), { x: L + 14, y: h.rowBaseline(index, 11), size: 11, tone: "fg" }) %>
-    <%- h.rect({ x: barX, y: center - 3, width: barW, height: 6, rx: 3, fill: "track" }) %>
-    <%- h.rect({ x: barX, y: center - 3, width: fillW > 0 ? Math.max(2, fillW) : 0, height: 6, rx: 3, fill: item.color }) %>
-    <%- h.text(`${item.percent.toFixed(1)}%`, { x: R, y: h.rowBaseline(index, 10), size: 10, tone: "muted", anchor: "end", cls: "cm-num" }) %>
+  <% (data.stacks || []).forEach((item, index) => {
+    const center = h.rowCenter(index)
+    const percent = Math.max(0, Math.min(100, Number(item.percent) || 0))
+    const fillW = barW * percent / 100
+  %>
+    <%- h.icon("code", { x: L, y: center - 8, size: 16, tone: "icon" }) %>
+    <%- h.text(h.fitText(item.name, nameCol, 14), { x: nameX, y: h.rowBaseline(index, 14), size: 14, tone: "fg" }) %>
+    <%- h.rect({ x: barX, y: center - 4, width: barW, height: 8, rx: 4, fill: "track" }) %>
+    <%- h.rect({ x: barX, y: center - 4, width: fillW > 0 ? Math.max(4, fillW) : 0, height: 8, rx: 4, fill: item.color }) %>
+    <%- h.text(`${percent.toFixed(1)}%`, { x: R, y: h.rowBaseline(index, 12), size: 12, tone: "muted", anchor: "end", cls: "cm-num" }) %>
   <% }) %>
 </g>

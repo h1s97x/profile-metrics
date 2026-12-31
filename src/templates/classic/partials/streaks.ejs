@@ -1,22 +1,22 @@
 <%
-  /* 连续活跃：三列「大数字 + 标签」，正文 48。 */
+  /* 连续活跃：三列标量（当前连续 / 最长连续 / 活跃天数），20px 关键数字 + 12px 标签。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
   const top = 32
   const items = [
-    { value: data.current, label: "current" },
-    { value: data.longest, label: "longest" },
-    { value: data.activeDays, label: "active days" },
+    { label: "Current streak", value: data.current },
+    { label: "Longest streak", value: data.longest },
+    { label: "Active days", value: data.activeDays },
   ]
-  const itemW = W / items.length
+  const itemW = W / 3
 %>
 <g class="plugin-streaks" data-height="<%= height %>">
   <%- h.head({ icon: "zap", title: "Streaks", metric: `${data.activeDays} active days`, right: R }) %>
-  <g class="streak-list">
+  <g class="streaks-grid">
     <% items.forEach((item, index) => { const cx = L + itemW * (index + 0.5) %>
-      <%- h.text(item.value, { x: cx, y: top + 22, size: 18, weight: 600, tone: "accent", anchor: "middle", cls: "cm-num" }) %>
-      <%- h.text(item.label, { x: cx, y: top + 37, size: 10, tone: "muted", anchor: "middle" }) %>
+      <%- h.text(item.value, { x: cx, y: top + 21, size: 20, weight: 600, tone: "accent", anchor: "middle", cls: "cm-num" }) %>
+      <%- h.text(h.fitText(item.label, itemW - 4, 12), { x: cx, y: top + 40, size: 12, tone: "muted", anchor: "middle" }) %>
     <% }) %>
   </g>
 </g>

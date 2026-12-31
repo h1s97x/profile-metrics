@@ -17,15 +17,15 @@ import type { Plugin } from "../../types.ts"
 // 各区块高度：与 partial 内联样式及 style.css 一一对应，改动需同步
 const PADDING = 8
 const HEIGHT = {
-  avatar: 104,   // .base-head
-  stats: 52,     // .base-stats，box-sizing: border-box（已含 10px 上内边距）
+  avatar: 104,   // 头像 64 + 身份区（20/14/14/12 四级字号）
+  stats: 46,     // 统计条：分隔线 + 16px 数字 + 12px 标签
 }
-// .base-stats 的 margin-top，与 style.css 一致
+// 统计条与身份区之间的间距
 const STATS_MARGIN = 8
-// 无头像时按文字行估算：昵称 22px/1.2 + 登录名 14px/1.45 ≈ 48
-const NAME_ROW = 48
-const BIO_ROW = 26   // 14px/1.45 + 6px 上边距
-const META_ROW = 21  // 12px/1.45 + 4px 上边距
+// 无头像时按文字行估算：昵称 26 + 简介 40 + 元信息 18
+const NAME_ROW = 26
+const BIO_ROW = 40
+const META_ROW = 18
 
 const SECTIONS = ["avatar", "stats"]
 

@@ -12,10 +12,10 @@ import type { Repo } from "../../api.ts"
 import type { Plugin } from "../../types.ts"
 
 const TITLE_HEIGHT = 24
-const ROW_HEIGHT = 22
-const ROW_GAP = 2
+const ROW_HEIGHT = 40
+const ROW_GAP = 4
 const PADDING = 8
-const EMPTY_ROW = 20
+const EMPTY_ROW = 24
 const OTHER_COLOR = "#8b949e"
 
 export interface ActivityRepoRow {

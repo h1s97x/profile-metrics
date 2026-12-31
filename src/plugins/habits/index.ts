@@ -16,7 +16,7 @@ import type { Plugin } from "../../types.ts"
 
 const TITLE_HEIGHT = 24
 const PADDING = 8
-const BODY_HEIGHT = 56
+const BODY_HEIGHT = 80
 
 /** 展示顺序：周一在前。summarizeCalendar 的下标是 0 = 周日 */
 const WEEKDAYS = [

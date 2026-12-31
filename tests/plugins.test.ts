@@ -79,8 +79,8 @@ describe("people 插件", () => {
     const data = await prepare(people, { api, options: { limit: 0 } })
 
     assert.deepEqual(data.rows, [])
-    // 内边距 8*2 + 标题 24 + 提示行 20
-    assert.equal(people.height(data), 60)
+    // 内边距 8*2 + 标题 24 + 提示行 24
+    assert.equal(people.height(data), 64)
     const { html } = await renderPartial({ template: "classic", plugin: people, data })
     assert.match(html, /No people to show/)
   })
@@ -153,17 +153,17 @@ describe("pinned 插件", () => {
     const withDesc = await prepare(pinned, { api })
     const noDesc = await prepare(pinned, { api, options: { description: false } })
 
-    assert.equal(withDesc.rowHeight, 34)
-    assert.equal(noDesc.rowHeight, 18)
-    // 每行差 16（34-18），2 行共差 32
-    assert.equal(pinned.height(withDesc) - pinned.height(noDesc), 32)
+    assert.equal(withDesc.rowHeight, 56)
+    assert.equal(noDesc.rowHeight, 38)
+    // 每行差 18（56-38），2 行共差 36
+    assert.equal(pinned.height(withDesc) - pinned.height(noDesc), 36)
   })
 
   test("无置顶仓库时展示提示行，高度不为 0", async () => {
     const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => [] }) })
     assert.deepEqual(data.repos, [])
     assert.equal(data.total, 0)
-    assert.equal(pinned.height(data), 60) // 内边距 8*2 + 标题 24 + 提示行 20
+    assert.equal(pinned.height(data), 64) // 内边距 8*2 + 标题 24 + 提示行 24
     const { html } = await renderPartial({ template: "classic", plugin: pinned, data })
     assert.match(html, /No pinned repositories/)
   })
@@ -255,8 +255,8 @@ describe("base 插件", () => {
       { label: "stars", value: "512" },
       { label: "groups", value: "3" },
     ])
-    // 内边距 8*2 + 头像区 104 + 统计区 52
-    assert.equal(base.height(data), 180)
+    // 内边距 8*2 + 头像区 104 + 统计区 54（margin 8 + 46）
+    assert.equal(base.height(data), 174)
   })
 
   test("sections 关闭 stats 后不再渲染统计，高度相应减少", async () => {
@@ -266,8 +266,8 @@ describe("base 插件", () => {
     assert.deepEqual(noStats.stats, [])
     assert.equal(noStats.showStats, false)
     assert.equal(full.showStats, true)
-    // 统计区的完整代价 = margin-top 8 + 高度 52
-    assert.equal(base.height(full) - base.height(noStats), 60)
+    // 统计区的完整代价 = margin-top 8 + 高度 46
+    assert.equal(base.height(full) - base.height(noStats), 54)
 
     const { html } = await renderPartial({ template: "classic", plugin: base, data: noStats })
     assert.ok(!html.includes("base-stats"))
@@ -465,8 +465,8 @@ describe("stars 插件", () => {
 
     assert.equal(data.shown, 2)
     assert.equal(data.total, 3)
-    // 内边距 8*2 + 标题 24 + 两行 × (22 + 2)
-    assert.equal(stars.height(data), 88)
+    // 内边距 8*2 + 标题 24 + 两行 × (40 + 4)
+    assert.equal(stars.height(data), 128)
   })
 
   test("语言颜色过白名单，非法值回退", async () => {
@@ -483,8 +483,8 @@ describe("stars 插件", () => {
     const data = await prepare(stars, { api, options: { limit: 0 } })
 
     assert.deepEqual(data.repos, [])
-    // 内边距 8*2 + 标题 24 + 提示行 20
-    assert.equal(stars.height(data), 60)
+    // 内边距 8*2 + 标题 24 + 提示行 24
+    assert.equal(stars.height(data), 64)
     const { html } = await renderPartial({ template: "classic", plugin: stars, data })
     assert.match(html, /No starred repositories/)
   })
@@ -569,8 +569,8 @@ describe("stacks 插件", () => {
     const api = makeApi({ repos: async () => repos })
     const full = stacks.height(await prepare(stacks, { api }))
     const limited = stacks.height(await prepare(stacks, { api, options: { limit: 2 } }))
-    // 每多一行（22 + 2 间距）高度增加 24
-    assert.equal(full - limited, 24)
+    // 每多一行（24 + 2 间距）高度增加 26
+    assert.equal(full - limited, 26)
   })
 })
 
@@ -641,8 +641,8 @@ describe("repositories 插件", () => {
   test("无仓库时给出提示行，高度不为 0", async () => {
     const data = await prepare(repositories, { api: makeApi({ repos: async () => [] }) })
     assert.deepEqual(data.repos, [])
-    // 内边距 8*2 + 标题 24 + 提示行 20
-    assert.equal(repositories.height(data), 60)
+    // 内边距 8*2 + 标题 24 + 提示行 24
+    assert.equal(repositories.height(data), 64)
   })
 
   test("仓库名做了 HTML 转义", async () => {
@@ -687,7 +687,7 @@ describe("activity 插件", () => {
       api: makeApi({ activities: async () => null as unknown as Activities }),
     })
     assert.deepEqual(data.repos, [])
-    assert.equal(activity.height(data), 60)
+    assert.equal(activity.height(data), 64)
   })
 })
 
@@ -725,12 +725,12 @@ describe("achievements 插件", () => {
     const data = await prepare(achievements, { api: empty })
     assert.deepEqual(data.badges, [])
     assert.equal(data.unlocked, 0)
-    assert.equal(achievements.height(data), 60)
+    assert.equal(achievements.height(data), 64)
   })
 
   test("高度随徽章行数变化：4 枚一行，5 枚起两行", async () => {
-    // 内边距 8*2 + 标题 24 + 一行 42
-    assert.equal(achievements.height(await prepare(achievements, { api, options: { limit: 4 } })), 82)
+    // 内边距 8*2 + 标题 24 + 一行 68
+    assert.equal(achievements.height(await prepare(achievements, { api, options: { limit: 4 } })), 108)
   })
 })
 
@@ -779,8 +779,8 @@ describe("score 插件", () => {
     const data = await prepare(score, { api })
     const peak = Math.max(...data.months.map((month: { percent: number }) => month.percent))
     assert.equal(peak, 100)
-    // 内边距 8*2 + 标题 24 + 图表 56
-    assert.equal(score.height(data), 96)
+    // 内边距 8*2 + 标题 24 + 图表 80
+    assert.equal(score.height(data), 120)
   })
 })
 
@@ -797,7 +797,7 @@ describe("habits 插件", () => {
   test("无数据时峰值用占位符，不出现 undefined", async () => {
     const data = await prepare(habits, { api: makeApi({ calendar: async () => ({}) }) })
     assert.equal(data.best, "—")
-    assert.equal(habits.height(data), 96)
+    assert.equal(habits.height(data), 120)
   })
 })
 
@@ -811,7 +811,7 @@ describe("groups 插件", () => {
     assert.deepEqual(data.groups, [])
     assert.equal(data.total, 7)
     assert.equal(data.countOnly, true)
-    assert.equal(groups.height(data), 60)
+    assert.equal(groups.height(data), 64)
   })
 
   test("端点抛错时不让整块变成告警块", async () => {

@@ -1,21 +1,27 @@
 <%
-  /* 关注者列表：圆点（互关用主色）+ 昵称 + @login + mutual 胶囊。 */
+  /* 用户列表：固定左列 16px 灰图标 + 14px 名称 + 固定起点的 @handle 列 + 右侧 mutual 徽章。 */
   const L = 8
   const R = innerWidth - 8
-  const nameX = L + 14
+  const nameX = L + 22
+  const nameCol = 110
+  const loginX = nameX + nameCol + 10
+  const rows = data.rows || []
 %>
 <g class="plugin-people" data-height="<%= height %>">
   <%- h.head({ icon: "users", title: "People", metric: `${data.followers} followers · ${data.following} following`, right: R }) %>
-  <% if (data.rows && data.rows.length) { %>
-    <% data.rows.forEach((person, index) => { const center = h.rowCenter(index); const baseline = h.rowBaseline(index, 11); const badgeW = person.mutual ? h.textWidth("mutual", 9) + 12 : 0 %>
-      <%- h.circle(L + 4, center, 4, { fill: person.mutual ? "accent" : "border" }) %>
-      <% const name = h.fitText(person.name, 120, 11); const nameW = h.textWidth(name, 11) %>
-      <%- h.text(name, { x: nameX, y: baseline, size: 11, tone: "fg" }) %>
-      <% const loginX = nameX + nameW + 8; const loginAvail = (person.mutual ? R - badgeW - 8 : R) - 8 - loginX %>
-      <%- h.text(h.fitText("@" + person.login, loginAvail, 10), { x: loginX, y: h.rowBaseline(index, 10), size: 10, tone: "muted" }) %>
-      <% if (person.mutual) { %><%- h.pill("mutual", { x: R, y: center - 7, anchor: "end", tone: "accent", stroke: "accent" }).svg %><% } %>
+  <% if (rows.length) { %>
+    <% rows.forEach((person, index) => {
+      const center = h.rowCenter(index)
+      const badge = person.mutual ? h.pill("mutual", { x: R, y: center - 8.5, size: 11, tone: "good", stroke: "good", anchor: "end" }) : null
+      const loginRight = badge ? R - badge.width - 10 : R
+      const loginAvail = Math.max(0, loginRight - loginX)
+    %>
+      <%- h.icon("user", { x: L, y: center - 8, size: 16, tone: "icon" }) %>
+      <%- h.text(h.fitText(person.name, nameCol, 14), { x: nameX, y: h.rowBaseline(index, 14), size: 14, tone: "fg" }) %>
+      <%- h.text(h.fitText("@" + person.login, loginAvail, 12), { x: loginX, y: h.rowBaseline(index, 12), size: 12, tone: "muted" }) %>
+      <% if (badge) { %><%- badge.svg %><% } %>
     <% }) %>
   <% } else { %>
-    <%- h.text("No people to show", { x: L, y: h.mid(32, 20, 11), size: 11, tone: "muted" }) %>
+    <%- h.text("No people to show", { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
   <% } %>
 </g>

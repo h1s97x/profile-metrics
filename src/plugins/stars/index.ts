@@ -16,9 +16,9 @@ import type { Plugin } from "../../types.ts"
 
 const PADDING = 8
 const TITLE_HEIGHT = 24
-const ROW_HEIGHT = 22
-const ROW_GAP = 2
-const EMPTY_HEIGHT = 20
+const ROW_HEIGHT = 40
+const ROW_GAP = 4
+const EMPTY_HEIGHT = 24
 const OTHER_COLOR = "#8b949e"
 
 export interface StarsRow {
