@@ -984,9 +984,36 @@ describe("achievements 插件", () => {
   })
 
   test("高度随徽章行数变化：4 枚一行，5 枚起两行", async () => {
-    // 内边距 8*2 + 标题 24 + 一行 80；两行再加一个格距 8
-    assert.equal(achievements.height(await prepare(achievements, { api, options: { limit: 4 } })), 120)
-    assert.equal(achievements.height(await prepare(achievements, { api, options: { limit: 5 } })), 208)
+    // 内边距 8*2 + 标题 24 + 一行格高 76（480 宽下按输出像素换算）；两行再加一个格距 8
+    assert.equal(achievements.height(await prepare(achievements, { api, options: { limit: 4 } })), 116)
+    assert.equal(achievements.height(await prepare(achievements, { api, options: { limit: 5 } })), 200)
+  })
+
+  test("档位名跟随已达成的最高档，胶囊显示实际数值", async () => {
+    const data = await prepare(achievements, { api })
+    const find = (list: Array<{ key: string }>, key: string) => list.find(badge => badge.key === key) as any
+    // 42 repos → 第 2 档 → B / Great；512 stars → 第 3 档 → A / Super；58 commits → 第 1 档 → C（无档位名）
+    assert.equal(find(data.badges, "repos").rank, "B")
+    assert.equal(find(data.badges, "repos").prefix, "Great")
+    assert.equal(find(data.badges, "stars").rank, "A")
+    assert.equal(find(data.badges, "stars").prefix, "Super")
+    assert.equal(find(data.badges, "commits").rank, "C")
+    assert.equal(find(data.badges, "commits").prefix, "")
+    // 胶囊里的数值是当前实际值，不是档位阈值
+    assert.equal(find(data.badges, "stars").value, 512)
+    assert.equal(find(data.badges, "repos").value, 42)
+    // 未达成记 X，没有档位名
+    const withLocked = await prepare(achievements, { api, options: { locked: true } })
+    assert.equal(find(withLocked.badges, "days").rank, "X")
+    assert.equal(find(withLocked.badges, "days").prefix, "")
+  })
+
+  test("classic 片段画出档位名与实际数值", async () => {
+    const data = await prepare(achievements, { api })
+    const { html } = await renderPartial({ template: "classic", plugin: achievements, data })
+    assert.ok(html.includes("Great"), "缺 Great 档位名")
+    assert.ok(html.includes("Super"), "缺 Super 档位名")
+    assert.ok(html.includes(">512<"), "胶囊里不是实际数值 512")
   })
 })
 

@@ -11,7 +11,7 @@
       <% for (const badge of data.badges) { %>
         <li class="term-achv-row<%= badge.reached ? "" : " is-locked" %>">
           <span class="term-achv-mark"><%= badge.reached ? "✓" : "·" %></span>
-          <span class="term-achv-label"><%= badge.label %></span>
+          <span class="term-achv-label"><%= [badge.prefix, badge.label].filter(Boolean).join(" ") %> · <%= h.compact(badge.value) %></span>
         </li>
       <% } %>
     </ul>

@@ -107,7 +107,7 @@ graph TD
 | `src/plugins/stacks/index.ts` | `types`(type) | — |
 | `src/plugins/repositories/index.ts` | `types`(type) | — |
 | `src/plugins/activity/index.ts` | `api`(type) `types`(type) | — |
-| `src/plugins/achievements/index.ts` | `shared` `types`(type) | — |
+| `src/plugins/achievements/index.ts` | `shared` `layout` `types`(type) | — |
 | `src/plugins/streaks/index.ts` | `shared` `types`(type) | — |
 | `src/plugins/score/index.ts` | `shared` `types`(type) | — |
 | `src/plugins/habits/index.ts` | `shared` `types`(type) | — |

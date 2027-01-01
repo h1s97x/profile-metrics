@@ -14,6 +14,7 @@
  */
 
 import { ICONS } from "./icons.ts"
+import { outputPx } from "./layout.ts"
 import type { RepoRow } from "./types.ts"
 import { formatNumber, formatPercent } from "./utils.ts"
 
@@ -39,15 +40,14 @@ export function num(value: number): string {
 }
 
 /**
- * 输出像素 → 设计坐标系长度。
+ * 输出像素 → 设计坐标系长度（`layout.ts` 的 `outputPx` 的别名，片段里统一写 `px`）。
  *
  * 内容整体按 scale 等比缩放，但上游 lowlighter/metrics 的部分细节是按 480px 下的
  * 绝对像素排布的（计数行 13px、日期 10px、图标 16px）。片段用本函数换算
  * （13 / scale），放大后正好落回上游的观感，不会跟着卡片一起被放大成 16px。
  */
 export function px(value: number, scale = 1): number {
-  const k = Number.isFinite(scale) && scale > 0 ? scale : 1
-  return value / k
+  return outputPx(value, scale)
 }
 
 export function escapeXml(value: unknown): string {

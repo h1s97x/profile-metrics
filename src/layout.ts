@@ -21,3 +21,15 @@ export function scaleFor(width: number): number {
   if (!Number.isFinite(value) || value <= 0) return 1
   return Math.round((value / DESIGN_WIDTH) * 1e6) / 1e6
 }
+
+/**
+ * 输出像素 → 设计坐标系长度。
+ *
+ * 「按绝对像素排布」的细节用它换算（13 / scale）：放大后正好落回上游在 480px 下的观感，
+ * 不会跟着卡片一起被放大。片段侧是 `svg.ts` 的 `px()`，插件侧（如 achievements 要按
+ * 输出宽度声明格高）直接用本函数 —— 两者是同一个实现，避免两处各写一份换算。
+ */
+export function outputPx(value: number, scale = 1): number {
+  const k = Number.isFinite(scale) && scale > 0 ? scale : 1
+  return value / k
+}

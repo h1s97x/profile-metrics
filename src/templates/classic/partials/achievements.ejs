@@ -1,20 +1,19 @@
 <%
   /* 成就墙：4 列网格，每格对齐上游 lowlighter/metrics 的 compact 成就 ——
-     44px 成就环（底环 20% 不透明度 + 进度弧）+ 环心图标 + 12px 名称 + 描边计数胶囊；
-     未达成的整格灰化（环与文字走 muted）。
-     几何与插件声明的高度一致：格高 80 = 环 44 + 名称 14 + 胶囊 16 + 行距 6，格距 8。 */
+     档位名（Master / Super / Great）+ 名称 + 44px 成就环（底环 20% 不透明度 + 进度弧）+ 环心图标
+     + 描边计数胶囊（当前实际数值）；未达成的整格灰化（环与文字走 muted）。
+     几何全部取 data.cell（插件按输出宽度换算好的设计坐标），格高与插件声明的高度严格一致。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
   const COLS = 4
-  const ICON = 44
-  const NAME_TOP = 46
-  const NAME_H = 14
-  const PILL_TOP = 62
-  const cellH = 80
+  const cell = data.cell
   const cellGap = 8
   const cellW = (W - (COLS - 1) * cellGap) / COLS
+  const maxWidth = cellW - 2
   const top = 32
+  const ringTop = cell.prefixHeight + cell.nameHeight + cell.nameGap
+  const pillTop = ringTop + cell.ring + cell.pillGap
 %>
 <g class="plugin-achievements" data-height="<%= height %>">
   <%- h.head({ icon: "award", title: "Achievements", metric: `${data.unlocked} unlocked`, right: R }) %>
@@ -23,19 +22,19 @@
       const row = Math.floor(index / COLS)
       const col = index % COLS
       const x = L + col * (cellW + cellGap)
-      const y = top + row * (cellH + cellGap)
+      const y = top + row * (cell.height + cellGap)
       const cx = x + cellW / 2
       const reached = !!badge.reached
-      const parts = String(badge.label || "").split(" ")
-      const count = parts[0] || ""
-      const name = parts.slice(1).join(" ") || badge.label || ""
       const tone = reached ? badge.color : "muted"
-      const pill = h.pill(count, { x: cx, y: y + PILL_TOP, size: 10, tone, anchor: "middle", stroke: tone })
+      const prefixTone = reached ? badge.rankColor : "muted"
     %>
       <g class="achv-cell<%= reached ? "" : " achv-locked" %>">
-        <%- h.gauge({ x: cx - ICON / 2, y, size: ICON, progress: badge.progress, tone, icon: badge.icon }) %>
-        <%- h.text(h.fitText(name, cellW - 2, 12), { x: cx, y: h.mid(y + NAME_TOP, NAME_H, 12), size: 12, tone, anchor: "middle" }) %>
-        <%- pill.svg %>
+        <% if (badge.prefix) { %>
+          <%- h.text(h.fitText(badge.prefix, maxWidth, cell.prefixSize), { x: cx, y: h.mid(y, cell.prefixHeight, cell.prefixSize), size: cell.prefixSize, tone: prefixTone, anchor: "middle" }) %>
+        <% } %>
+        <%- h.text(h.fitText(badge.label, maxWidth, cell.nameSize), { x: cx, y: h.mid(y + cell.prefixHeight, cell.nameHeight, cell.nameSize), size: cell.nameSize, tone, anchor: "middle" }) %>
+        <%- h.gauge({ x: cx - cell.ring / 2, y: y + ringTop, size: cell.ring, progress: badge.progress, tone, icon: badge.icon }) %>
+        <%- h.pill(h.compact(badge.value), { x: cx, y: y + pillTop, size: cell.pillSize, tone, anchor: "middle", stroke: tone }).svg %>
       </g>
     <% }) %>
   <% } else { %>
