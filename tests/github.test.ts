@@ -516,6 +516,18 @@ describe("createGithubApi · 仓库列表", () => {
     assert.equal(repos[0].second_languages, undefined)
   })
 
+  test("跳过被禁用的仓库：列表条数与 GraphQL 仓库计数同口径", async t => {
+    const { restore } = router(() => [
+      repo(),
+      repo({ id: 10, name: "gone", full_name: "octo/gone", disabled: true }),
+    ])
+    t.after(restore)
+
+    const repos = await createGithubApi().repos("octo")
+
+    assert.deepEqual(repos.map(item => item.path), ["octo/r"])
+  })
+
   test("orderBy=created_at 映射为 sort=created；未知语言颜色留空", async t => {
     const { calls, restore } = router(() => [
       repo({ language: "Totally Unknown Language", license: null, visibility: undefined, private: true }),

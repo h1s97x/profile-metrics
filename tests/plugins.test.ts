@@ -878,6 +878,37 @@ describe("repositories 插件", () => {
     assert.equal(repositories.height(data), 64)
   })
 
+  test("标题总数取用户接口的仓库计数（与身份区同口径），拿不到时退回列表长度", async () => {
+    const repos = [repo("a"), repo("b")]
+    // 默认 mock 用户 repo_count 42 / public_repo_count 30 → 取 public_repo_count
+    const fromUser = await prepare(repositories, { api: makeApi({ repos: async () => repos }) })
+    assert.equal(fromUser.total, 30)
+
+    // 没有 public_repo_count 时用 repo_count
+    const onlyRepoCount = await prepare(repositories, {
+      api: makeApi({ repos: async () => repos, user: async () => ({ username: "x", repo_count: 77 }) }),
+    })
+    assert.equal(onlyRepoCount.total, 77)
+
+    // 用户接口没给计数 → 退回列表长度
+    const noCounts = await prepare(repositories, {
+      api: makeApi({ repos: async () => repos, user: async () => ({ username: "x" }) }),
+    })
+    assert.equal(noCounts.total, 2)
+
+    // 用户接口抛错不拖垮列表 → 退回列表长度
+    const failing = await prepare(repositories, {
+      api: makeApi({
+        repos: async () => repos,
+        user: async () => {
+          throw new Error("boom")
+        },
+      }),
+    })
+    assert.equal(failing.total, 2)
+    assert.equal(failing.repos.length, 2)
+  })
+
   test("仓库名做了 HTML 转义", async () => {
     const api = makeApi({ repos: async () => [repo("<script>alert(1)</script>")] })
     const data = await prepare(repositories, { api })

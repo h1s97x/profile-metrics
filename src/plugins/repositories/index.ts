@@ -60,6 +60,18 @@ const repositories: Plugin<RepositoriesData> = {
     const { limit, sort, description } = options as RepositoriesOptions
     const repos = (await api.repos(config.username, { limit: SCAN_LIMIT })) ?? []
 
+    // 标题里的总数与 base 身份区同一个口径：取用户接口的仓库计数（public_repo_count 优先）。
+    // 列表接口有扫描上限（SCAN_LIMIT），GitHub 侧还可能多带被禁用的仓库，列表长度不等于总数；
+    // 用户接口失败或没给计数字段时退回列表长度
+    let total = repos.length
+    try {
+      const user = await api.user(config.username)
+      const counted = user?.public_repo_count ?? user?.repo_count
+      if (typeof counted === "number" && counted > 0) total = counted
+    } catch {
+      // 用户接口失败不拖垮列表，沿用列表长度
+    }
+
     // 接口已按 last_updated_at 倒序返回，recent 时保持原序，不再二次排序
     const ordered = sort === "stars"
       ? [...repos].sort((a, b) => (b.star_count ?? 0) - (a.star_count ?? 0))
@@ -77,7 +89,7 @@ const repositories: Plugin<RepositoriesData> = {
 
     return {
       repos: rows,
-      total: repos.length,
+      total,
       description,
       height: rowsHeight(rows),
     }

@@ -510,7 +510,10 @@ export function createGithubApi({
         },
       })
       if (!Array.isArray(batch) || batch.length === 0) break
-      out.push(...batch.map((item: unknown) => toRepo(item)))
+      // 被平台禁用的仓库（disabled，常见于下架的 fork）REST 列表仍会返回，
+      // 但 GraphQL 的仓库计数与个人主页都不算它 —— 跳过，列表条数才与身份区计数同口径
+      out.push(...batch.filter((item: any) => item?.disabled !== true).map((item: unknown) => toRepo(item)))
+      // 分页是否结束按原始批量判断：过滤不影响这一页还有没有下一页
       if (batch.length < perPage) break
     }
 
