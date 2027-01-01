@@ -187,7 +187,7 @@ config.mock ── true ──> createMockApi()        （离线，不发起任�
 | `second_languages` | REST 只给主语言名，不给字节与次语言，字段缺省 |
 | 语言色 | REST 不给颜色，查 `src/github-colors.ts` 的 linguist 色表（`languageColor()`）；未知语言留空由插件兜底 |
 | `last_updated_at` | 取 `pushed_at`（`updated_at` 改个设置也会变，口径不符） |
-| `open_issue_count` | GitHub 的 `open_issues_count` 把 PR 也算在内，比 CNB 口径大 |
+| `open_issue_count` | REST 列表的 `open_issues_count` 把 PR 也算在内，比 CNB 口径大；置顶仓库走 GraphQL `issues(states: OPEN)`，只数 issue（`Repository` 上**没有** `openIssues` 字段，用它会让整个查询报错） |
 | license | `spdx_id` 为 `NOASSERTION` 时回落 `name` |
 | `Person.is_following` | 恒 `false`（CNB 语义不对称，`people` 插件一律用交集判定） |
 | 仓库排序 | REST 只支持 `created` / `updated` / `pushed`，没有按 star 数排序 |

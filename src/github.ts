@@ -106,7 +106,8 @@ const PINNED_QUERY = /* GraphQL */ `
             pushedAt
             stargazerCount
             forkCount
-            openIssues { totalCount }
+            # Repository 没有 openIssues 字段；用 issues(states: OPEN) 只数 issue（不含 PR）
+            issues(states: OPEN) { totalCount }
             isPrivate
             primaryLanguage { name color }
             licenseInfo { name spdxId }
@@ -371,7 +372,8 @@ export function createGithubApi({
         pushed_at: node.pushedAt,
         stargazers_count: node.stargazerCount,
         forks_count: node.forkCount,
-        open_issues_count: node.openIssues?.totalCount,
+        // 置顶仓库走 GraphQL：issues(states: OPEN) 只数 issue，不含 PR（REST 的 open_issues_count 含 PR）
+        open_issues_count: node.issues?.totalCount,
         visibility: node.isPrivate ? "private" : "public",
         license: node.licenseInfo ? { spdx_id: node.licenseInfo.spdxId, name: node.licenseInfo.name } : null,
       }, {

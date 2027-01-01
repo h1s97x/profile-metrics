@@ -281,7 +281,7 @@ describe("createGithubApi · 置顶仓库", () => {
                   pushedAt: "2024-02-01T00:00:00Z",
                   stargazerCount: 9,
                   forkCount: 2,
-                  openIssues: { totalCount: 5 },
+                  issues: { totalCount: 5 },
                   isPrivate: false,
                   primaryLanguage: { name: "TypeScript", color: "#3178c6" },
                   licenseInfo: { name: "MIT License", spdxId: "MIT" },
@@ -296,7 +296,7 @@ describe("createGithubApi · 置顶仓库", () => {
                   pushedAt: null,
                   stargazerCount: 0,
                   forkCount: 0,
-                  openIssues: { totalCount: 0 },
+                  issues: { totalCount: 0 },
                   isPrivate: true,
                   primaryLanguage: { name: "Rust", color: null },
                   licenseInfo: { name: "Other", spdxId: "NOASSERTION" },
@@ -315,6 +315,12 @@ describe("createGithubApi · 置顶仓库", () => {
     // GitHub 最多 6 个置顶
     assert.equal(calls[0].body.variables.limit, 6)
     assert.equal(repos.length, 2)
+
+    // 回归：Repository 上没有 openIssues 字段（用它会让整个 pinned 查询报错、repos 卡出告警块），
+    // 必须走 issues(states: OPEN)
+    const sentQuery = String(calls[0].body.query)
+    assert.match(sentQuery, /issues\(states:\s*OPEN\)\s*\{\s*totalCount\s*\}/)
+    assert.doesNotMatch(sentQuery, /openIssues\s*\{/)
 
     assert.equal(repos[0].name, "repo-a")
     assert.equal(repos[0].path, "octo/repo-a")
