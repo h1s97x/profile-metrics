@@ -10,7 +10,10 @@
   const showAvatar = !!data.showAvatar
   const showStats = !!data.showStats
   const statsH = showStats ? 54 : 0
-  const blockH = Number(data.identityHeight) || Math.max(0, height - 16 - statsH)
+  /* 身份区高度一律用插件给的占位高度（blockHeight）：
+     有头像时固定 104，与插件 height() 预留的一致；之前用按行数估的 identityHeight，
+     行数少时统计条被提前，文字块垂直居中后就会压到数字行上。 */
+  const blockH = Number(data.blockHeight) || Math.max(0, height - 16 - statsH)
   const hasAvatar = showAvatar && !!data.avatar && data.avatar !== h.PLACEHOLDER_AVATAR
   const avatarSize = 64
   const textX = showAvatar ? L + avatarSize + 14 : L

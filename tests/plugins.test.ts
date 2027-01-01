@@ -290,10 +290,42 @@ describe("base 插件", () => {
     assert.equal(data.showStats, true)
     // 无头像时高度不再含 104px 的头像区
     assert.ok(base.height(data) < 180)
+    // 身份区按真实行高预留：昵称 26 + 用户名 18.2 + 简介两行 36.4 + 元信息 15.6 + 三个间距 6 = 102.2
+    assert.equal(data.blockHeight, 103)
 
     const { html } = await renderPartial({ template: "classic", plugin: base, data })
     assert.ok(!html.includes("base-avatar"))
     assert.match(html, /base-identity/)
+  })
+
+  test("有头像时身份区固定占位，统计条不会压到文字行上", async () => {
+    // GitHub 侧常常没有 bio，但元信息行一定在（joined）：行数少也不能把统计条提前
+    const api = makeApi({
+      user: async () => ({
+        username: "x",
+        company: "SDN",
+        location: "中国",
+        site: "https://h1s97x.cloud",
+        created_at: "2019-01-01T00:00:00Z",
+      }),
+    })
+    const data = await prepare(base, { api })
+
+    assert.equal(data.bio, "")
+    assert.equal(data.blockHeight, 104)
+
+    const { html } = await renderPartial({ template: "classic", plugin: base, data })
+    // 统计分隔线落在身份区之下：TOP 8 + 身份区 104 + 间距 8 = 120
+    assert.match(html, /<line[^>]*y1="120"[^>]*y2="120"/)
+  })
+
+  test("无头像时身份区按真实行高预留：昵称 + 用户名 + 元信息", async () => {
+    const api = makeApi({ user: async () => ({ username: "x", created_at: "2019-01-01T00:00:00Z" }) })
+    const data = await prepare(base, { api, options: { sections: ["stats"] } })
+
+    // 昵称 26 + 间距 2 + 用户名 18.2 + 间距 2 + 元信息 15.6 = 63.8 → 64
+    assert.equal(data.blockHeight, 64)
+    assert.equal(base.height(data), 16 + 64 + 54)
   })
 
   test("两个区块都关闭时仍渲染身份信息，不产生空卡片", async () => {

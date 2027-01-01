@@ -20,15 +20,17 @@ import type { Plugin } from "../../types.ts"
 // 各区块高度：与 partial 内联样式及 style.css 一一对应，改动需同步
 const PADDING = 8
 const HEIGHT = {
-  avatar: 104,   // 头像 64 + 身份区（20/14/14/12 四级字号）
+  avatar: 104,   // 头像 64 + 身份区（20/14/14/12 四级字号，最坏情况行高合计 102.2）
   stats: 46,     // 统计条：分隔线 + 16px 数字 + 12px 标签
 }
 // 统计条与身份区之间的间距
 const STATS_MARGIN = 8
-// 无头像时按文字行估算：昵称 26 + 简介 40 + 元信息 18
-const NAME_ROW = 26
-const BIO_ROW = 40
-const META_ROW = 18
+// 无头像时按 stackLines 的真实行高预留：行高 = 字号 × 1.3，行间距 2。
+// 之前只按「昵称 26 + 简介 40 + 元信息 18」估算，漏了用户名行与行间距，
+// 文字块被垂直居中后就会压到下面的统计条。
+const ROW = { name: 26, login: 18.2, bio: 18.2, meta: 15.6 }
+const ROW_GAP = 2
+const BIO_MAX_LINES = 2
 
 const SECTIONS = ["avatar", "stats"]
 
@@ -48,7 +50,8 @@ export interface BaseData {
   stats: BaseStat[]
   showAvatar: boolean
   showStats: boolean
-  identityHeight: number
+  /** 身份区（头像 + 文字）实际占位高度，partial 用它排版与垂直居中 */
+  blockHeight: number
   height: number
 }
 
@@ -100,13 +103,19 @@ const base: Plugin<BaseData> = {
     const showAvatar = sections.includes("avatar")
     const showStats = sections.includes("stats")
 
-    // 无头像时身份区不占 104px，改为按文字行数估算
-    const identity = NAME_ROW
-      + (user.bio ? BIO_ROW : 0)
-      + (utils.compact([user.company, user.location, user.site]).length ? META_ROW : 0)
-    const identityHeight = Math.max(NAME_ROW, identity)
+    // 无头像时身份区不占 104px，改为按真实文字行数预留
+    const metaText = utils.compact([user.company, user.location, user.site]).join(" · ")
+    const joined = utils.formatDate(user.created_at)
+    // 模板里元信息行 = meta 或 joined 任一存在就会渲染，行高必须按这个口径预留
+    const identity = ROW.name + ROW_GAP + ROW.login
+      + (user.bio ? ROW_GAP + ROW.bio * BIO_MAX_LINES : 0)
+      + (metaText || joined ? ROW_GAP + ROW.meta : 0)
+    const identityHeight = Math.ceil(identity)
+    // 身份区实际占位：有头像时固定 104（头像 + 文字列），partial 必须按它排版，
+    // 否则文字行数少时统计条会被提前，文字就会压到数字上
+    const blockHeight = showAvatar ? HEIGHT.avatar : identityHeight
     const height = PADDING * 2
-      + (showAvatar ? HEIGHT.avatar : identityHeight)
+      + blockHeight
       + (showStats ? STATS_MARGIN + HEIGHT.stats : 0)
 
     return {
@@ -114,16 +123,16 @@ const base: Plugin<BaseData> = {
       login: user.username,
       avatar,
       bio: user.bio || "",
-      meta: utils.compact([user.company, user.location, user.site]).join(" · "),
-      joined: utils.formatDate(user.created_at),
+      meta: metaText,
+      joined,
       verified: Boolean(user.verified),
       stats: showStats
         ? stats.map(({ label, value }) => ({ label, value: utils.formatNumber(value) }))
         : [],
       showAvatar,
       showStats,
-      // 关闭头像时不再有左侧留白，布局改为纯文本
-      identityHeight,
+      // 身份区（头像 + 文字）实际占位高度，partial 用它排版与垂直居中
+      blockHeight,
       height,
     }
   },

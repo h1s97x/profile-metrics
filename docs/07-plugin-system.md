@@ -146,7 +146,7 @@ height = 8×2(内边距) + 身份区 + (showStats ? 8(上边距) + 52 : 0)
 ### 数据结构（`BaseData`）
 
 ```typescript
-37:50:src/plugins/base/index.ts
+42:56:src/plugins/base/index.ts
 export interface BaseData {
   name: string
   login: string
@@ -158,7 +158,7 @@ export interface BaseData {
   stats: BaseStat[]        // { label, value }[]
   showAvatar: boolean
   showStats: boolean
-  identityHeight: number
+  blockHeight: number      // 身份区（头像 + 文字）实际占位高度，partial 按它排版
   height: number
 }
 ```
