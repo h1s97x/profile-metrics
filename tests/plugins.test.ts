@@ -337,6 +337,32 @@ describe("base 插件", () => {
     assert.deepEqual(data.stats.at(-1), { label: "organizations", value: "3" })
   })
 
+  test("GitHub 侧三项身份区元信息：接口给了才渲染，缺席时不占行", async () => {
+    const api = makeApi({
+      user: async () => ({
+        username: "x",
+        hireable: true,
+        twitter: "octocat",
+        contributed_repo_count: 1200,
+        created_at: "2019-01-01T00:00:00Z",
+      }),
+    })
+    const data = await prepare(base, { api })
+
+    assert.deepEqual(data.metaFields.map((field: { icon: string; text: string }) => field.icon), [
+      "check", "message-square", "repo", "calendar",
+    ])
+    assert.equal(data.metaFields[0].text, "Available for hire")
+    assert.equal(data.metaFields[1].text, "@octocat")
+    assert.equal(data.metaFields[2].text, "Contributed to 1.20k repositories")
+
+    // CNB 侧三项字段缺席 → 只有原来的四项，不拿默认值冒充
+    const plain = await prepare(base)
+    assert.deepEqual(plain.metaFields.map((field: { icon: string }) => field.icon), [
+      "organization", "location", "link", "calendar",
+    ])
+  })
+
   test("sections 关闭 stats 后不再渲染统计，高度相应减少", async () => {
     const full = await prepare(base)
     const noStats = await prepare(base, { options: { sections: ["avatar"] } })

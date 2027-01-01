@@ -5,8 +5,8 @@
      字号四级：昵称 20 / 用户名 14 / 简介 14 / 统计值 16 / 标签 12。
      昵称用主色（对齐上游 h1 的 #0366d6），统计标签先缩字号再截断，
      避免 "organizati…" 这类把词腰斩的省略号。
-     元信息（公司 / 地点 / 站点 / 加入时间）照上游 base 的 field 做法：
-     16px 灰图标 + 12px 灰字，每行最多 2 项、最多 2 行 —— 四项挤成一行必然被截断。 */
+     元信息（公司 / 地点 / 站点 / 招聘 / Twitter / 贡献仓库 / 加入时间）照上游 base 的 field 做法：
+     16px 灰图标 + 12px 灰字，每行最多 2 项、最多 3 行 —— 四项挤成一行必然被截断。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
@@ -27,7 +27,7 @@
   const META_GAP = 2
   const META_BLOCK_GAP = 6
   const META_PER_ROW = 2
-  const META_MAX_ROWS = 2
+  const META_MAX_ROWS = 3
   const META_SIZE = 12
   /* 旧数据（无 metaFields）退回纯文本项，图标留空 */
   const fields = Array.isArray(data.metaFields)

@@ -88,7 +88,7 @@ export async function loadAll(): Promise<Array<{ name: string; plugin: Plugin }>
 
 | 插件 | 数据源 | 高度公式（默认参数） | 默认高度 |
 | --- | --- | --- | --- |
-| [`base`](#base) | `GET /users/{username}` | `16 + 身份区 + (showStats ? 60 : 0)` | 180 |
+| [`base`](#base) | `GET /users/{username}` | `16 + 身份区 + (showStats ? 54 : 0)` | 203（mock，4 项元信息 + bio） |
 | `achievements` | `/users/{username}` + `/calendar` + `/activities` | `16 + 24 + 行数 × 格高 + (行数 - 1) × 8`，每行 4 列，格高按输出宽度换算（480 宽下 76） | 200（8 枚，两行） |
 | `activity` | `GET /users/{username}/activities` | `16 + 24 + Σ(行高 + 6)`，行高 56 / 40 | 226（mock 3 条） |
 | [`calendar`](#calendar) | `GET /users/{username}/calendar` | `16 + 12 + gridHeight + 14` | 90（53 列） |
@@ -144,8 +144,12 @@ height = 8×2(内边距) + 身份区 + (showStats ? 8(上边距) + 46 : 0)
 有头像时身份区至少 104（头像 64 + 文字列），文字行更多时按实际行高撑高
 ```
 
-元信息每行最多 2 项、最多 2 行（行高 20 = 16px 图标 + 12px 文字）：4 项会排成两行，
-不再挤成一行被截断成 `joined 15 Jul…`。
+元信息每行最多 2 项、最多 3 行（行高 20 = 16px 图标 + 12px 文字）：4 项会排成两行，
+不再挤成一行被截断成 `joined 15 Jul…`；GitHub 侧最多能凑到 7 项，3 行（6 项）封顶。
+
+元信息里的招聘状态 / Twitter / 贡献过的仓库数来自 GitHub 的 `isHireable` / `twitterUsername` /
+`repositoriesContributedTo.totalCount`；**CNB 的用户接口没有这三项**，字段缺席时插件不渲染
+对应项（不猜默认值，也不把 `null` 的 `twitterUsername` 写成空串冒充「有账号」）。
 
 | `sections` | 身份区 | 总高（mock，4 项元信息 + bio） |
 | --- | --- | --- |

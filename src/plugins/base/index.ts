@@ -4,6 +4,9 @@
  * 数据来源：GET /users/{username}
  * 可用字段：nickname/username/avatar/bio/company/location/site/created_at/
  *          follower_count/follow_count/repo_count/public_repo_count/stars_count/group_count/verified
+ * GitHub 侧多三项身份区元信息：hireable / twitter / contributed_repo_count
+ * （对应 isHireable / twitterUsername / repositoriesContributedTo.totalCount），
+ * CNB 接口没有 → 字段缺席时不渲染。
  *
  * 注意：上游 lowlighter/metrics 的 base 依赖 GraphQL 一次拿全，CNB 侧该接口已包含所需统计，无需额外请求。
  *
@@ -30,15 +33,16 @@ const ROW = { name: 26, login: 18.2, bio: 18.2 }
 const ROW_GAP = 2
 const BIO_MAX_LINES = 2
 /**
- * 元信息行（公司 / 地点 / 站点 / 加入时间）：16px 图标 + 12px 文字，行高 20。
- * 每行最多 2 项、最多 2 行 —— 之前四项挤成一行，放不下就被截断成 "joined 15 Jul…"。
+ * 元信息行（公司 / 地点 / 站点 / 招聘 / Twitter / 贡献仓库 / 加入时间）：16px 图标 + 12px 文字，行高 20。
+ * 每行最多 2 项、最多 3 行 —— 之前四项挤成一行，放不下就被截断成 "joined 15 Jul…"；
+ * GitHub 侧最多能凑到 7 项，3 行（6 项）封顶，第 7 项让位给最重要的前几项。
  * 常量与 classic partial 里的排版一一对应，改动需同步。
  */
 const META_ROW = 20
 const META_GAP = 2
 const META_BLOCK_GAP = 6
 const META_PER_ROW = 2
-const META_MAX_ROWS = 2
+const META_MAX_ROWS = 3
 
 const SECTIONS = ["avatar", "stats"]
 
@@ -134,6 +138,13 @@ const base: Plugin<BaseData> = {
       user.company ? { icon: "organization", text: user.company } : null,
       user.location ? { icon: "location", text: user.location } : null,
       site ? { icon: "link", text: site } : null,
+      // 以下三项只有 GitHub 接口给得出（isHireable / twitterUsername /
+      // repositoriesContributedTo），CNB 侧字段缺席 → 不渲染，不拿别的数据冒充
+      user.hireable ? { icon: "check", text: "Available for hire" } : null,
+      user.twitter ? { icon: "message-square", text: `@${user.twitter}` } : null,
+      user.contributed_repo_count
+        ? { icon: "repo", text: `Contributed to ${utils.formatNumber(user.contributed_repo_count)} repositories` }
+        : null,
       joined ? { icon: "calendar", text: `joined ${joined}` } : null,
     ].filter((field): field is BaseMetaField => field !== null)
     const metaRows = Math.min(META_MAX_ROWS, Math.ceil(metaFields.length / META_PER_ROW))

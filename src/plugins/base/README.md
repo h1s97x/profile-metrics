@@ -14,11 +14,25 @@ CNB 的 `/users/{username}` 一个接口就包含了所需统计，因此本插�
 | 姓名 | `nickname`，无则回退 `username`；`verified` 时显示徽章 |
 | 用户名 | `@username` |
 | bio | `bio` 字段，最多 2 行，超出省略 |
-| 元信息 | 公司 / 所在地 / 站点，以 ` · ` 连接；有注册时间时追加 `joined <date>` |
+| 元信息 | 公司 / 所在地 / 站点 / 招聘状态 / Twitter / 贡献过的仓库数，按「图标 + 文本」每行 2 项排版，最多 3 行；有注册时间时追加 `joined <date>` |
 | 统计 | followers / following / repositories / stars / groups |
 
 统计项取自 `follower_count`、`follow_count`、`public_repo_count`（无则 `repo_count`）、
 `stars_count`、`group_count`。
+
+## 元信息里的三项 GitHub 专属字段
+
+| 字段 | 来源 | 渲染成 |
+| --- | --- | --- |
+| `hireable` | GraphQL `isHireable` | `Available for hire` |
+| `twitter` | GraphQL `twitterUsername` | `@handle` |
+| `contributed_repo_count` | GraphQL `repositoriesContributedTo.totalCount` | `Contributed to N repositories` |
+
+**CNB 的用户接口没有这三项** —— 字段缺席时本插件不渲染对应项：不猜默认值，
+也不把 `null` 的 `twitterUsername` 写成空串冒充「有账号」。
+
+元信息每行 2 项、最多 3 行（行高 20 = 16px 图标 + 12px 文字）：GitHub 侧最多能凑到 7 项，
+3 行（6 项）封顶；CNB 侧通常 4 项，正好两行。
 
 ## 关于头像内联
 
@@ -82,20 +96,21 @@ settings:
 ## 高度
 
 ```
-插件内边距(8×2) + 身份区 + 统计区(上边距 8 + 高度 52)
+插件内边距(8×2) + 身份区 + 统计区(上边距 8 + 高度 46)
 ```
 
-身份区高度取决于 `sections`：
+身份区 = 昵称 26 + 用户名 18.2 + (bio ? 简介两行 36.4 : 0) + (元信息 ? 6 + 行数 × 20 + (行数 - 1) × 2 : 0)
+（相邻文字行之间再 +2，最后向上取整）；有头像时身份区至少 104（头像 64 + 文字列）。
 
-| `sections` | 身份区 | 总高（mock 数据） |
+| `sections` | 身份区 | 总高（mock，4 项元信息 + bio） |
 | --- | --- | --- |
-| `avatar,stats` | 104（头像区） | 180 |
-| `avatar` | 104 | 120 |
-| `stats` | 按文字行估算（见下） | 171 |
-| 空 | 同上 | 111 |
+| `avatar,stats` | 133 | 203 |
+| `avatar` | 133 | 149 |
+| `stats` | 133 | 203 |
+| 空 | 133 | 149 |
 
-无头像时身份区按文字行数估算：名称行 48 + bio 26 + 元信息 21，至少 48。
-估算值偏保守，宁可留白也不裁切。
+元信息每多一行，身份区再 +22（行高 20 + 行距 2）；文字行更多时按实际行高撑高，
+宁可留白也不裁切。
 
 ## 相关
 
