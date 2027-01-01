@@ -320,6 +320,8 @@ describe("base 插件", () => {
     ])
     assert.equal(data.metaFields[2].text, "cnb.cool")
     assert.match(data.metaFields[3].text, /^joined \d{1,2} [A-Z][a-z]{2} \d{4}$/)
+    // 行分组由插件按可用宽度算好：mock 的四项里前 3 项放得下同一行
+    assert.deepEqual(data.metaRows.map((row: unknown[]) => row.length), [3, 1])
     assert.ok(data.avatar.startsWith("data:"))
     assert.deepEqual(data.stats, [
       { label: "followers", value: "128" },
@@ -361,6 +363,33 @@ describe("base 插件", () => {
     assert.deepEqual(plain.metaFields.map((field: { icon: string }) => field.icon), [
       "organization", "location", "link", "calendar",
     ])
+  })
+
+  test("元信息按可用宽度流式换行：短项并排、长项独占一行，计数不再被截断", async () => {
+    const api = makeApi({
+      user: async () => ({
+        username: "x",
+        company: "SOU",
+        location: "中国",
+        site: "https://h1s97x.cloud",
+        hireable: true,
+        contributed_repo_count: 69,
+        created_at: "2019-01-01T00:00:00Z",
+      }),
+    })
+    const data = await prepare(base, { api })
+
+    // 有头像时文字列可用 264 设计像素：公司 / 所在地 / 站点并成一行，长项各自独占一行
+    assert.deepEqual(data.metaRows.map((row: unknown[]) => row.length), [3, 1, 1, 1])
+    assert.equal(data.metaRows[2][0].text, "Contributed to 69 repositories")
+    // 身份区 = 昵称 26 + 间距 2 + 用户名 18.2 + 块间距 6 + 元信息 4 行（4×20 + 3×2）= 138.2 → 139
+    assert.equal(data.blockHeight, 139)
+    assert.equal(base.height(data), 16 + 139 + 54)
+
+    const { html } = await renderPartial({ template: "classic", plugin: base, data })
+    // 整句渲染出来，不再被腰斩成 "Contributed to …"（旧版每行两项各占一半）
+    assert.ok(html.includes("Contributed to 69 repositories"))
+    assert.ok(!html.includes("Contributed to …"))
   })
 
   test("sections 关闭 stats 后不再渲染统计，高度相应减少", async () => {
