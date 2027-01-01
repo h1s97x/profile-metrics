@@ -23,13 +23,14 @@ describe("文档生成器", () => {
 })
 
 describe("action.yml 能被 GitHub Actions 加载", () => {
-  // inputs.<id>.default 里写 ${{ github.token }} 会让 Actions 在加载 action.yml 时直接报
-  // 「Unrecognized named-value: 'github'」，整个 Action 无法使用（实测：真机验证跑挂在这里）。
-  // 表达式只能写在 runs.steps 的 env / run 里。
-  test("输入项默认值不含表达式", async () => {
+  // inputs 段（default 与 description 都会被模板化）里写 ${{ github.token }} 会让 Actions 在加载
+  // action.yml 时直接报「Unrecognized named-value: 'github'」，整个 Action 无法使用
+  // （实测两次：先是 default，再是 description）。表达式只能写在 runs.steps 的 env / run 里。
+  test("inputs 段不含表达式", async () => {
     const content = await fs.readFile(path.join(ROOT, "action.yml"), "utf8")
-    const bad = content.split("\n").filter(line => /^\s+default:\s*.*\$\{\{/.test(line))
-    assert.deepEqual(bad, [], `action.yml 的 default 里出现了表达式: ${bad.join(" | ")}`)
+    const inputs = content.slice(0, content.indexOf("\nruns:"))
+    const bad = inputs.split("\n").filter(line => line.includes("${{"))
+    assert.deepEqual(bad, [], `action.yml 的 inputs 段出现了表达式: ${bad.join(" | ")}`)
   })
 
   test("提交令牌由 step env 兜底注入", async () => {

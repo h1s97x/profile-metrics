@@ -92,10 +92,10 @@ const CORE_INPUTS: Array<{ name: string; description: string; default?: string; 
   { name: "filename", description: "输出文件名：`*` 替换成 svg，无扩展名时补 .svg。" },
   { name: "template", description: "模板名（classic / terminal）。", default: "classic" },
   { name: "output_action", description: "生成后做什么：none 只落盘；commit 提交并推送（需先 actions/checkout）。", default: "commit" },
-  // 输入项的 default 里不能写 ${{ }} 表达式：Actions 加载 action.yml 时只认 inputs 上下文，
-  // 写 github.token 会直接报「Unrecognized named-value: 'github'」，整个 Action 无法加载。
-  // 缺省值改由 step 的 env（PROFILE_METRICS_COMMITTER_TOKEN）注入，见 renderAction。
-  { name: "committer_token", description: "推送用的令牌，留空时用 ${{ github.token }}。" },
+  // inputs 段（default 与 description 都算）不能出现 ${{ }} 表达式：Actions 加载 action.yml 时
+  // 只认 inputs 上下文，写 github.token 会直接报「Unrecognized named-value: 'github'」，
+  // 整个 Action 无法加载。缺省值改由 step 的 env（PROFILE_METRICS_COMMITTER_TOKEN）注入，见 renderAction。
+  { name: "committer_token", description: "推送用的令牌，留空时用 workflow 自带令牌（github.token）。" },
   { name: "committer_branch", description: "提交到的分支，缺省为当前分支；与当前分支不一致时直接失败，避免误改分支。" },
   { name: "committer_message", description: "提交信息。", default: "Update profile metrics" },
   { name: "use_mocked_data", description: "用假数据渲染，不请求 API（验证流水线用）。", default: "false" },
