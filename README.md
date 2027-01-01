@@ -429,7 +429,7 @@ GitHub 适配器（`src/github.ts`）把 GraphQL / REST 归一成与 CNB 相同�
 | --- | --- |
 | `api` | CNB Open API 客户端（`mock: true` 时为假数据源） |
 | `config` | 全局参数（username / token / width / timeout 等） |
-| `utils` | `formatNumber` / `formatDate` / `toDataUri` / `compact` |
+| `utils` | `formatNumber` / `formatPercent` / `formatDate` / `toDataUri` / `compact` |
 | `options` | 本插件参数（已按 `inputs` 解析并校验） |
 
 以尚未实现的 `repositories` 插件为例（`src/plugins/repositories/index.ts`）：

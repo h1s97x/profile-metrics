@@ -142,15 +142,32 @@ describe("renderSvg", () => {
     assert.match(svg, /Last updated/)
   })
 
-  test("页脚放不下时缩小字号，整行收下而不是截断", async () => {
-    const footer = "Last updated 2027-01-01 12:25:31 UTC · profile-metrics for GitHub"
+  test("页脚与上游一致：10px 斜体右对齐、按 \" · \" 拆两行、不放图标", async () => {
+    const footer = "Last updated 1 Jan 2027 12:25 UTC · profile-metrics for GitHub"
     const { svg } = await renderSvg({ sections: [section("a", 100)], footer })
     const group = /<g class="plugin-footer"[\s\S]*?<\/g>/.exec(svg)?.[0] ?? ""
 
-    assert.ok(group.includes("profile-metrics for GitHub"), `页脚被截断: ${group}`)
+    assert.ok(group.includes("Last updated 1 Jan 2027 12:25 UTC"), `页脚时间行缺失: ${group}`)
+    assert.ok(group.includes("profile-metrics for GitHub"), `页脚署名行缺失: ${group}`)
     assert.ok(!group.includes("…"), "页脚不应出现省略号")
+    assert.ok(!group.includes("<svg"), "页脚不再放时钟图标")
+    const lines = [...group.matchAll(/<text[^>]*>/g)].map(match => match[0])
+    assert.equal(lines.length, 2, `页脚应为两行: ${group}`)
+    for (const line of lines) {
+      assert.match(line, /font-size="10"/)
+      assert.match(line, /text-anchor="end"/)
+      assert.match(line, /cm-italic/)
+    }
+  })
+
+  test("页脚行放不下时缩小字号，整行收下而不是截断", async () => {
+    const footer = `Last updated 1 Jan 2027 12:25 UTC · ${"x".repeat(70)}`
+    const { svg } = await renderSvg({ sections: [section("a", 100)], footer })
+    const group = /<g class="plugin-footer"[\s\S]*?<\/g>/.exec(svg)?.[0] ?? ""
+
+    assert.ok(!group.includes("…"), `页脚被截断: ${group}`)
     const size = Number(/font-size="([\d.]+)"/.exec(group)?.[1])
-    assert.ok(size > 0 && size < 11, `字号应小于 11px，实际 ${size}`)
+    assert.ok(size > 0 && size < 10, `字号应小于 10px，实际 ${size}`)
   })
 })
 

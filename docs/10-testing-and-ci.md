@@ -38,8 +38,9 @@ tests/
 
 | 分组 | 覆盖点 |
 | --- | --- |
-| `formatNumber` | 小于 1000 原样；千 / 百万 / 十亿缩写；尾零去除；非数字返回 `"?"` 而非 `NaN` |
-| `formatDate` | ISO 转 `YYYY-MM-DD`；非法 / 空输入返回空串（避免模板里出现 `Invalid Date`） |
+| `formatNumber` | 小于 1000 原样；`k / m / b` 小写缩写；数值部分截到 4 字符并保留尾零（上游规则）；非数字返回 `"?"` 而非 `NaN` |
+| `formatPercent` | 去掉小数末尾的 0 与孤立小数点；最多两位小数；非数字返回 `"?"` |
+| `formatDate` | ISO 转 en-GB 的 `5 Mar 2024`（按 UTC）；非法 / 空输入返回空串（避免模板里出现 `Invalid Date`） |
 | `compact` | 去除空项 |
 | `toDataUri` | 空地址 / `data:` 原样 / 远程转 base64 / 非图片响应 / 超限 / 请求失败 —— 后三种都必须回退占位图而不抛异常 |
 

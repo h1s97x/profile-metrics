@@ -236,7 +236,9 @@ async function main(): Promise<void> {
     throw new Error(`没有可渲染的卡片（已尝试: ${cards.map(card => card.name).join(", ")}）`)
   }
 
-  const footer = `Last updated ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC · profile-metrics for ${brand}`
+  // 页脚两行：时间一行、署名一行（模板按 " · " 拆分），日期格式与上游一致（1 Jan 2027）
+  const now = new Date()
+  const footer = `Last updated ${utils.formatDate(now)} ${now.toISOString().slice(11, 16)} UTC · profile-metrics for ${brand}`
 
   // 四张卡各自带统一页脚（设计规范要求），高度都含页脚 24px
   const heights = rendered.map(item => canvasHeight({

@@ -38,15 +38,20 @@
         <% } %>
       <% } %>
       <% if (footer) { %>
-        <% /* 页脚先按 11px 试放，放不下就逐级缩小字号，直到整行能收下；
-               只有 9px 仍放不下才截断（改名后 profile-metrics 比旧名长，不能再默认截断）。 */
-           const footerAvail = innerWidth - 22
-           const footerSize = [11, 10.5, 10, 9.5, 9].find(size => h.textWidth(footer, size) <= footerAvail) ?? 9
-           const footerText = h.fitText(footer, footerAvail, footerSize)
-           const footerW = h.textWidth(footerText, footerSize) %>
+        <% /* 页脚对齐上游 lowlighter/metrics：10px 斜体、右对齐、按 " · " 拆成两行
+               （时间一行、署名一行），不再放时钟图标。放不下时逐级缩小字号
+               （10 → 9.5 → 9），只有 9px 仍放不下才截断。 */
+           const footerParts = String(footer).split(" · ")
+           const footerLines = footerParts.length > 1
+             ? [footerParts.slice(0, -1).join(" · "), footerParts[footerParts.length - 1]]
+             : [String(footer)]
+           const footerAvail = innerWidth
+           const footerSize = [10, 9.5, 9].find(size => footerLines.every(line => h.textWidth(line, size) <= footerAvail)) ?? 9
+           const lineHeight = footerLines.length > 1 ? 12 : 24 %>
         <g class="plugin-footer" transform="translate(0, <%= footerY %>)">
-          <%- h.icon("clock", { x: Math.max(0, innerWidth - footerW - 4 - 12), y: 6, size: 12, tone: "icon" }) %>
-          <%- h.text(footerText, { x: innerWidth, y: h.mid(0, 24, footerSize), size: footerSize, tone: "muted", anchor: "end", cls: "cm-italic" }) %>
+          <% footerLines.forEach((line, index) => { %>
+            <%- h.text(h.fitText(line, footerAvail, footerSize), { x: innerWidth, y: h.mid(index * lineHeight, lineHeight, footerSize), size: footerSize, tone: "muted", anchor: "end", cls: "cm-italic" }) %>
+          <% }) %>
         </g>
       <% } %>
     </g>

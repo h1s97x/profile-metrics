@@ -14,13 +14,18 @@
  */
 
 import { ICONS } from "./icons.ts"
-import { formatNumber } from "./utils.ts"
+import { formatNumber, formatPercent } from "./utils.ts"
 
 export { PLACEHOLDER as PLACEHOLDER_AVATAR } from "./utils.ts"
 
-/** 自然语言单位缩写（15.9k / 1.2M），模板里统一用它格式化裸数字 */
+/** 自然语言单位缩写（15.9k / 1.23k），模板里统一用它格式化裸数字 */
 export function compact(value: unknown): string {
   return formatNumber(value)
+}
+
+/** 百分比（40% / 12.5%），模板里统一用它，避免各 partial 各写一份 toFixed */
+export function percent(value: unknown): string {
+  return formatPercent(value)
 }
 
 const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
@@ -193,6 +198,8 @@ export interface RectOptions {
   height: number
   rx?: number
   fill?: Tone
+  /** 填充透明度（0–1）。上游的标签胶囊就是「主色 @ 19%」而不是描边 */
+  fillOpacity?: number
   stroke?: Tone
   strokeWidth?: number
   opacity?: number
@@ -205,6 +212,7 @@ export function rect(o: RectOptions): string {
     `width="${num(Math.max(0, o.width))}"`, `height="${num(Math.max(0, o.height))}"`,
     o.rx !== undefined ? `rx="${num(o.rx)}"` : "",
     fillAttr(o.fill),
+    o.fillOpacity !== undefined ? `fill-opacity="${num(o.fillOpacity)}"` : "",
     strokeAttr(o.stroke),
     o.strokeWidth !== undefined ? `stroke-width="${num(o.strokeWidth)}"` : "",
     o.opacity !== undefined ? `opacity="${num(o.opacity)}"` : "",
@@ -287,7 +295,12 @@ export function icon(name: string, o: IconOptions): string {
   return `<svg x="${num(o.x)}" y="${num(o.y)}" width="${num(size)}" height="${num(size)}" viewBox="0 0 ${glyph.viewBox} ${glyph.viewBox}" ${paint} aria-hidden="true"${cls ? ` class="${cls}"` : ""}>${glyph.body}</svg>`
 }
 
-/** 区块标题行：左侧 16px 灰色图标 + 16px 主色标题，右侧 12px 关键指标（数字主色、单位灰色） */
+/**
+ * 区块标题行：左侧 16px 灰色图标 + 16px 主色标题，右侧 12px 关键指标（数字主色、单位灰色）。
+ *
+ * 字重与间距对齐上游 lowlighter/metrics：标题走 h2 的**常规字重 400**（不是加粗），
+ * 图标与标题之间留 8px（上游 `.field svg { margin: 0 8px }`）。
+ */
 export interface HeadOptions {
   icon: string
   title: string
@@ -300,7 +313,7 @@ export interface HeadOptions {
   titleSize?: number
 }
 
-const METRIC_VALUE = /^[\d.,]+[kMB]?$/
+const METRIC_VALUE = /^[\d.,]+[kmb]?$/i
 
 export function head(o: HeadOptions): string {
   const left = o.left ?? 8
@@ -311,12 +324,12 @@ export function head(o: HeadOptions): string {
   const baseline = top + h / 2 + titleSize * 0.36
   const parts: string[] = []
 
-  const titleX = left + iconSize + 6
+  const titleX = left + iconSize + 8
   parts.push(icon(o.icon, { x: left, y: top + (h - iconSize) / 2, size: iconSize, tone: "icon" }))
 
   const reserve = o.metric ? 98 : 0
   const title = fitText(o.title, o.right - titleX - reserve, titleSize)
-  parts.push(text(title, { x: titleX, y: baseline, size: titleSize, weight: 600, tone: "accent" }))
+  parts.push(text(title, { x: titleX, y: baseline, size: titleSize, weight: 400, tone: "accent" }))
 
   if (o.metric) {
     const avail = o.right - (titleX + textWidth(title, titleSize)) - 10
@@ -354,7 +367,12 @@ export function mid(top: number, height: number, size: number): number {
   return top + height / 2 + size * 0.36
 }
 
-/** 胶囊标签（语言、license、mutual 之类）。返回宽度以便调用方继续排布 */
+/**
+ * 胶囊标签（语言、license、mutual 之类）。返回宽度以便调用方继续排布。
+ *
+ * 与上游 lowlighter/metrics 的 label 胶囊一致：**同色半透明填充**（主色 @ 19%）+ 同色文字，
+ * 不描边、整圈圆角。`stroke` 保留给需要实线轮廓的调用方（默认不描边）。
+ */
 export interface PillResult {
   svg: string
   width: number
@@ -367,8 +385,13 @@ export function pill(content: unknown, o: { x: number; y: number; size?: number;
   const height = size + 6
   const x = o.anchor === "end" ? o.x - width : o.anchor === "middle" ? o.x - width / 2 : o.x
   const y = o.y
-  const svg = rect({ x, y, width, height, rx: height / 2, fill: "none", stroke: o.stroke ?? "border", strokeWidth: 1 })
-    + text(label, { x: x + width / 2, y: mid(y, height, size), size, tone: o.tone ?? "muted", anchor: "middle" })
+  const tone = o.tone ?? "accent"
+  const svg = rect({
+    x, y, width, height, rx: height / 2,
+    fill: tone, fillOpacity: 0.19,
+    stroke: o.stroke, strokeWidth: o.stroke ? 1 : undefined,
+  })
+    + text(label, { x: x + width / 2, y: mid(y, height, size), size, tone, anchor: "middle" })
   return { svg, width }
 }
 

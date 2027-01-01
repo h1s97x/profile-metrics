@@ -29,7 +29,7 @@
       const discCy = y0 + 18
       const ribbonL = `M ${h.num(cx - 7)} ${h.num(y0)} L ${h.num(cx - 2.5)} ${h.num(y0)} L ${h.num(cx)} ${h.num(y0 + 12)} L ${h.num(cx - 4.5)} ${h.num(y0 + 10)} Z`
       const ribbonR = `M ${h.num(cx + 7)} ${h.num(y0)} L ${h.num(cx + 2.5)} ${h.num(y0)} L ${h.num(cx)} ${h.num(y0 + 12)} L ${h.num(cx + 4.5)} ${h.num(y0 + 10)} Z`
-      const pill = h.pill(count, { x: cx, y: y + 49, size: 10, tone: reached ? badge.color : "muted", stroke: reached ? badge.color : "border", anchor: "middle" })
+      const pill = h.pill(count, { x: cx, y: y + 49, size: 10, tone: reached ? badge.color : "muted", anchor: "middle" })
     %>
       <g class="achv-cell<%= reached ? "" : " achv-locked" %>">
         <%- h.path(ribbonL, { fill: disc, opacity: 0.55 }) %>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
 
-import { compact, formatDate, formatNumber, toDataUri } from "../src/utils.ts"
+import { compact, formatDate, formatNumber, formatPercent, toDataUri } from "../src/utils.ts"
 import { captureConsole, fakeResponse, stubFetch } from "./helpers.ts"
 
 const PLACEHOLDER_PREFIX = "data:image/svg+xml;base64,"
@@ -13,16 +13,19 @@ describe("formatNumber", () => {
     assert.equal(formatNumber(999), "999")
   })
 
-  test("千 / 百万 / 十亿缩写", () => {
+  test("千 / 百万 / 十亿缩写，单位小写（与上游 lowlighter/metrics 一致）", () => {
     assert.equal(formatNumber(1000), "1k")
-    assert.equal(formatNumber(1234), "1.2k")
-    assert.equal(formatNumber(1_500_000), "1.5M")
-    assert.equal(formatNumber(1e9), "1B")
+    assert.equal(formatNumber(1234), "1.23k")
+    assert.equal(formatNumber(1_500_000), "1.50m")
+    assert.equal(formatNumber(1e9), "1b")
   })
 
-  test("小数部分为 0 时去掉尾零", () => {
-    assert.equal(formatNumber(2000), "2k")        // 2.0 -> 2
-    assert.equal(formatNumber(123_456), "123.5k") // 保留一位非零小数
+  test("数值部分最多 4 个字符，且不去尾零", () => {
+    assert.equal(formatNumber(2000), "2k")          // 2.00 -> 2
+    assert.equal(formatNumber(7100), "7.10k")       // 上游保留尾零
+    assert.equal(formatNumber(31_800), "31.8k")
+    assert.equal(formatNumber(229_000), "229k")     // 229.00 截到 4 字符 -> "229."
+    assert.equal(formatNumber(123_456), "123k")     // 123.46 截到 4 字符 -> "123."
   })
 
   test("非数字返回占位符而不是 NaN", () => {
@@ -33,9 +36,29 @@ describe("formatNumber", () => {
   })
 })
 
+describe("formatPercent", () => {
+  test("去掉小数末尾的 0 与孤立小数点", () => {
+    assert.equal(formatPercent(40), "40%")
+    assert.equal(formatPercent(12.5), "12.5%")
+    assert.equal(formatPercent(7.1), "7.1%")
+    assert.equal(formatPercent(0), "0%")
+  })
+
+  test("最多保留两位小数", () => {
+    assert.equal(formatPercent(33.3333), "33.33%")
+    assert.equal(formatPercent(66.6666), "66.67%")
+  })
+
+  test("非数字返回占位符", () => {
+    assert.equal(formatPercent("abc"), "?")
+  })
+})
+
 describe("formatDate", () => {
-  test("ISO 时间转 YYYY-MM-DD", () => {
-    assert.equal(formatDate("2024-03-05T12:34:56Z"), "2024-03-05")
+  test("ISO 时间转 en-GB 的 5 Mar 2024（按 UTC 取值）", () => {
+    assert.equal(formatDate("2024-03-05T12:34:56Z"), "5 Mar 2024")
+    // 不随本机时区漂移
+    assert.equal(formatDate("2024-01-01T00:30:00Z"), "1 Jan 2024")
   })
 
   test("非法或空输入返回空串，避免模板里出现 Invalid Date", () => {

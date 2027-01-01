@@ -72,7 +72,7 @@ export const registry: Record<string, Plugin> = { base, calendar, pinned, stacks
 | --- | --- |
 | `api` | CNB Open API 客户端（`mock: true` 时为假数据源） |
 | `config` | 全局参数（username / token / width / timeout 等） |
-| `utils` | `formatNumber` / `formatDate` / `toDataUri` / `compact` |
+| `utils` | `formatNumber` / `formatPercent` / `formatDate` / `toDataUri` / `compact` |
 | `options` | 本插件参数（已按 `inputs` 解析并校验） |
 
 完整示例见主 README 的[开发插件](../../README.md#开发插件)一节。

@@ -17,7 +17,7 @@
 | --- | --- |
 | `api` | `Api` 客户端（`mock: true` 时为假数据源） |
 | `config` | `PluginConfig` = `Pick<Config, "username" \| "width" \| "timeout">` |
-| `utils` | `utils.ts` 全量：`formatNumber` / `formatDate` / `toDataUri` / `safeColor` / `compact` / `PLACEHOLDER` |
+| `utils` | `utils.ts` 全量：`formatNumber` / `formatPercent` / `formatDate` / `toDataUri` / `safeColor` / `compact` / `PLACEHOLDER` |
 | `options` | 本插件参数（已按 `inputs` 解析并校验） |
 
 > 只暴露 `PluginConfig` 子集而非完整 `Config`，测试中就无需构造 token / plugins 等无关字段。

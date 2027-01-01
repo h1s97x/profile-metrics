@@ -94,7 +94,9 @@ function formatDate(unixSeconds?: number, locale: Locale = "en"): string {
 /**
  * 上游 `f(n)` 的数字缩写：b/m/k 三档，`toFixed(2).slice(0, 4)` 再剥掉结尾的 ".0"。
  * 语义与上游一致：1500 → "1.50k"，1000 → "1k"，420 → "420"。
- * 不复用 utils.formatNumber —— 它的截尾规则（1.50k → 1.5k）与上游不同。
+ *
+ * 与 `utils.formatNumber` 是同一套算法（后者已对齐上游），这里保留一份是因为
+ * 游玩时长是小数小时：不足 1000 时要取整，上游/通用版是原样输出。
  */
 function formatCount(value: number): string {
   for (const [unit, base] of [["b", 1e9], ["m", 1e6], ["k", 1e3]] as const) {

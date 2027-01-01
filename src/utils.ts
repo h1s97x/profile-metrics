@@ -2,30 +2,41 @@
  * 通用工具。
  */
 
-/** 数字缩写：1234 -> 1.2k */
-export function formatNumber(value: unknown, digits = 1): string {
+/**
+ * 数字缩写：与上游 lowlighter/metrics 的 `format(n)` 同一套规则 ——
+ * b / m / k 三档（单位小写），数值保留两位小数后截到 4 个字符，再剥掉结尾的 `.0`。
+ *
+ * 例：1234 → `1.23k`、31800 → `31.8k`、7100 → `7.10k`、229000 → `229k`、1000 → `1k`。
+ * 注意它**不去尾零**（`1.50k` 就是 `1.50k`），也不四舍五入到整数（`123456` → `123k`）——
+ * 这是上游的取舍：数值部分最多 4 个字符，卡片上数字宽度可预期。
+ */
+export function formatNumber(value: unknown): string {
   const n = Number(value)
   if (!Number.isFinite(n)) return "?"
-  if (Math.abs(n) < 1000) return String(n)
-  const units = ["k", "M", "B"]
-  let unit = -1
-  let scaled = n
-  while (Math.abs(scaled) >= 1000 && unit < units.length - 1) {
-    scaled /= 1000
-    unit++
+  for (const [unit, base] of [["b", 1e9], ["m", 1e6], ["k", 1e3]] as const) {
+    if (n / base >= 1) return `${(n / base).toFixed(2).slice(0, 4).replace(/[.]0*$/, "")}${unit}`
   }
-  return `${trimZeros(scaled.toFixed(digits))}${units[unit]}`
+  return String(n)
 }
 
-function trimZeros(text: string): string {
-  return text.replace(/\.0+$/, "").replace(/(\.\d*?)0+$/, "$1")
+/**
+ * 百分比：与上游 `format.percentage` 同一套规则 —— 两位小数、去掉小数末尾的 0、去掉孤立小数点。
+ * 入参已经是 0–100 的百分数（上游的 `rescale` 在这里不需要：插件数据自带百分比）。
+ * 例：40 → `40%`、12.5 → `12.5%`、7.1 → `7.1%`、33.333 → `33.33%`。
+ */
+export function formatPercent(value: unknown): string {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return "?"
+  return `${n.toFixed(2).replace(/(?<=[.])(?<decimal>[1-9]*)0+$/, "$<decimal>").replace(/[.]$/, "")}%`
 }
 
-/** YYYY-MM-DD */
+/** 日期：与上游 `format.date({ date: true })` 同一套规则 —— en-GB 的 `1 Jan 2027`，按 UTC 取值 */
+const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+
 export function formatDate(value: string | number | Date | null | undefined): string {
   const date = value ? new Date(value) : null
   if (!date || Number.isNaN(date.getTime())) return ""
-  return date.toISOString().slice(0, 10)
+  return DATE_FORMAT.format(date)
 }
 
 /** 内联图片体积上限，超过则回退占位图，避免 SVG 过大 */

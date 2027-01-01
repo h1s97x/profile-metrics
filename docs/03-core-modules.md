@@ -136,8 +136,9 @@ export interface Plugin<TData = any> extends RenderTarget<TData> {
 
 | 函数 | 签名 | 说明 |
 | --- | --- | --- |
-| `formatNumber` | `(value: unknown, digits = 1) => string` | 数字缩写：`1234 → "1.2k"`，单位 `k / M / B`；非数字返回 `"?"`（不返回 NaN） |
-| `formatDate` | `(value: string \| number \| Date \| null \| undefined) => string` | 转 `YYYY-MM-DD`；非法输入返回空串（避免模板里出现 `Invalid Date`） |
+| `formatNumber` | `(value: unknown) => string` | 数字缩写（与上游 `format(n)` 同规则）：`1234 → "1.23k"`，单位小写 `k / m / b`，数值部分最多 4 个字符；非数字返回 `"?"`（不返回 NaN） |
+| `formatPercent` | `(value: unknown) => string` | 百分比（与上游 `format.percentage` 同规则）：两位小数、去尾零，`40 → "40%"`、`12.5 → "12.5%"` |
+| `formatDate` | `(value: string \| number \| Date \| null \| undefined) => string` | 转 en-GB 的 `1 Jan 2027`（按 UTC）；非法输入返回空串（避免模板里出现 `Invalid Date`） |
 | `toDataUri` | `(url, { timeout = 10000, headers = {} }) => Promise<string>` | 远程图片转 base64 data URI；失败回退占位图 |
 | `safeColor` | `(value: unknown, fallback = "#8b949e") => string` | CSS 颜色白名单校验 |
 | `compact` | `<T>(list: readonly T[]) => Array<NonNullable<T>>` | 去除空项 |
@@ -146,23 +147,22 @@ export interface Plugin<TData = any> extends RenderTarget<TData> {
 ### `formatNumber`
 
 ```typescript
-6:18:src/utils.ts
-export function formatNumber(value: unknown, digits = 1): string {
+13:20:src/utils.ts
+export function formatNumber(value: unknown): string {
   const n = Number(value)
   if (!Number.isFinite(n)) return "?"
-  if (Math.abs(n) < 1000) return String(n)
-  const units = ["k", "M", "B"]
-  let unit = -1
-  let scaled = n
-  while (Math.abs(scaled) >= 1000 && unit < units.length - 1) {
-    scaled /= 1000
-    unit++
+  for (const [unit, base] of [["b", 1e9], ["m", 1e6], ["k", 1e3]] as const) {
+    if (n / base >= 1) return `${(n / base).toFixed(2).slice(0, 4).replace(/[.]0*$/, "")}${unit}`
   }
-  return `${trimZeros(scaled.toFixed(digits))}${units[unit]}`
+  return String(n)
 }
 ```
 
-`trimZeros` 负责去掉尾零：`1.0k → 1k`、`1.50k → 1.5k`。
+规则与上游 lowlighter/metrics 完全一致：**保留两位小数 → 截到 4 个字符 → 剥掉结尾的 `.0`**。
+所以它不去尾零（`1.50k` 就是 `1.50k`），也不四舍五入到整数（`123456 → 123k`）——
+好处是数值部分宽度可预期，卡片上并排的数字不会忽宽忽窄。
+
+`formatPercent` 用同一套「截断 + 去尾零」思路处理百分比；`formatDate` 走 `Intl.DateTimeFormat("en-GB")`。
 
 ### `toDataUri`
 

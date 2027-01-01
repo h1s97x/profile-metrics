@@ -19,6 +19,6 @@
     <%- h.text(h.fitText(item.name, nameCol, 14), { x: nameX, y: h.rowBaseline(index, 14), size: 14, tone: "fg" }) %>
     <%- h.rect({ x: barX, y: center - 4, width: barW, height: 8, rx: 4, fill: "track" }) %>
     <%- h.rect({ x: barX, y: center - 4, width: fillW > 0 ? Math.max(4, fillW) : 0, height: 8, rx: 4, fill: item.color }) %>
-    <%- h.text(`${percent.toFixed(1)}%`, { x: R, y: h.rowBaseline(index, 12), size: 12, tone: "muted", anchor: "end", cls: "cm-num" }) %>
+    <%- h.text(h.percent(percent), { x: R, y: h.rowBaseline(index, 12), size: 12, tone: "muted", anchor: "end", cls: "cm-num" }) %>
   <% }) %>
 </g>

@@ -12,7 +12,7 @@
   <% if (rows.length) { %>
     <% rows.forEach((person, index) => {
       const center = h.rowCenter(index)
-      const badge = person.mutual ? h.pill("mutual", { x: R, y: center - 8.5, size: 11, tone: "good", stroke: "good", anchor: "end" }) : null
+      const badge = person.mutual ? h.pill("mutual", { x: R, y: center - 8.5, size: 11, tone: "good", anchor: "end" }) : null
       const loginRight = badge ? R - badge.width - 10 : R
       const loginAvail = Math.max(0, loginRight - loginX)
     %>

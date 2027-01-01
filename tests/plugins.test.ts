@@ -139,7 +139,7 @@ describe("pinned 插件", () => {
       language: "JavaScript",
       color: "#f1e05a",
       license: "MIT",
-      stars: "1.2k",
+      stars: "1.23k",
       forks: "5",
       issues: 0,
     })
@@ -251,7 +251,7 @@ describe("base 插件", () => {
     assert.equal(data.login, "someone")
     assert.equal(data.name, "someone")
     assert.equal(data.meta, "@cnb · Shenzhen, China · https://cnb.cool")
-    assert.match(data.joined, /^\d{4}-\d{2}-\d{2}$/)
+    assert.match(data.joined, /^\d{1,2} [A-Z][a-z]{2} \d{4}$/)
     assert.ok(data.avatar.startsWith("data:"))
     assert.deepEqual(data.stats, [
       { label: "followers", value: "128" },
