@@ -181,6 +181,9 @@ jobs:
   `use_prebuilt_image`、`config_order`、`plugin_<名字>` 与 `plugin_<名字>_<参数>`
 - 本项目额外提供：`platform`（Action 里默认 `github`）、`output_dir`、`theme` / `themes`、`preset`、`accent`、
   `width`、`raw_base`、`config`（多行 `KEY=VALUE` 兜底，用于 `cards` / `card_<名>_plugins` 这类参数表覆盖不到的项）
+- **composite action 的 step 不会自动注入 `INPUT_*` 环境变量**（与 JS / Docker action 不同）：
+  `action.yml` 为每个输入项显式声明 `INPUT_<大写名>: ${{ inputs.<名> }}`，`run.sh` 的 `input()` 才读得到值；
+  漏声明一项，那项输入会静默变成空值（表现为「未检测到 GITHUB_TOKEN」+ 退回单卡片默认插件）
 - 镜像默认 `ghcr.io/h1s97x/profile-metrics:latest`；`use_prebuilt_image: false` 改为本地 `docker build`
 - **`inputs` 段（`default` 与 `description` 都算）不能写 `${{ }}` 表达式**：Actions 加载 `action.yml` 时只认
   `inputs` 上下文，写 `github.token` 会报 `Unrecognized named-value: 'github'`，整个 Action 直接加载失败。

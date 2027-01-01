@@ -155,9 +155,12 @@ function renderAction(): string {
 
   blocks.push(CORE_INPUTS.map(input => renderInput(input.name, input.description, input)).join("\n"))
 
+  const inputNames = CORE_INPUTS.map(input => input.name)
   const pluginBlocks: string[] = []
   for (const [name, plugin] of Object.entries(registry)) {
-    pluginBlocks.push(renderInput(`plugin_${name}`, `启用 ${name} 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。`))
+    const enableName = `plugin_${name}`
+    inputNames.push(enableName)
+    pluginBlocks.push(renderInput(enableName, `启用 ${name} 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。`))
     for (const [option, spec] of Object.entries(plugin.inputs ?? {})) {
       const limit = constraints(spec)
       const detail = [
@@ -165,7 +168,9 @@ function renderAction(): string {
         `类型 ${spec.type ?? "string"}，默认 ${formatDefault(spec.default)}`,
         limit,
       ].filter(Boolean).join("；")
-      pluginBlocks.push(renderInput(`plugin_${name}_${option}`, detail))
+      const optionName = `plugin_${name}_${option}`
+      inputNames.push(optionName)
+      pluginBlocks.push(renderInput(optionName, detail))
     }
   }
   blocks.push(pluginBlocks.join("\n"))
@@ -182,6 +187,9 @@ function renderAction(): string {
     "        PROFILE_METRICS_ACTION_PATH: ${{ github.action_path }}",
     // committer_token 留空时回退到 workflow 自带令牌（表达式只能写在 step 里，不能写在 inputs.default）
     "        PROFILE_METRICS_COMMITTER_TOKEN: ${{ inputs.committer_token || github.token }}",
+    // composite action 的 step 不会自动注入 INPUT_* 环境变量（实测：token / config / themes 全部读不到，
+    // 表现为「未检测到 GITHUB_TOKEN」+ 退回单卡片默认插件），必须在这里逐个声明。
+    ...inputNames.map(name => `        INPUT_${name.toUpperCase()}: \${{ inputs.${name} }}`),
     '      run: bash "${{ github.action_path }}/action/run.sh"',
     "",
   ].join("\n"))

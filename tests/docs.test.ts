@@ -40,6 +40,20 @@ describe("action.yml 能被 GitHub Actions 加载", () => {
     const run = await fs.readFile(path.join(ROOT, "action", "run.sh"), "utf8")
     assert.match(run, /PROFILE_METRICS_COMMITTER_TOKEN/)
   })
+
+  // composite action 的 step 不会自动注入 INPUT_*：漏声明一项，那项输入就静默变成空值
+  // （实测表现为「未检测到 GITHUB_TOKEN」+ 退回单卡片默认插件）。
+  test("每个输入项都声明了 INPUT_* 环境变量", async () => {
+    const content = await fs.readFile(path.join(ROOT, "action.yml"), "utf8")
+    const inputs = content.slice(content.indexOf("\ninputs:"), content.indexOf("\nruns:"))
+    const runs = content.slice(content.indexOf("\nruns:"))
+    const declared = [...inputs.matchAll(/^ {2}([a-z0-9_]+):$/gm)].map(match => match[1])
+
+    assert.ok(declared.includes("token") && declared.includes("config"), `解析到的输入项异常: ${declared.join(", ")}`)
+    const missing = declared.filter(name =>
+      !new RegExp(`^ {8}INPUT_${name.toUpperCase()}: \\$\\{\\{ inputs\\.${name} \\}\\}$`, "m").test(runs))
+    assert.deepEqual(missing, [], `这些输入项没有声明 INPUT_* 环境变量: ${missing.join(", ")}`)
+  })
 })
 
 describe("对外文档没有遗留的占位符", () => {
