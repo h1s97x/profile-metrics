@@ -1,8 +1,8 @@
 <%
   /* 最近更新仓库：每行对齐上游 lowlighter/metrics 的 .repository ——
-     标题行 = 16px 仓库图标 + 主色名称（14/600）+ 右对齐 10px 灰日期（updated <date>），
-     元数据行缩进到名称正下方：★ 计数 + 语言色点（用接口给的真实语言色）+ 语言名。
-     ★0 省略。行距与声明高度不变。 */
+     标题行 = 16px 仓库图标 + 主色名称（14px 常规字重，与上游 .name 一致）+ 右对齐 10px 灰日期（updated <date>），
+     元数据行缩进到名称正下方：★ 计数 + fork 计数 + 语言色点（用接口给的真实语言色）+ 语言名。
+     计数为 0 的项省略。行距与声明高度不变。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
@@ -21,11 +21,12 @@
       const dateW = date ? h.textWidth(date, 10) + 8 : 0
       const items = []
       if (String(repo.stars) !== "0") items.push({ icon: "star", text: String(repo.stars) })
+      if (String(repo.forks) !== "0") items.push({ icon: "fork", text: String(repo.forks) })
       if (repo.language) items.push({ icon: "dot", iconTone: repo.color, text: repo.language })
       const meta = h.metaRun(items, { x: NAME_X, y: metaTop })
     %>
       <%- h.icon("repo", { x: L, y: top + 2, size: ICON, tone: "icon" }) %>
-      <%- h.text(h.fitText(repo.name, NAME_W - dateW, 14), { x: NAME_X, y: top + 15, size: 14, weight: 600, tone: "accent" }) %>
+      <%- h.text(h.fitText(repo.name, NAME_W - dateW, 14), { x: NAME_X, y: top + 15, size: 14, tone: "accent" }) %>
       <% if (date) { %>
         <%- h.text(date, { x: R, y: h.mid(top, 20, 10), size: 10, tone: "muted", anchor: "end" }) %>
       <% } %>

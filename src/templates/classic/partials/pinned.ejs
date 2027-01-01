@@ -1,7 +1,7 @@
 <%
-  /* 置顶仓库：16px 仓库图标 + 主色名称 + 可选 12px 描述 + 一行元数据
-     （★ 计数、fork 图标计数、语言色点 + 语言名、law 图标 + license），全部缩进到名称正下方
-     —— 与上游 lowlighter/metrics 的 .repository 同一套版式。 */
+  /* 置顶仓库：16px 仓库图标 + 主色名称（14px 常规字重）+ 可选 12px 描述 + 一行元数据
+     （★ 计数、fork 图标计数、issue 图标计数、语言色点 + 语言名、law 图标 + license），
+     全部缩进到名称正下方 —— 与上游 lowlighter/metrics 的 .repository 同一套版式。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
@@ -21,12 +21,13 @@
       const items = []
       if (String(repo.stars) !== "0") items.push({ icon: "star", text: String(repo.stars) })
       if (String(repo.forks) !== "0") items.push({ icon: "fork", text: String(repo.forks) })
+      if (Number(repo.issues) > 0) items.push({ icon: "issue", text: h.compact(repo.issues) })
       if (repo.language) items.push({ icon: "dot", iconTone: repo.color, text: repo.language })
       if (repo.license) items.push({ icon: "law", text: repo.license })
       const meta = h.metaRun(items, { x: NAME_X, y: metaTop })
     %>
       <%- h.icon("repo", { x: L, y: top + 2, size: ICON, tone: "icon" }) %>
-      <%- h.text(h.fitText(repo.name, NAME_W, 14), { x: NAME_X, y: top + 15, size: 14, weight: 600, tone: "accent" }) %>
+      <%- h.text(h.fitText(repo.name, NAME_W, 14), { x: NAME_X, y: top + 15, size: 14, tone: "accent" }) %>
       <% if (withDesc && repo.description) { %>
         <%- h.text(h.fitText(repo.description, NAME_W, 12), { x: NAME_X, y: top + 31, size: 12, tone: "muted" }) %>
       <% } %>

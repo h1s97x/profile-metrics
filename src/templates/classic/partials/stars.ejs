@@ -1,5 +1,5 @@
 <%
-  /* 收藏仓库：16px 仓库图标 + 主色名称（owner/name）+ 一行元数据（★ 计数、语言色点 + 语言名），
+  /* 收藏仓库：16px 仓库图标 + 主色名称（owner/name，14px 常规字重）+ 一行元数据（★ 计数、语言色点 + 语言名），
      元数据缩进到名称正下方 —— 与上游 lowlighter/metrics 的 .repository 同一套版式。★0 省略。 */
   const L = 8
   const R = innerWidth - 8
@@ -21,7 +21,7 @@
       const meta = h.metaRun(items, { x: NAME_X, y: metaTop })
     %>
       <%- h.icon("repo", { x: L, y: top + 2, size: ICON, tone: "icon" }) %>
-      <%- h.text(h.fitText(repo.path || repo.name, NAME_W, 14), { x: NAME_X, y: top + 15, size: 14, weight: 600, tone: "accent" }) %>
+      <%- h.text(h.fitText(repo.path || repo.name, NAME_W, 14), { x: NAME_X, y: top + 15, size: 14, tone: "accent" }) %>
       <g class="stars-meta"><%- meta.svg %></g>
     <% }) %>
   <% } else { %>

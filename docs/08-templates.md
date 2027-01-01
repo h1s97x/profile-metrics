@@ -239,10 +239,10 @@ terminal 的 class 名带 `term-` 前缀，与 classic 的样式互不干扰。
 | 插件 | classic | terminal |
 | --- | --- | --- |
 | `base` | 头像 + 昵称 + 图标元信息行 + 统计条 | `$ whoami` + 文本行 + 统计短语 |
-| `pinned` | 仓库图标 + 名称 + 描述 + 元数据行（★ / fork / 语言色点 / license） | `$ ls ~/pinned` + 单行条目 |
+| `pinned` | 仓库图标 + 名称 + 描述 + 元数据行（★ / fork / issue / 语言色点 / license） | `$ ls ~/pinned` + 单行条目 |
 | `calendar` | 色块热力图 + 月份标签 | `$ activity --metric=x` + 色块 + 图例 |
 | `stacks` | 整体占比条 + 圆点明细行 | `███░░░` 字符条 |
-| `repositories` | 仓库行（图标 + 名称 + 标题行日期）+ 语言色点 | `$ ls ~/repos` + 单行条目 |
+| `repositories` | 仓库行（图标 + 名称 + 标题行日期）+ ★ / fork / 语言色点 | `$ ls ~/repos` + 单行条目 |
 | `activity` | 计数副标题 + 仓库行（图标 + 名称 + 标题行创建日期） | `$ activity` + 单行条目 |
 | `achievements` | 4 列成就环（进度环 + 图标 + 名称 + 计数胶囊） | 两列文本 + `✓` / `·` 标记 |
 | `streaks` | 三个大数字横排 | 单行 `current 12d · longest 45d` |

@@ -109,7 +109,7 @@ describe("people 插件", () => {
 
 describe("pinned 插件", () => {
   const pinned = registry.pinned
-  const repo = (name: string, { stars = 0, forks = 0, language = "", color = "", license = "MIT", description = "" }: { stars?: number; forks?: number; language?: string; color?: string; license?: string; description?: string } = {}): Repo => ({
+  const repo = (name: string, { stars = 0, forks = 0, issues = 0, language = "", color = "", license = "MIT", description = "" }: { stars?: number; forks?: number; issues?: number; language?: string; color?: string; license?: string; description?: string } = {}): Repo => ({
     name,
     path: `u/${name}`,
     description,
@@ -118,7 +118,7 @@ describe("pinned 插件", () => {
     second_languages: { language: "", color: "" },
     star_count: stars,
     fork_count: forks,
-    open_issue_count: 0,
+    open_issue_count: issues,
     web_url: "https://cnb.cool",
   })
 
@@ -199,6 +199,24 @@ describe("pinned 插件", () => {
     assert.match(html, /fill="#f1e05a"/)
     assert.ok(html.includes("JavaScript"))
     assert.ok(html.includes("MIT"))
+  })
+
+  test("元数据行带上游 .infos 的计数：★ / fork / issue，issue 走同一套数字格式化", async () => {
+    const repos = [repo("metrics", { stars: 12, forks: 3, issues: 1234 })]
+    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
+    const { html } = await renderPartial({ template: "classic", plugin: pinned, data })
+
+    assert.match(html, /<text[^>]*>12<\/text>/)
+    assert.match(html, /<text[^>]*>3<\/text>/)
+    assert.match(html, /<text[^>]*>1\.23k<\/text>/)
+  })
+
+  test("issue 为 0 时不占位（上游四项计数我们只有非零的才画）", async () => {
+    const repos = [repo("metrics", { stars: 12, forks: 3 })]
+    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
+    const { html } = await renderPartial({ template: "classic", plugin: pinned, data })
+
+    assert.ok(!/<text[^>]*>0<\/text>/.test(html), html)
   })
 })
 
@@ -695,14 +713,14 @@ const activityRepo = (name: string, createAt: string): ActivityRepoEntry => ({
 
 describe("repositories 插件", () => {
   const repositories = registry.repositories
-  const repo = (name: string, { stars = 0, language = "", color = "", updated = "" }: { stars?: number; language?: string; color?: string; updated?: string } = {}): Repo => ({
+  const repo = (name: string, { stars = 0, forks = 0, language = "", color = "", updated = "" }: { stars?: number; forks?: number; language?: string; color?: string; updated?: string } = {}): Repo => ({
     name,
     path: `u/${name}`,
     description: "",
     languages: { language, color },
     second_languages: { language: "", color: "" },
     star_count: stars,
-    fork_count: 0,
+    fork_count: forks,
     web_url: "https://cnb.cool",
     last_updated_at: updated,
   })
@@ -756,6 +774,25 @@ describe("repositories 插件", () => {
     assert.ok(html.includes("updated 2 Jan 2026"), html)
     // 语言色点用接口给的真实语言色，而不是中性灰
     assert.match(html, /fill="#00ADD8"/)
+  })
+
+  test("元数据行带 fork 计数（上游 .infos 的计数里我们数据源有的都画）", async () => {
+    const api = makeApi({
+      repos: async () => [repo("metrics", { stars: 12, forks: 1920, language: "Go", color: "#00ADD8" })],
+    })
+    const data = await prepare(repositories, { api })
+    const { html } = await renderPartial({ template: "classic", plugin: repositories, data })
+
+    assert.match(html, /<text[^>]*>12<\/text>/)
+    assert.match(html, /<text[^>]*>1\.92k<\/text>/)
+  })
+
+  test("fork 为 0 时不占位", async () => {
+    const api = makeApi({ repos: async () => [repo("metrics", { stars: 12, language: "Go", color: "#00ADD8" })] })
+    const data = await prepare(repositories, { api })
+    const { html } = await renderPartial({ template: "classic", plugin: repositories, data })
+
+    assert.ok(!/<text[^>]*>0<\/text>/.test(html), html)
   })
 })
 
