@@ -4,6 +4,7 @@ import { describe, test } from "node:test"
 import * as utils from "../src/utils.ts"
 import type { Activities, ActivityRepoEntry, Api, Person, Repo } from "../src/api.ts"
 import { pluginOptions } from "../src/inputs.ts"
+import { scaleFor } from "../src/layout.ts"
 import { available, registry, resolve } from "../src/plugins/index.ts"
 import { listTemplates, renderPartial } from "../src/renderer.ts"
 import type { Plugin } from "../src/types.ts"
@@ -469,12 +470,18 @@ describe("calendar 插件", () => {
     assert.equal(data.total, 3)
   })
 
-  test("格子边长在 [5,12] 内自适应，列数不超过一整年", async () => {
-    for (const width of [320, 480, 1000]) {
+  test("列数按输出像素决定：480 宽排满一整年，实际格子不小于 4.5px", async () => {
+    for (const width of [320, 390, 480, 1000]) {
       const data = await prepare(calendar, { width })
-      assert.ok(data.cell >= 5 && data.cell <= 12, `width=${width} 时 cell=${data.cell} 超出范围`)
-      assert.ok(data.columns > 0 && data.columns <= 53)
+      const k = scaleFor(width)
+      assert.ok(data.columns > 0 && data.columns <= 53, `width=${width} 时列数 ${data.columns} 超出范围`)
+      assert.ok(data.cell * k >= 4.5 - 1e-6, `width=${width} 时实际格子 ${data.cell * k}px 小于 4.5px`)
+      assert.ok(data.gap * k <= 2 + 1e-6, `width=${width} 时实际间距 ${data.gap * k}px 超过 2px`)
     }
+    // 默认 480 宽：够排 53 周，格子按可用宽度撑满
+    assert.equal((await prepare(calendar, { width: 480 })).columns, 53)
+    // 窄卡片排不满一年时列数随之减少
+    assert.ok((await prepare(calendar, { width: 320 })).columns < 53)
   })
 
   test("limit 限制列数", async () => {

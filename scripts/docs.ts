@@ -107,7 +107,7 @@ const CORE_INPUTS: Array<{ name: string; description: string; default?: string; 
   { name: "themes", description: "一次产出多个主题版本，逗号分隔（如 light,dark）。" },
   { name: "preset", description: "配色预设：github / tokyonight / gruvbox / radical / transparent。", default: "github" },
   { name: "accent", description: "自定义主色（#rgb / #rrggbb），留空沿用预设强调色。" },
-  { name: "width", description: "画布宽度（像素），缺省 390。" },
+  { name: "width", description: "画布宽度（像素），缺省 480（与上游一致；内容按 390 设计宽排布后整体缩放）。" },
   { name: "raw_base", description: "成品目录的对外 raw 地址前缀（拼 <picture> 深色源用），缺省按平台变量推算。" },
   { name: "config", description: "补充 PLUGIN_* 环境变量，每行一条 KEY=VALUE；未声明为 input 的参数走这里（如多卡片模式）。" },
 ]

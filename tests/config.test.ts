@@ -30,7 +30,7 @@ describe("loadConfig", () => {
       themes: ["light"],
       // 本地/测试环境没有仓库上下文，推不出 raw 地址前缀
       rawBase: "",
-      width: 390,
+      width: 480,
       padding: LAYOUT.padding.default,
       gap: LAYOUT.gap.default,
       mock: false,
@@ -131,8 +131,8 @@ describe("loadConfig", () => {
 
   test("width 非数字时回落默认，避免 NaN 进入模板", async () => {
     assert.equal(await withEnv(cleanEnv({ PLUGIN_WIDTH: "640" }), () => loadConfig().width), 640)
-    assert.equal(await withEnv(cleanEnv({ PLUGIN_WIDTH: "wide" }), () => loadConfig().width), 390)
-    assert.equal(await withEnv(cleanEnv({ PLUGIN_WIDTH: "" }), () => loadConfig().width), 390)
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_WIDTH: "wide" }), () => loadConfig().width), 480)
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_WIDTH: "" }), () => loadConfig().width), 480)
   })
 
   test("cards 决定卡片顺序，每张卡的插件各自读取", async () => {

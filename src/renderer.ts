@@ -5,7 +5,10 @@ import ejs from "ejs"
 
 import type { LayoutSpec, RenderTarget, Section } from "./types.ts"
 import { applyTokens, cssTokens, resolvePalette } from "./palette.ts"
+import { DESIGN_WIDTH, scaleFor } from "./layout.ts"
 import * as svg from "./svg.ts"
+
+export { DESIGN_WIDTH, scaleFor } from "./layout.ts"
 
 export const TEMPLATES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "templates")
 
@@ -26,10 +29,11 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 }
 
 /**
- * 默认画布宽度：390 —— 两列 390×2 能放进 README 内容区（约 830px），
- * 与上游 metrics 的拼图宽度一致。配置层与渲染器共用，避免两处各写一份。
+ * 默认输出宽度：480 —— 与上游 lowlighter/metrics 的卡片宽度一致，信息密度才能直接对比。
+ * 内容仍按 DESIGN_WIDTH（390）排布，由渲染器统一等比缩放，见 layout.ts。
+ * 配置层与渲染器共用，避免两处各写一份。
  */
-export const DEFAULT_WIDTH = 390
+export const DEFAULT_WIDTH = 480
 
 /** 告警块高度，无告警时为 0 */
 function warningsHeight(warnings: string[]): number {
@@ -115,14 +119,21 @@ export async function renderSvg({
   const palette = resolvePalette({ preset, theme, accent })
   const style = applyTokens(rawStyle, cssTokens(palette))
 
-  const height = Math.max(
+  // 内容在设计坐标系（390 宽）里排布，高度契约也按设计单位累加；
+  // 输出尺寸 = 设计尺寸 × scale，这样加宽卡片只是整体放大，插件几何不必跟着改。
+  const scale = scaleFor(width)
+  const designHeight = Math.max(
     canvasHeight({ sections, warnings, footer, padding, gap }),
     Math.ceil(minHeight),
   )
+  const height = Math.ceil(designHeight * scale)
 
   const rendered = await ejs.renderFile(path.join(dir, "image.svg.ejs"), {
     width,
     height,
+    designWidth: DESIGN_WIDTH,
+    designHeight,
+    scale,
     style,
     sections,
     theme,
@@ -133,7 +144,8 @@ export async function renderSvg({
     warningsHeight: warningsHeight(warnings),
     padding,
     gap,
-    innerWidth: width - padding * 2,
+    // 外壳里的告警块与页脚也在缩放组内，因此给的是设计坐标系的内宽
+    innerWidth: DESIGN_WIDTH - padding * 2,
     h: svg,
     username: sections[0]?.data?.login ?? "",
   }, { async: false })
@@ -145,7 +157,7 @@ export interface RenderPartialOptions<TData = any> {
   template: string
   plugin: RenderTarget<TData>
   data: TData
-  /** 画布宽度与内边距：纯 SVG 片段要按可用宽度算截断与右对齐 */
+  /** 输出宽度：只用来换算 scale；片段内部一律按设计宽度排布 */
   width?: number
   padding?: number
 }
@@ -166,11 +178,23 @@ export async function renderPartial<TData>({
 }: RenderPartialOptions<TData>): Promise<Section<TData> & { name: string; data: TData }> {
   const file = path.join(TEMPLATES_DIR, template, "partials", `${plugin.name}.ejs`)
   const height = Number(plugin.height(data)) || 0
-  const innerWidth = width - padding * 2
+  // 片段在设计坐标系里排布：width / innerWidth 恒为设计值，
+  // 输出宽度只通过 scale 影响「按绝对像素排布」的细节（上游 13px 计数行、10px 日期之类）。
+  const scale = scaleFor(width)
+  const innerWidth = DESIGN_WIDTH - padding * 2
 
   let html: string
   try {
-    html = await ejs.renderFile(file, { data, height, plugin, width, padding, innerWidth, h: svg }, { async: false })
+    html = await ejs.renderFile(file, {
+      data,
+      height,
+      plugin,
+      width: DESIGN_WIDTH,
+      padding,
+      innerWidth,
+      scale,
+      h: svg,
+    }, { async: false })
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new Error(`模板 "${template}" 未提供 ${plugin.name} 的渲染片段（缺少 partials/${plugin.name}.ejs）`)

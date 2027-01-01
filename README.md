@@ -158,7 +158,7 @@ jobs:
 ## 多卡片与拼图
 
 一张长卡片会把所有区块纵向堆到底，内容一多就很难看。上游的做法是**分成多张独立的卡片**，
-每张 ~390px，在 README 里两两并排拼成两列 —— 想看什么就配什么插件。
+每张 ~480px（与上游一致），在 README 里两两并排拼成两列 —— 想看什么就配什么插件。
 
 ```yaml
 - name: profile-metrics
@@ -208,13 +208,13 @@ profile-metrics/                              # themes: light, dark
 把 `embed.md` 的内容整段粘进 README 就是两列拼图。单主题是 `<img>`：
 
 ```html
-[<img align="left" width="390" src="profile-metrics/general.svg">](#)
-[<img align="right" width="390" src="profile-metrics/repos.svg">](#)
+[<img align="left" width="480" src="profile-metrics/general.svg">](#)
+[<img align="right" width="480" src="profile-metrics/repos.svg">](#)
 
 [<img width="100%" height="1" src="profile-metrics/placeholder.svg">](#)
 
-[<img align="left" width="390" src="profile-metrics/social.svg">](#)
-[<img align="right" width="390" src="profile-metrics/habits.svg">](#)
+[<img align="left" width="480" src="profile-metrics/social.svg">](#)
+[<img align="right" width="480" src="profile-metrics/habits.svg">](#)
 ```
 
 双版用 `<picture>`，深色系统下自动换 `-dark.svg`（同一张卡浅/深几何完全相同，切换不跳动）：
@@ -222,11 +222,11 @@ profile-metrics/                              # themes: light, dark
 ```html
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://cnb.cool/<owner>/<repo>/-/git/raw/main/profile-metrics/general-dark.svg">
-  <img align="left" width="390" src="profile-metrics/general-light.svg">
+  <img align="left" width="480" src="profile-metrics/general-light.svg">
 </picture>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://cnb.cool/<owner>/<repo>/-/git/raw/main/profile-metrics/repos-dark.svg">
-  <img align="right" width="390" src="profile-metrics/repos-light.svg">
+  <img align="right" width="480" src="profile-metrics/repos-light.svg">
 </picture>
 
 [<img width="100%" height="1" src="profile-metrics/placeholder.svg">](#)
@@ -274,7 +274,7 @@ profile-metrics/                              # themes: light, dark
 | `preset` | string | `github` | 主题预设：`github` / `tokyonight` / `gruvbox` / `radical` / `transparent`（`transparent` 不铺底色、不画色带） |
 | `accent` | string | 沿用预设 | 自定义主色 `#rgb` / `#rrggbb`，同时覆盖强调色、主色上的文字色与热力图色阶 |
 | `raw_base` | string | 自动推算 | 成品卡片目录的对外 raw 地址前缀（如 `https://cnb.cool/<owner>/<repo>/-/git/raw/main/assets/`），用于拼 `<picture>` 的绝对深色地址 |
-| `width` | number | `390` | 画布宽度；两列 390×2 正好放进 README 内容区 |
+| `width` | number | `480` | 输出画布宽度（与上游一致）；内容按 390 设计宽排布后整体等比缩放 |
 | `padding` | number | `16` | 画布内边距（0–64） |
 | `gap` | number | `12` | 区块间距（0–48） |
 | `mock` | bool | `false` | 用假数据渲染，便于本地无令牌调试 |

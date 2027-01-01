@@ -43,7 +43,7 @@ describe("CLI：成功路径", () => {
     assert.deepEqual(outputs, {
       svg_path: output,
       svg_paths: output,
-      svg_width: "390",
+      svg_width: "480",
       svg_height: String(svgHeight(svg)),
       svg_path_profile_metrics: output,
     })
@@ -261,7 +261,7 @@ describe("CLI：深浅双版与主题", () => {
       embed,
       /<source media="\(prefers-color-scheme: dark\)" srcset="https:\/\/cnb\.cool\/h1s97x\/h1s97x\/-\/git\/raw\/main\/assets\/general-dark\.svg">/,
     )
-    assert.match(embed, /<img align="left" width="390" src="[^"]*general-light\.svg">/)
+    assert.match(embed, /<img align="left" width="480" src="[^"]*general-light\.svg">/)
 
     const outputs = parseSetOutput(stdout)
     assert.equal(outputs.svg_path_general_light, `${dir}/general-light.svg`)
@@ -315,7 +315,7 @@ describe("CLI：深浅双版与主题", () => {
     assert.match(stderr, /PLUGIN_RAW_BASE/)
     const embed = fs.readFileSync(path.join(dir, "embed.md"), "utf8")
     assert.ok(!embed.includes("<picture>"))
-    assert.match(embed, /<img align="left" width="390" src="[^"]*a-light\.svg">/)
+    assert.match(embed, /<img align="left" width="480" src="[^"]*a-light\.svg">/)
   })
 
   test("主题列表写错时立即失败", () => {

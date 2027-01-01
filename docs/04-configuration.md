@@ -52,7 +52,7 @@ settings:
 | `preset` | `PLUGIN_PRESET` | string | `github` | 主题预设：`github` / `tokyonight` / `gruvbox` / `radical` / `transparent`；未知值抛错 |
 | `accent` | `PLUGIN_ACCENT` | string | `""`（沿用预设） | 自定义主色 `#rgb` / `#rrggbb`；同时覆盖强调色、主色上的文字色与热力图色阶 |
 | `raw_base` | `PLUGIN_RAW_BASE` | string | 自动推算 | 成品目录的对外 raw 地址前缀（如 `https://cnb.cool/<owner>/<repo>/-/git/raw/main/assets/`）；`<picture>` 的深色源只能写绝对地址，自动推算不出时不生成 `<picture>` 并告警。GitHub 平台推算为 `https://raw.githubusercontent.com/<owner>/<repo>/<分支>/<output_dir>/`，PR 的 `refs/pull/*` 拼不出稳定地址（推算为空） |
-| `width` | `PLUGIN_WIDTH` | number | `390` | 画布宽度，默认取自 `renderer.DEFAULT_WIDTH` |
+| `width` | `PLUGIN_WIDTH` | number | `480` | 输出画布宽度，默认取自 `renderer.DEFAULT_WIDTH`（与上游一致）；内容按 390 设计宽排布后整体等比缩放 |
 | `padding` | `PLUGIN_PADDING` | number | `16` | 画布内边距，夹到 `[0, 64]` |
 | `gap` | `PLUGIN_GAP` | number | `12` | 区块间距，夹到 `[0, 48]` |
 | `mock` | `PLUGIN_MOCK` | boolean | `false` | 使用假数据，便于本地无令牌调试 |

@@ -23,6 +23,8 @@
   </defs>
   <g clip-path="url(#cm-card)">
     <rect x="0" y="0" width="<%= width %>" height="<%= height %>" fill="<%= background %>" />
+    <% /* 内容在设计坐标系（designWidth 宽）里排布，整体按 scale 等比放大到输出宽度 */ %>
+    <g transform="scale(<%= scale %>)">
     <g transform="translate(<%= padding %>, <%= padding %>)">
       <% for (const block of placed) { %>
         <% if (block.kind === "warnings") { %>
@@ -54,6 +56,7 @@
           <% }) %>
         </g>
       <% } %>
+    </g>
     </g>
   </g>
 </svg>

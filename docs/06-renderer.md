@@ -11,7 +11,8 @@
 | --- | --- | --- |
 | `TEMPLATES_DIR` | `string` | `src/templates` 的绝对路径（由 `import.meta.url` 推导） |
 | `LAYOUT` | `{ padding: LayoutSpec; gap: LayoutSpec }` | 布局参数区间与默认值，供 `config.ts`、渲染与测试共用 |
-| `DEFAULT_WIDTH` | `number` | 默认画布宽度（390），配置层与渲染器共用 |
+| `DEFAULT_WIDTH` | `number` | 默认**输出**宽度（480，与上游一致），配置层与渲染器共用 |
+| `DESIGN_WIDTH` / `scaleFor(width)` | `number` / `(number) => number` | 设计坐标系宽度（390）与「输出宽度 → 缩放系数」，定义在 `src/layout.ts`，渲染器转导出 |
 | `canvasHeight(options)` | `(CanvasHeightOptions) => number` | 只算高度不渲染，供多卡片对齐「先量后画」 |
 | `renderSvg(options)` | `(RenderSvgOptions) => Promise<{ svg, height }>` | 渲染整张卡片 |
 | `renderPartial(options)` | `(RenderPartialOptions) => Promise<Section & { name, data }>` | 渲染单个插件片段 |
@@ -43,10 +44,18 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 }
 ```
 
-### `DEFAULT_WIDTH`
+### `DEFAULT_WIDTH` 与设计坐标系
 
-默认宽度 390：两列 390×2 能放进 README 内容区（约 830px），与上游的拼图宽度一致。
-`config.ts` 与 `renderSvg` 共用这一个常量，避免两处各写一份。
+默认**输出**宽度 480，与上游 lowlighter/metrics 的卡片宽度一致，信息密度才能直接对比。
+
+内容并不按输出宽度重排，而是在 390 的**设计坐标系**里排布（插件高度、行距、字号都按设计单位声明），
+再由渲染器整体包进 `scale(k)`（`k = width / DESIGN_WIDTH`，见 `src/layout.ts`）等比放大：
+
+- 插件与片段不需要知道输出宽度：`renderPartial` 传给片段的 `width` / `innerWidth` 恒为设计值；
+- 需要按绝对像素排布的细节（上游 480px 下的 13px 计数行、10px 日期）用 `h.px(值, scale)` 换算；
+- `canvasHeight()` 返回**设计高度**，输出高度 = `ceil(设计高度 × k)`；两个模板共用同一个 `k`，高度仍然一致。
+
+`config.ts` 与 `renderSvg` 共用 `DEFAULT_WIDTH`，避免两处各写一份。
 
 ---
 
@@ -78,7 +87,7 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 | --- | --- | --- |
 | `template` | `"classic"` | 模板目录名 |
 | `sections` | 必填 | `renderPartial` 的产物数组 |
-| `width` | `DEFAULT_WIDTH`（390） | 画布宽度 |
+| `width` | `DEFAULT_WIDTH`（480） | **输出**画布宽度；内容按 390 设计宽排布后整体等比缩放 |
 | `theme` | `"light"` | `light` / `dark`，决定取预设的哪套配色 |
 | `preset` | `"github"` | 主题预设：`github` / `tokyonight` / `gruvbox` / `radical` / `transparent` |
 | `accent` | 无 | 自定义主色（`#rgb` / `#rrggbb`），覆盖预设强调色并推导日历色阶 |
@@ -94,8 +103,11 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 告警块高度 = warnings.length ? 18 + 20 × warnings.length : 0
 区块总高   = Σ 各区块高度 + gap × (区块数 - 1)
 自然高度   = ceil(padding × 2 + 区块总高 + (footer ? 24 : 0))
-画布总高   = max(自然高度, ceil(minHeight))
+设计高度   = max(自然高度, ceil(minHeight))
+输出高度   = ceil(设计高度 × scale)，scale = width / 390
 ```
+
+`canvasHeight()` 只算到**设计高度**（多卡片对齐用它取最大值）；输出高度由 `renderSvg` 乘缩放系数后返回。
 
 `padding` / `gap` 由 `config.ts` 从 `LAYOUT` 夹取后传入。
 
@@ -106,7 +118,8 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 
 | 变量 | 说明 |
 | --- | --- |
-| `width` / `height` | 画布尺寸 |
+| `width` / `height` | **输出**画布尺寸（像素） |
+| `designWidth` / `designHeight` / `scale` | 设计坐标系尺寸与缩放系数；内容整体包在 `scale(scale)` 组里 |
 | `style` | 模板目录下 `style.css` 的原始内容；classic 里带 `{{fg}}` 一类占位符，先经 `applyTokens(css, cssTokens(palette))` 替换成当前配色再内联 |
 | `sections` | 各片段 `{ html, height, name, data }` |
 | `theme` | `light` / `dark`（根节点 class `theme-<theme>`） |
@@ -115,7 +128,7 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 | `footer` | 页脚文本 |
 | `warnings` / `warningsHeight` | 告警列表与其占用高度 |
 | `padding` / `gap` | 布局参数（SVG 坐标全部手工计算，不再有 CSS 变量 `--profile-metrics-gap`） |
-| `innerWidth` | `width - padding * 2`，区块可用的横向宽度 |
+| `innerWidth` | **设计坐标系**的内宽 `DESIGN_WIDTH - padding * 2`（默认 358）；告警块与页脚都在缩放组内 |
 | `h` | `src/svg.ts` 命名空间：纯 SVG 基元（`text` / `rect` / `circle` / `icon` / `head` / `pill` / `stackLines` 等） |
 | `username` | 取 `sections[0]?.data?.login`，用于 `aria-label` |
 
@@ -123,6 +136,9 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 const rendered = await ejs.renderFile(path.join(dir, "image.svg.ejs"), {
   width,
   height,
+  designWidth: DESIGN_WIDTH,
+  designHeight,
+  scale,
   style,
   sections,
   theme,
@@ -133,7 +149,7 @@ const rendered = await ejs.renderFile(path.join(dir, "image.svg.ejs"), {
   warningsHeight: warningsHeight(warnings),
   padding,
   gap,
-  innerWidth: width - padding * 2,
+  innerWidth: DESIGN_WIDTH - padding * 2,
   h: svg,
   username: sections[0]?.data?.login ?? "",
 }, { async: false })
@@ -169,11 +185,22 @@ const rendered = await ejs.renderFile(path.join(dir, "image.svg.ejs"), {
 ```typescript
   const file = path.join(TEMPLATES_DIR, template, "partials", `${plugin.name}.ejs`)
   const height = Number(plugin.height(data)) || 0
-  const innerWidth = width - padding * 2
+  // 片段在设计坐标系里排布：width / innerWidth 恒为设计值，输出宽度只换算成 scale
+  const scale = scaleFor(width)
+  const innerWidth = DESIGN_WIDTH - padding * 2
 
   let html: string
   try {
-    html = await ejs.renderFile(file, { data, height, plugin, width, padding, innerWidth, h: svg }, { async: false })
+    html = await ejs.renderFile(file, {
+      data,
+      height,
+      plugin,
+      width: DESIGN_WIDTH,
+      padding,
+      innerWidth,
+      scale,
+      h: svg,
+    }, { async: false })
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new Error(`模板 "${template}" 未提供 ${plugin.name} 的渲染片段（缺少 partials/${plugin.name}.ejs）`)
@@ -191,8 +218,9 @@ const rendered = await ejs.renderFile(path.join(dir, "image.svg.ejs"), {
 | `data` | 插件 `prepare()` 的返回值 |
 | `height` | 插件 `height(data)` 的结果 |
 | `plugin` | 插件模块本身（可访问 `name`、`inputs` 等） |
-| `width` / `padding` | 画布宽度与内边距，缺省 `DEFAULT_WIDTH` / `LAYOUT.padding.default` |
-| `innerWidth` | `width - padding * 2`，片段可用的横向宽度（默认 358） |
+| `width` / `padding` | **设计**宽度（恒为 `DESIGN_WIDTH` = 390）与内边距 |
+| `innerWidth` | `DESIGN_WIDTH - padding * 2`，片段可用的横向宽度（默认 358，设计单位） |
+| `scale` | 输出宽度 / 设计宽度；按绝对像素排布的细节用 `h.px(值, scale)` 换算 |
 | `h` | `src/svg.ts` 命名空间：纯 SVG 基元（`text` / `rect` / `head` / `fitText` 等） |
 
 ---
@@ -227,11 +255,13 @@ export async function listTemplates(): Promise<string[]> {
   <g clip-path="url(#cm-card)">
     <rect width="<%= width %>" height="<%= height %>" fill="<%= background %>" />
     <rect width="<%= width %>" height="150" fill="url(#cm-band)" />
-    <g transform="translate(<%= padding %>, <%= padding %>)">
-      <g class="plugin-warnings" data-height="<%= warningsHeight %>" transform="translate(0, y)">…</g>
-      <g class="plugin-section" transform="translate(0, y)"><%- section.html %></g>
-      …
-      <g class="plugin-footer" transform="translate(0, footerY)">…</g>
+    <g transform="scale(<%= scale %>)">
+      <g transform="translate(<%= padding %>, <%= padding %>)">
+        <g class="plugin-warnings" data-height="<%= warningsHeight %>" transform="translate(0, y)">…</g>
+        <g class="plugin-section" transform="translate(0, y)"><%- section.html %></g>
+        …
+        <g class="plugin-footer" transform="translate(0, footerY)">…</g>
+      </g>
     </g>
   </g>
   <rect x="0.5" y="0.5" width="<%= width - 1 %>" height="<%= height - 1 %>" rx="9.5" fill="none"
@@ -242,12 +272,14 @@ export async function listTemplates(): Promise<string[]> {
 关键点：
 
 - 高度**直接写死在**根元素上（`height="<%= height %>"`），由插件声明值累加得出，无需浏览器实测回填
+- 根元素、裁剪与背景按**输出像素**；内容包在 `scale(k)` 组里按 390 设计宽排布，整体等比放大
 - 外壳先在 EJS 里算好每块的 y 坐标（告警块 + `gap` + 各 `section.height` + `gap`），页脚紧贴最后一块底部，与 `canvasHeight` 公式一致
 - 每个插件片段是 `<g class="plugin-<名>" data-height="<N>">`，同样按 `height` 写死几何，由 `renderPartial` 渲染并转义
 - 样式经 `<![CDATA[...]]>` 包裹，用 `<%- %>` 原样输出（样式是我们的，非用户可控）
 - 根节点 class 带 `theme-<theme>` 与 `preset-<preset>`，配色全部经 CSS 类与 `{{token}}` 替换落地，同一张卡的浅/深两版几何完全相同
 
-`terminal` 模板仍保留旧的 HTML-in-`foreignObject` 外壳（`<section style="height:Npx">`），本次未改。
+`terminal` 模板仍保留 HTML-in-`foreignObject` 外壳（`<section style="height:Npx">`）：
+容器 div 写死设计宽度并 `transform: scale(k)`、`transform-origin: 0 0`，因此与 classic 一样是「设计坐标系 + 整体缩放」。
 
 ## 相关文档
 

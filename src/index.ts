@@ -19,7 +19,7 @@
  *   output_dir   多卡片模式的输出目录，默认 profile-metrics
  *   align_height 多张卡片统一高度（取最大值，短的补白），默认 true
  *   theme        light | dark
- *   width        画布宽度，默认 390（两列拼图的半宽）
+ *   width        画布宽度，默认 480（与上游一致；内容按 390 设计宽排布后整体等比缩放）
  *   mock         true 时使用 mock 数据，便于本地无令牌调试
  *
  * 取数按「插件 + 参数」去重后并发：同一插件被多张卡片用到时只请求一次。

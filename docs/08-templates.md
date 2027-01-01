@@ -27,7 +27,8 @@ src/templates/<name>/
 
 | 变量 | 说明 |
 | --- | --- |
-| `width` / `height` | 画布尺寸（写死在根元素，由插件声明高度累加得出，不做实测回填） |
+| `width` / `height` | **输出**画布尺寸（写死在根元素，由插件声明高度累加得出，不做实测回填） |
+| `designWidth` / `designHeight` / `scale` | 设计坐标系尺寸与缩放系数；内容整体包在 `scale(scale)` 组里 |
 | `style` | `style.css` 内容（classic 先经调色板替换 `{{token}}`）经 `<![CDATA[]]>` 包裹、`<%- %>` 原样输出 |
 | `sections` | 片段数组，逐个用 `<%- section.html %>` 输出 |
 | `theme` | `light` / `dark`（写进根节点 class `theme-<theme>`） |
@@ -36,7 +37,7 @@ src/templates/<name>/
 | `footer` | 页脚文本 |
 | `warnings` / `warningsHeight` | 告警列表与告警块高度 |
 | `padding` / `gap` | 布局参数（classic 按它们手工算 y 坐标；terminal 以 CSS 变量 `--profile-metrics-gap` 透传） |
-| `innerWidth` | `width - padding * 2` |
+| `innerWidth` | **设计坐标系**内宽 `DESIGN_WIDTH - padding * 2`（默认 358） |
 | `h` | `src/svg.ts` 基元命名空间（classic 外壳用它画告警块与页脚） |
 | `username` | 用于 `aria-label` |
 
@@ -57,10 +58,12 @@ classic 外壳不使用 `foreignObject`：所有内容都是 `<g>` / `<rect>` / 
   <g clip-path="url(#cm-card)">
     <rect width="<%= width %>" height="<%= height %>" fill="<%= background %>" />
     <!-- 主色色带（有 bandOpacity 时） -->
-    <g transform="translate(<%= padding %>, <%= padding %>)">
-      <!-- 告警块 <g class="plugin-warnings" data-height="N"> -->
-      <!-- 各插件片段 <g class="plugin-section" transform="translate(0, y)"> -->
-      <!-- 页脚 <g class="plugin-footer"> -->
+    <g transform="scale(<%= scale %>)">
+      <g transform="translate(<%= padding %>, <%= padding %>)">
+        <!-- 告警块 <g class="plugin-warnings" data-height="N"> -->
+        <!-- 各插件片段 <g class="plugin-section" transform="translate(0, y)"> -->
+        <!-- 页脚 <g class="plugin-footer"> -->
+      </g>
     </g>
   </g>
   <rect x="0.5" y="0.5" width="<%= width - 1 %>" height="<%= height - 1 %>" rx="9.5" fill="none"
@@ -80,7 +83,7 @@ terminal 保持旧结构（根元素无 class，容器 div 多一个 `term` 类�
   <style><![CDATA[<%- style %>]]></style>
   <rect width="100%" height="100%" fill="<%= background %>" rx="0" />
   <foreignObject x="0" y="0" width="100%" height="100%">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="profile-metrics term theme-<%= theme %>" style="padding:<%= padding %>px;--profile-metrics-gap:<%= gap %>px">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="profile-metrics term theme-<%= theme %>" style="width:<%= designWidth %>px;transform:scale(<%= scale %>);transform-origin:0 0;padding:<%= padding %>px;--profile-metrics-gap:<%= gap %>px">
       <!-- 告警块（可选） / 各插件片段 / 页脚（可选） -->
     </div>
   </foreignObject>
@@ -109,8 +112,9 @@ terminal 保持旧结构（根元素无 class，容器 div 多一个 `term` 类�
 | `data` | 插件 `prepare()` 的返回值 |
 | `height` | 插件 `height(data)` 的结果 |
 | `plugin` | 插件模块本身（可访问 `name` / `inputs`） |
-| `width` / `padding` | 画布宽度与内边距 |
-| `innerWidth` | `width - padding * 2`（默认 358） |
+| `width` / `padding` | **设计**宽度（恒为 `DESIGN_WIDTH` = 390）与内边距 |
+| `innerWidth` | `DESIGN_WIDTH - padding * 2`（默认 358，设计单位） |
+| `scale` | 输出宽度 / 设计宽度；按绝对像素排布的细节用 `h.px(值, scale)` 换算 |
 | `h` | `src/svg.ts` 纯 SVG 基元（classic 片段用它画文字/图标/进度条） |
 
 ### 两条硬性约定
@@ -130,9 +134,13 @@ classic 的几何全部按 `height` 内的固定行高排布（头部 `top=8 h=2
 
 **2. 宽度需自行把控**
 
-可用宽度 = `innerWidth`（默认 `width - 32`，即画布左右内边距各 16）。超出不会裁切，但会盖到相邻列；
+可用宽度 = `innerWidth`（默认 `390 - 32`，即设计宽 390 扣掉左右内边距各 16）。超出不会裁切，但会盖到相邻列；
 尺寸随内容变化的部分（如热力图格子）应在 `prepare()` 中按可用宽度算好，通过 `data` 传给模板。
 classic 片段里超长文本用 `h.fitText(text, maxWidth, size)` 截断加 `…`，不要写死 358。
+
+片段一律在**设计坐标系**里排布（`width` / `innerWidth` 恒为设计值），输出宽度只通过 `scale` 起作用：
+整体等比缩放由外壳完成，需要按绝对像素排布的细节（上游 480px 下的 13px 计数行、10px 日期）
+用 `h.px(值, scale)` 换算成设计坐标。
 
 ### 示例：`classic` 的 contributions 片段
 
@@ -160,11 +168,11 @@ classic 片段里超长文本用 `h.fitText(text, maxWidth, size)` 截断加 `�
 
 ## 高度由插件决定，模板改不了
 
-两个模板对**同一份数据**渲染出**完全相同的高度**（实测 4 个插件均为 936）：
+两个模板对**同一份数据**渲染出**完全相同的高度**（设计高度 936；默认输出宽度 480 时输出高度 = `ceil(936 × 480/390)` = 1152）：
 
 ```
-classic   -> 390x936
-terminal  -> 390x936
+classic   -> 480x1152
+terminal  -> 480x1152
 ```
 
 因为 `height(data)` 是插件声明的，模板只是渲染方。

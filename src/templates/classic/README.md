@@ -19,10 +19,12 @@ src/templates/classic/
 ## 可用变量
 
 partial 里可用：`data`（插件 `prepare` 返回值）、`height`（`height(data)`）、`plugin`、
-`width`（画布宽）、`padding`（画布内边距）、`innerWidth`（= `width - padding*2`，默认 390-32=358）、`h`（svg 基元）。
+`width`（**设计宽度**，恒为 390）、`padding`（画布内边距）、`innerWidth`（= `width - padding*2`，默认 390-32=358）、
+`scale`（输出宽度 / 设计宽度，用于把绝对像素换算回设计坐标，如 `h.px(13, scale)`）、`h`（svg 基元）。
 
 外壳 `image.svg.ejs` 另外可用：`style`、`sections`、`theme`、`footer`、`background`、`palette`、
-`warnings` / `warningsHeight`、`gap`、`username`。
+`warnings` / `warningsHeight`、`gap`、`username`、`designWidth` / `designHeight` / `scale`
+（`width` / `height` 是输出像素，内容包在 `scale(k)` 组里）。
 
 ## 版式约定
 
@@ -77,8 +79,9 @@ README 用 `<picture>` 切换时不会跳动。
 
 **2. 宽度需自行把控**
 
-可用宽度是 `innerWidth`（默认 358）。超出不会裁切，但会盖到右列或相邻字段；
-变宽后依赖 `innerWidth` 计算，不要写死 358。
+可用宽度是 `innerWidth`（默认 358，**设计单位**）。超出不会裁切，但会盖到右列或相邻字段；
+变宽后依赖 `innerWidth` 计算，不要写死 358。输出宽度变化只影响整体缩放（`scale`），
+需要按绝对像素排布的细节（上游 480px 下的 13px 计数行、10px 日期）用 `h.px(值, scale)` 换算。
 
 ## 空头像
 

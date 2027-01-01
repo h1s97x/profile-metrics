@@ -37,6 +37,18 @@ export function num(value: number): string {
   return String(Math.round(value * 100) / 100)
 }
 
+/**
+ * 输出像素 → 设计坐标系长度。
+ *
+ * 内容整体按 scale 等比缩放，但上游 lowlighter/metrics 的部分细节是按 480px 下的
+ * 绝对像素排布的（计数行 13px、日期 10px、图标 16px）。片段用本函数换算
+ * （13 / scale），放大后正好落回上游的观感，不会跟着卡片一起被放大成 16px。
+ */
+export function px(value: number, scale = 1): number {
+  const k = Number.isFinite(scale) && scale > 0 ? scale : 1
+  return value / k
+}
+
 export function escapeXml(value: unknown): string {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -540,20 +552,37 @@ export interface MetaEntry {
   text: string
 }
 
+export interface MetaRunOptions {
+  x: number
+  y: number
+  anchor?: "start" | "end"
+  /** 文字字号，默认 12 */
+  size?: number
+  /** 图标边长，默认 16 */
+  iconSize?: number
+  /** 项间距，默认 12 */
+  gap?: number
+  /** 图标与文字间距，默认 4 */
+  iconGap?: number
+}
+
 /**
- * 一行元数据：16px 图标（默认中性灰，可按项给色）+ 12px 灰色文字，项间距 12。
+ * 一行元数据：图标（默认 16px 中性灰，可按项给色）+ 灰色文字，项间距 12。
  * anchor="end" 时以 o.x 为右边界整体右对齐，返回实际宽度以便左簇避让。
+ *
+ * 尺寸可覆盖：上游 lowlighter/metrics 的 `.infos` 是 13px 文字 + 16px 图标 + 16px 项间距，
+ * 这些是它在 480px 下的**绝对像素**，片段用 h.px() 换算成设计坐标后传进来。
  */
 export function metaRun(
   items: MetaEntry[],
-  o: { x: number; y: number; anchor?: "start" | "end"; size?: number },
+  o: MetaRunOptions,
 ): { svg: string; width: number } {
   const size = o.size ?? 12
   const list = items.filter(item => item.text !== "" && item.text !== undefined)
   if (!list.length) return { svg: "", width: 0 }
-  const iconSize = 16
-  const gap = 12
-  const iconGap = 4
+  const iconSize = o.iconSize ?? 16
+  const gap = o.gap ?? 12
+  const iconGap = o.iconGap ?? 4
   const widths = list.map(item => (item.icon ? iconSize + iconGap : 0) + textWidth(item.text, size))
   const total = widths.reduce((sum, w) => sum + w, 0) + gap * (list.length - 1)
   let cursor = o.anchor === "end" ? o.x - total : o.x

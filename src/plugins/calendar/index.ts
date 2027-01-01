@@ -16,14 +16,15 @@
  */
 
 import type { Calendar, CalendarEntry } from "../../api.ts"
+import { DESIGN_WIDTH, scaleFor } from "../../layout.ts"
 import type { Plugin } from "../../types.ts"
 
 // 布局常量：与 partial 内联样式一一对应，改动需同步
 const PADDING = 8          // 插件内边距（上下）
-const GAP = 3              // 格子间距
-const CELL_MIN = 5         // 格子最小边长
-const CELL_MAX = 12        // 格子最大边长
-const WEEKDAY_WIDTH = 24   // 左侧星期标签占位
+const GAP_PX = 2           // 格子间距（输出像素）
+const CELL_MIN_PX = 4.5    // 格子最小边长（输出像素）
+const CELL_MAX_PX = 14     // 格子最大边长（输出像素）
+const WEEKDAY_WIDTH = 24   // 左侧星期标签占位（设计单位）
 const TITLE_HEIGHT = 24    // 顶部区块标题行（与其它插件一致）
 const MONTH_HEIGHT = 14    // 月份标签行
 const LEGEND_HEIGHT = 16   // 底部 Less/More 图例行
@@ -223,14 +224,17 @@ const calendar: Plugin<CalendarData> = {
       spec = metrics.all
     }
 
-    // 布局：格子边长在 [CELL_MIN, CELL_MAX] 内按可用宽度自适应
-    const usable = config.width - CANVAS_PADDING * 2 - PADDING * 2 - WEEKDAY_WIDTH
-    const fitColumns = Math.max(1, Math.floor(usable / (CELL_MIN + GAP)))
+    // 布局：列数按**输出像素**决定 —— 内容整体等比缩放，只看设计宽度的话
+    // 加宽卡片也排不出更多周。格子边长与间距再换算回设计坐标系交给片段。
+    const scale = scaleFor(config.width)
+    const usable = (DESIGN_WIDTH - CANVAS_PADDING * 2 - PADDING * 2 - WEEKDAY_WIDTH) * scale
+    const fitColumns = Math.max(1, Math.floor(usable / (CELL_MIN_PX + GAP_PX)))
     const columns = limit > 0
       ? Math.min(limit, fitColumns)
       : Math.min(MAX_WEEKS, fitColumns)
-    const columnWidth = Math.floor(usable / columns)
-    const cell = Math.max(CELL_MIN, Math.min(CELL_MAX, columnWidth - GAP))
+    const pitch = usable / columns
+    const cell = Math.max(CELL_MIN_PX, Math.min(CELL_MAX_PX, pitch - GAP_PX)) / scale
+    const gap = GAP_PX / scale
 
     const today = new Date()
     const { grid, todayKey } = buildGrid(data, columns, today, spec.pick)
@@ -248,12 +252,12 @@ const calendar: Plugin<CalendarData> = {
 
     const total = flat.reduce((sum, item) => sum + item.value, 0)
     const activeDays = flat.filter(item => item.value > 0).length
-    const gridHeight = 7 * cell + 6 * GAP
+    const gridHeight = 7 * cell + 6 * gap
 
     return {
       grid,
       cell,
-      gap: GAP,
+      gap,
       columns,
       weekdays: WEEKDAYS,
       months: monthLabels(grid),

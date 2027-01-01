@@ -2,7 +2,7 @@
   <style><![CDATA[<%- style %>]]></style>
   <rect width="100%" height="100%" fill="<%= background %>" rx="0" />
   <foreignObject x="0" y="0" width="100%" height="100%">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="profile-metrics term theme-<%= theme %>" style="padding:<%= padding %>px;--profile-metrics-gap:<%= gap %>px">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="profile-metrics term theme-<%= theme %>" style="width:<%= designWidth %>px;transform:scale(<%= scale %>);transform-origin:0 0;padding:<%= padding %>px;--profile-metrics-gap:<%= gap %>px">
       <% if (warnings.length) { %>
         <section class="plugin-warnings" style="height:<%= warningsHeight %>px">
           <% for (const warning of warnings) { %>

@@ -115,12 +115,12 @@ main:
 `placeholder.svg`（行间占位图）与 `embed.md`（拼图片段）。把 `embed.md` 整段粘进 README：
 
 ```html
-[<img align="left" width="390" src="profile-metrics/general.svg">](#)
-[<img align="right" width="390" src="profile-metrics/repos.svg">](#)
+[<img align="left" width="480" src="profile-metrics/general.svg">](#)
+[<img align="right" width="480" src="profile-metrics/repos.svg">](#)
 
 [<img width="100%" height="1" src="profile-metrics/placeholder.svg">](#)
 
-[<img align="left" width="390" src="profile-metrics/social.svg">](#)
+[<img align="left" width="480" src="profile-metrics/social.svg">](#)
 ```
 
 配置了 `themes: light, dark` 时每张卡产出 `-light.svg` / `-dark.svg` 两份，
@@ -130,7 +130,7 @@ main:
 ```html
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://cnb.cool/<owner>/<repo>/-/git/raw/main/profile-metrics/general-dark.svg">
-  <img align="left" width="390" src="profile-metrics/general-light.svg">
+  <img align="left" width="480" src="profile-metrics/general-light.svg">
 </picture>
 ```
 
@@ -218,7 +218,7 @@ jobs:
 | `preset` | string | `github` | `github` / `tokyonight` / `gruvbox` / `radical` / `transparent` |
 | `accent` | string | 沿用预设 | 自定义主色 `#rgb` / `#rrggbb` |
 | `raw_base` | string | 自动推算 | 成品目录的对外 raw 地址前缀，用于 `<picture>` 的深色绝对地址 |
-| `width` | number | `390` | 画布宽度（两列拼图的半宽） |
+| `width` | number | `480` | 输出画布宽度（与上游一致；内容按 390 设计宽排布后整体等比缩放） |
 | `padding` | number | `16` | 画布内边距（0–64，越界夹取） |
 | `gap` | number | `12` | 区块间距（0–48，越界夹取） |
 | `mock` | bool | `false` | 用假数据渲染，便于本地无令牌调试 |
