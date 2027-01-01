@@ -10,6 +10,8 @@
 │          inputs.ts            插件参数（PLUGIN_<插件>_<参数>）      │
 ├──────────────────────────────────────────────────────────────┤
 │ 数据层   api.ts               CNB Open API 客户端（含分页、超时）   │
+│          github.ts            GitHub 适配器（GraphQL + REST）        │
+│          http.ts              请求级缓存与统计（两个实现共用）        │
 │          mock.ts              同构假数据源（离线 / 无令牌）         │
 ├──────────────────────────────────────────────────────────────┤
 │ 插件层   plugins/<name>/      name + inputs + prepare + height     │
@@ -24,6 +26,9 @@
 依赖方向**自上而下**：入口依赖全部，插件只依赖数据层与工具，
 渲染层不认识任何具体插件（只认 `RenderTarget` 接口）。
 
+GitHub Actions 上多一层 `action.yml` + `action/run.sh`：把 Action 输入项（`INPUT_*`）翻译成同一套
+`PLUGIN_*` 变量后跑容器，入口层与参数层完全复用（见 [运行与部署](./11-run-and-deploy.md)）。
+
 **输出单位是卡片**：一张卡片 = 一个 SVG。配了 `cards` 就一次产出多张，
 每张卡自己声明插件，README 里用 `align=left/right` 拼成两列；
 未配置时退回单卡片模式，产物与旧版一致。
@@ -32,11 +37,11 @@
 
 ```mermaid
 flowchart TD
-  S["settings（.cnb.yml）"] -->|"CNB 插件规范：转大写 + PLUGIN_ 前缀"| ENV["PLUGIN_* 环境变量"]
-  ENV --> CFG["config.ts · loadConfig()"]
+  S["settings（.cnb.yml）<br/>或 Action 输入项（INPUT_*）"] -->|"转大写 + PLUGIN_ 前缀"| ENV["PLUGIN_* 环境变量"]
+  ENV --> CFG["config.ts · loadConfig()（含 platform 检测）"]
   CFG --> VALID{"username 存在？<br/>模板存在？<br/>插件名合法？"}
   VALID -->|否| FAIL["throw → 退出码 1"]
-  VALID -->|是| API["createApi() / createMockApi()"]
+  VALID -->|是| API["createApi() / createGithubApi() / createMockApi()"]
   API --> CARDS["selectCards()：cards 或单卡片模式"]
   CARDS --> DEDUP["按「插件 + 参数」去重成 tasks"]
   DEDUP --> PREP["Promise.allSettled(tasks.map(prepare))"]

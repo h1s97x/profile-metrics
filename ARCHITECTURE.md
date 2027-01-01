@@ -23,6 +23,9 @@ src/
 ├── config.ts       全局参数解析（PLUGIN_* 环境变量，含 cards）
 ├── inputs.ts       插件参数解析（PLUGIN_<插件名>_<参数名>，卡片级可覆盖）
 ├── api.ts          CNB Open API 客户端（含分页、请求级缓存）
+├── github.ts       GitHub 适配器（GraphQL + REST，归一成同一套口径）
+├── github-colors.ts linguist 语言色表（REST 不给颜色）
+├── http.ts         请求级缓存与调用统计（api.ts / github.ts 共用）
 ├── mock.ts         无令牌调试用的假数据源
 ├── utils.ts        数字缩写 / 图片内联 / 占位图
 ├── renderer.ts     EJS 渲染 + 高度累加
@@ -36,8 +39,11 @@ src/
     └── terminal/   同上，命令行风格
 
 scripts/
-└── docs.ts         从插件 inputs 生成参数表
+└── docs.ts         从插件 inputs 生成参数表与 action.yml
 
+action.yml           composite Action 声明（由 scripts/docs.ts 生成，勿手改）
+action/run.sh        Action 入口：INPUT_* → PLUGIN_* → 跑容器 → 写 $GITHUB_OUTPUT
+.github/workflows/   GitHub 侧 CI 与 GHCR 发布
 tests/              node:test 用例：单元测试 + 端到端（子进程跑入口）
 tsconfig.json       TypeScript 配置（noEmit，仅做类型检查）
 ```
@@ -52,7 +58,9 @@ tsconfig.json       TypeScript 配置（noEmit，仅做类型检查）
 | --- | --- | --- |
 | `config.ts` | 全局参数（username / token / width / theme …） | 任何插件专属参数 |
 | `inputs.ts` | 按插件 `inputs` 解析与校验 | 具体插件的默认值 |
-| `api.ts` | HTTP 调用与分页 | 数据整理（属插件职责） |
+| `api.ts` | CNB 的 HTTP 调用与分页 | 数据整理（属插件职责） |
+| `github.ts` | GitHub 的 GraphQL / REST 取数与归一 | 数据整理（属插件职责） |
+| `http.ts` | 请求级缓存、调用统计、统一报错 | 任何平台专属逻辑 |
 | `renderer.ts` | 渲染与高度累加 | 数据获取 |
 | `embed.ts` | 拼图片段与占位图 | 任何取数 / 渲染 |
 | `types.ts` | 共享类型定义 | 任何运行时代码 |
@@ -64,13 +72,13 @@ tsconfig.json       TypeScript 配置（noEmit，仅做类型检查）
 未配置时退回单卡片模式，产物与旧版一致。
 
 ```
-settings → PLUGIN_* 环境变量
+settings（CNB）或 Action 输入项（INPUT_*）→ PLUGIN_* 环境变量
               ↓
-         config.ts 解析全局参数（含 cards）
+         config.ts 解析全局参数（含 platform / cards）
               ↓
     汇总所有卡片的「插件 + 参数」并去重
               ↓
-    并发 prepare()  ← api.ts / mock.ts（带请求级缓存）
+    并发 prepare()  ← api.ts / github.ts / mock.ts（带请求级缓存）
               ↓
      逐卡按声明顺序渲染 partial
               ↓
@@ -132,7 +140,8 @@ settings → PLUGIN_* 环境变量
 
 ```
 inputs 声明 ──┬──> 运行时解析与校验（src/inputs.ts）
-              └──> 文档参数表（npm run docs）
+              ├──> 文档参数表（npm run docs）
+              └──> action.yml 的 plugin_<名字>_<参数> 输入项（npm run docs）
 ```
 
 参数校验在**解析期**完成，错误尽可能早暴露：
@@ -155,7 +164,8 @@ inputs 声明 ──┬──> 运行时解析与校验（src/inputs.ts）
 多卡片模式下并发的是**去重后的任务**：所有卡片需要的「插件 + 参数」先汇总，
 按 `插件名 + 参数 JSON` 去重，同一插件被多张卡用到时只 prepare 一次。
 注意不同插件常共用同一个接口（`calendar` / `contributions` / `habits` / `score` / `streaks`
-都是 `/users/{u}/calendar`），这种重复由 `api.ts` 的请求级缓存兜住。
+都是 `/users/{u}/calendar`），这种重复由 `src/http.ts` 的请求级缓存兜住
+（CNB 与 GitHub 两个实现共用同一份缓存与统计）。
 
 **单个插件失败不影响整体。**
 

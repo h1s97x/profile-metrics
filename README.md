@@ -1,7 +1,8 @@
 # profile-metrics
 
-生成 CNB 个人 Profile 数据卡片（SVG）的流水线插件，思路源自
-[lowlighter/metrics](https://github.com/lowlighter/metrics)，针对 CNB Open API 重写。
+生成 **GitHub / CNB** 个人 Profile 数据卡片（SVG），思路源自
+[lowlighter/metrics](https://github.com/lowlighter/metrics)，按 CNB Open API 与 GitHub GraphQL / REST 重写。
+同一套插件与模板，两种数据源：CNB 上作为流水线插件运行，GitHub 上作为 Action 运行。
 
 一次运行产出**多张卡片**，每张卡自己挑插件，README 里用 `align=left/right` 拼成两列：
 
@@ -25,10 +26,12 @@ main:
 ## 目录
 
 - [快速开始](#快速开始)
+- [在 GitHub Actions 上使用](#在-github-actions-上使用)
 - [多卡片与拼图](#多卡片与拼图)
 - [参数](#参数)
 - [输出变量](#输出变量)
 - [插件](#插件)
+- [平台差异](#平台差异)
 - [架构](#架构)
 - [开发插件](#开发插件)
 - [本地开发](#本地开发)
@@ -85,6 +88,72 @@ main:
 - 执行身份是**最后修改该 crontab 配置并推送**的用户。
 - 插件容器默认把工作区映射为工作目录，`output` 写相对路径即可落在仓库里。
 - 无需配置令牌：流水线内置的 `CNB_TOKEN` 自动生效。
+
+## 在 GitHub Actions 上使用
+
+仓库自带 [`action.yml`](./action.yml)（composite action，输入项命名对齐上游 lowlighter/metrics）。
+在个人资料仓库（`<user>/<user>`）新增 `.github/workflows/profile-metrics.yml`：
+
+```yaml
+name: profile-metrics
+
+on:
+  schedule: [{ cron: "0 0 * * *" }]
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: h1s97x/profile-metrics@main
+        with:
+          token: ${{ secrets.METRICS_TOKEN }}   # classic PAT：GraphQL 必须带令牌
+          user: h1s97x
+          plugin_base: yes
+          plugin_calendar: yes
+          plugin_calendar_limit: 26
+          plugin_repositories: yes
+          plugin_stacks: yes
+          output_action: commit
+```
+
+要点：
+
+- **令牌**：读公开数据用 classic PAT（`public_repo`、`read:user`），读组织数据再加 `read:org`。
+  内置 `GITHUB_TOKEN` 只能读当前仓库，拿它查 `contributionsCollection` 会得到 0 贡献。
+- **插件开关与参数**：`plugin_<插件>` 为真值才启用，参数是 `plugin_<插件>_<参数>`
+  （如 `plugin_calendar_limit`），命名与上游一致。完整清单见 `action.yml` ——
+  它由 `npm run docs` 从插件 `inputs` 生成，改了 `inputs` 忘了重新生成会被 CI 拦下。
+- **顺序**：`config_order: calendar,base` 指定顺序，未列出的已启用插件保持声明顺序。
+- **多卡片与卡片级参数**：Action 没有逐项声明，走 `config` 兜底 —— 每行一条 `KEY=VALUE`，
+  键可省略 `PLUGIN_` 前缀：
+
+  ```yaml
+  config: |
+    cards=general,repos
+    card_general_plugins=base,calendar
+    card_repos_plugins=repositories,stacks
+    themes=light,dark
+  ```
+
+- **产物**：`output_action: commit`（默认）提交并推送 `filename`（默认 `profile-metrics.svg`）
+  与 `output_dir`；`none` 只落盘。推送用 `committer_token`（默认 `${{ github.token }}`），需 `contents: write`。
+- **镜像**：默认拉 `ghcr.io/h1s97x/profile-metrics:latest`；fork 仓或拉不到时设
+  `use_prebuilt_image: false`，改为用 action 目录本地构建。
+- **与上游的两处差异**：上游用 `docker run --env-file`，这里用 `-e NAME`（值留在 shell 环境里，
+  不进 argv），因此多行 `config` 也能传；上游没有声明 `outputs`，本项目同样只把容器输出的
+  `##[set-output k=v]` 翻译进 `$GITHUB_OUTPUT`。
+- **暂不支持的上游输入项**：`repo`、`markdown*`、`output_action: pull-request | gist`、`committer_gist`、
+  `optimize`、`setup_community_templates`、`query`、`extras_css` / `extras_js`、`github_api_*`、
+  `retries*`、`clean_workflows`、`delay`、`quota_required_*`、`notice_releases`、
+  `plugins_errors_fatal`、`debug*`、`verify`、`dryrun`、`experimental_features` 以及 `config_order` 之外的 `config_*`。
+  需要时用 `config` 传对应的 `PLUGIN_*` 变量。
 
 ## 多卡片与拼图
 
@@ -172,6 +241,9 @@ profile-metrics/                              # themes: light, dark
 - **页脚只印在最后一张**：每张都带时间戳，拼在一起会重复 N 遍。
 - **`<source srcset>` 只能写绝对地址**：深色源自动按 `CNB_API_ENDPOINT` / `CNB_REPO_SLUG` / `CNB_BRANCH` /
   `output_dir` 推算成 `https://<host>/<slug>/-/git/raw/<branch>/<output_dir>/<卡片>-dark.svg`；
+  GitHub 侧按 `GITHUB_REPOSITORY` / `GITHUB_REF` 推算成
+  `https://raw.githubusercontent.com/<slug>/<branch>/<output_dir>/<卡片>-dark.svg`
+  （PR 的 `refs/pull/*` 不是稳定分支，推不出地址，只输出浅色 `<img>`）；
   产物最终放到别的目录（如 `assets/`）或推算失败时，用 `raw_base` 显式指定成品目录的 raw 前缀
   （如 `https://cnb.cool/<owner>/<repo>/-/git/raw/main/assets/`）。拿不到前缀时只输出浅色 `<img>` 并告警，不会瞎拼地址。
 - **取数按「插件 + 参数」去重**：同一插件被多张卡用到时只请求一次。
@@ -185,8 +257,11 @@ profile-metrics/                              # themes: light, dark
 
 | 参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `username` | string | `CNB_BUILD_USER` → `CNB_REPO_SLUG` owner | 目标用户名 |
-| `token` | string | `CNB_TOKEN` | 访问令牌，流水线内置临时令牌即可 |
+| `platform` | string | 自动推断 | 数据源：`cnb` / `github`；有 CNB 内置变量时取 `cnb`，在 Actions 里取 `github` |
+| `username` | string | CNB：`CNB_BUILD_USER` → `CNB_REPO_SLUG` owner；GitHub：`GITHUB_REPOSITORY` owner | 目标用户名 |
+| `token` | string | CNB：`CNB_TOKEN`；GitHub：`GITHUB_TOKEN` | 访问令牌；GitHub 侧建议自备 classic PAT |
+| `endpoint` | string | CNB：`CNB_API_ENDPOINT`；GitHub：`GITHUB_API_URL` | REST 服务地址（GitHub Enterprise 形如 `https://<host>/api/v3`） |
+| `graphql_endpoint` | string | `https://api.github.com/graphql` | GitHub GraphQL 地址（企业版用 `GITHUB_GRAPHQL_URL`） |
 | `template` | string | `classic` | 模板名，`classic` / `terminal` |
 | `plugins` | 数组 | `base` | 单卡片模式的插件列表，逗号分隔 |
 | `cards` | 数组 | — | 多卡片模式的卡片名列表，顺序即拼图顺序 |
@@ -293,6 +368,30 @@ settings:
 插件参数表由 `npm run docs` 从插件 `inputs` 生成，始终与代码一致。
 
 插件体系与接口约定见 [插件总览](./src/plugins/README.md)。
+
+## 平台差异
+
+两个平台共用同一套插件、模板与参数，差异只在**数据源能提供什么**。
+GitHub 适配器（`src/github.ts`）把 GraphQL / REST 归一成与 CNB 相同的 `Api` 契约，
+并用 `capabilities` 声明能力，插件据此降级 —— 不做平台名硬编码。
+
+| 插件 | CNB | GitHub |
+| --- | --- | --- |
+| `calendar` | 每天带 commits / pr / issues / score / all | 只有每日总贡献数：`pr` / `issues` / `score` 自动降级为 `all` 并告警 |
+| `score` / `habits` | 按平台活跃分累计 | 按每日贡献数累计，标题与单位随之改为 Contributions / contributions |
+| `contributions` | 按天累加四类计数 | 改用 `contributionsCollection` 的区间总计；`score` 无口径，选中会告警并忽略 |
+| `groups` | `/users/{u}/groups`（未实测，退化为计数） | `/users/{u}/orgs`，标题与单位改为 Organizations |
+| `base` | 团队计数标为 groups | 同一项标为 organizations |
+| `stacks` | 按仓库数统计（接口无语言字节数） | 同左；REST 只给语言名，颜色查本地 linguist 色表 |
+| `activity` | date 维度的活跃详情 | 计数取区间总计，`private_score` 恒为 0（无此口径） |
+| `achievements` / `streaks` | 由日历与计数推算 | 口径不变：活跃天数与连续天数照算，成就计数取区间总计 |
+
+口径说明：
+
+- GitHub 的日历每天只有「总贡献数」，适配器把它写进 `commit_count`，分类数据另由
+  `contributions()` 提供区间总计；没有的字段（活跃分、次语言、verified、私有活跃分）**一律不编造**。
+- 置顶仓库在 GitHub 没有 REST 端点，只能走 GraphQL `pinnedItems`（上游同样如此）。
+- `contributionsCollection` 的区间上限是一年，适配器按 ≤366 天切片后合并。
 
 ## 架构
 
@@ -407,6 +506,9 @@ PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true \
 # 真实数据（需要访问令牌）
 CNB_TOKEN=<your-token> PLUGIN_USERNAME=h1s97x node src/index.ts
 
+# GitHub 数据源（GraphQL 必须带令牌，建议 classic PAT）
+PLUGIN_PLATFORM=github PLUGIN_USERNAME=octo PLUGIN_TOKEN=<pat> node src/index.ts
+
 # 镜像测试
 docker build -t profile-metrics .
 docker run --rm -e PLUGIN_USERNAME=h1s97x -e PLUGIN_MOCK=true \
@@ -458,6 +560,12 @@ CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；
 入口：`个人设置` → [访问令牌](https://cnb.cool/profile/token)。
 详见 [CONTRIBUTING.md](./CONTRIBUTING.md#令牌需要什么权限)。
 
+**GitHub 侧贡献数据全是 0**
+
+内置 `GITHUB_TOKEN` 只能读当前仓库，拿它查 `contributionsCollection` 会得到 0 贡献 ——
+请自备令牌填进 `token`。上游要求 classic PAT（`public_repo`、`read:user`，读组织再加 `read:org`）；
+细粒度令牌在本项目里未实测。
+
 **插件失败但卡片仍生成**
 
 这是预期行为：失败插件被隔离，其余插件正常渲染，原因显示在卡片顶部。
@@ -504,6 +612,16 @@ CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；
   `time` 是数字而非时间戳；
   `repos[].detail` 比 `/repos` 返回的仓库对象少 `web_url` 与 `access`。
 
+GitHub 侧（`src/github.ts`；实现依据上游 lowlighter/metrics 的取数方式与官方文档，**尚未用真实令牌做线上实测**）：
+
+- 置顶仓库**没有 REST 端点**，只能走 GraphQL `pinnedItems`（上游同样如此）。
+- `contributionsCollection` 的区间上限是一年，超出会被服务端拒绝，因此按 ≤366 天切片再合并。
+- `/users/{u}/repos` 只给语言名，颜色查本地 linguist 色表（`src/github-colors.ts`）；
+  表里没有的语言留空，由插件用灰兜底。
+- `/users/{u}/starred` 默认不带 `starred_at`，要 `Accept: application/vnd.github.star+json`。
+- REST 只支持 `created` / `updated` / `pushed` 排序，没有按 star 数排序。
+- 没有 CNB 的活跃分、次语言、verified、私有活跃分口径 —— 一律不编造。
+
 上述结论已固化为断言，见 `tests/mock.test.ts`。改 mock 前请先重新核对接口。
 
 ## 许可
@@ -513,6 +631,9 @@ CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；
 ## 参考
 
 - [lowlighter/metrics](https://github.com/lowlighter/metrics) —— 本项目的思路来源
+- [GitHub GraphQL API](https://docs.github.com/en/graphql)
+- [GitHub REST API](https://docs.github.com/en/rest)
+- [GitHub 复合动作（composite action）](https://docs.github.com/en/actions/creating-actions/creating-a-composite-action)
 - [CNB Open API](https://api.cnb.cool)
 - [CNB 插件制作](https://docs.cnb.cool/zh/build/create-plugin.md)
 - [CNB 定时任务](https://docs.cnb.cool/zh/build/crontab.md)

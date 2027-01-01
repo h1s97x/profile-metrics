@@ -25,6 +25,7 @@ tests/
 ├── config.test.ts   全局参数解析与回落
 ├── inputs.test.ts   插件参数的类型、枚举、范围与拼写检查
 ├── api.test.ts      请求级缓存：同 URL 复用、失败不入缓存、usage 统计
+├── github.test.ts   GitHub 适配器：fetch 路由桩覆盖 GraphQL / REST、归一与报错
 ├── mock.test.ts     mock 数据与真实接口的一致性断言
 ├── plugins.test.ts  各插件取数逻辑 + 高度契约 + 注册表
 ├── renderer.test.ts 渲染与高度累加、模板解耦、HTML 转义
@@ -119,6 +120,23 @@ tests/
 > 但会让 CI 漏掉故障。因此端到端用例**额外检查产物中是否出现告警块** ——
 > 也就是说，本地看到卡片顶部出现告警时，CI 同样会失败。
 
+### `github.test.ts`
+
+用 `stubFetch` 装一个「按 URL / GraphQL 操作名路由」的假 fetch，**不访问网络**，逐项断言归一结果：
+
+| 分组 | 覆盖点 |
+| --- | --- |
+| `色表` | 语言色数量、常见语言取值、未知 / 空 / null 语言留空 |
+| `用户` | 字段映射、缺 `verified` 字段、昵称回落、计数为 0、用户不存在报错 |
+| `报错` | GraphQL `errors`、响应缺 `data`、HTTP 401、REST 404 的错误文案 |
+| `日历` | 不传年份按 366 天切片成两次请求、只保留有活动的日期、指定年份的区间边界 |
+| `区间总计` | 四项总计的映射 |
+| `置顶仓库` | `pinnedItems` 的 limit、GraphQL 颜色优先、缺色查表、`NOASSERTION` license、私有仓库、空节点过滤 |
+| `仓库列表` | 分页（`per_page` 随剩余量收敛）、排序参数、缺色 / 缺 license 兜底、空列表只请求一次 |
+| `Star 与关注` | `star+json` 的 `starred_at`、非包装结构的兜底、粉丝 / 关注映射、缺用户名时走 `/user/...` |
+| `活跃详情` | 计数与区间内新建仓库的过滤、`private_score` 恒 0、明细数组留空、按月 / 按天过滤 |
+| `能力、缓存与请求头` | `capabilities`、共用缓存只发一次请求、失败不入缓存、无令牌不带 `Authorization`、REST 的 UA 与 API 版本头 |
+
 ### `docs.test.ts`
 
 | 分组 | 覆盖点 |
@@ -172,6 +190,10 @@ tests/
 | `pull_request` | `docs check` + `typecheck and test` | 只跑检查，快速反馈，**不发布镜像** |
 
 CI 里也不需要编译产物 —— 源码靠 Node 原生类型剥离直接运行。
+
+GitHub 侧另有 `.github/workflows/ci.yml`（push / PR / 手动触发，跑 `docs:check` + `typecheck` + `test`）
+与 `.github/workflows/publish.yml`（push `main` 后发布 `ghcr.io/h1s97x/profile-metrics`），
+供 Action 拉取镜像；两边检查项保持一致。
 
 ### 提交前本地复现
 

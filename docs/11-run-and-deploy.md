@@ -140,6 +140,58 @@ main:
 ![profile-metrics](./profile-metrics.svg)
 ```
 
+## 作为 GitHub Action 使用
+
+仓库根目录的 [`action.yml`](../action.yml) 是一个 **composite action**：单个 bash 步骤（`action/run.sh`）
+把输入项翻译成 `PLUGIN_*` 环境变量，拉镜像跑容器，再把容器吐出的 `##[set-output]` 写进 `$GITHUB_OUTPUT`。
+
+```yaml
+name: profile-metrics
+on:
+  schedule: [{ cron: "0 0 * * *" }]
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: h1s97x/profile-metrics@main
+        with:
+          token: ${{ secrets.METRICS_TOKEN }}
+          user: h1s97x
+          plugin_base: yes
+          plugin_calendar: yes
+          plugin_calendar_limit: 26
+          plugin_repositories: yes
+          plugin_stacks: yes
+          output_action: commit
+```
+
+要点：
+
+- `action.yml` **由 `scripts/docs.ts` 生成**（`npm run docs`），与插件参数表同源；改了插件 `inputs` 必须重新生成
+- 输入项命名对齐上游 [lowlighter/metrics](https://github.com/lowlighter/metrics)：`token`（必填）、`user`、`filename`、
+  `template`、`output_action`、`committer_token` / `committer_branch` / `committer_message`、`use_mocked_data`、
+  `use_prebuilt_image`、`config_order`、`plugin_<名字>` 与 `plugin_<名字>_<参数>`
+- 本项目额外提供：`platform`（Action 里默认 `github`）、`output_dir`、`theme` / `themes`、`preset`、`accent`、
+  `width`、`raw_base`、`config`（多行 `KEY=VALUE` 兜底，用于 `cards` / `card_<名>_plugins` 这类参数表覆盖不到的项）
+- 镜像默认 `ghcr.io/h1s97x/profile-metrics:latest`；`use_prebuilt_image: false` 改为本地 `docker build`
+- 与上游的两处差异：容器用 `-e NAME` 逐个传变量（上游用 `--env-file .env`）；本 Action **不声明 `outputs:`**，
+  容器里的 `##[set-output]` 由 `run.sh` 翻译进 `$GITHUB_OUTPUT`
+- 上游有、本项目**不支持**的输入项：`repo`、`markdown*`、`output_action: pull-request | gist`、`committer_gist`、
+  `optimize`、`setup_community_templates`、`query`、`extras_css` / `extras_js`、`github_api_*`、`retries*`、
+  `clean_workflows`、`delay`、`quota_required_*`、`notice_releases`、`plugins_errors_fatal`、`debug*`、`verify`、
+  `dryrun`、`experimental_features`、`config_*`（`config_order` 除外）
+- `output_action: commit` 会把产物提交回当前分支（默认 `profile-metrics.svg` 与 `output_dir`），需要 `contents: write`；
+  `output_action: none` 只生成不提交
+- 令牌见下方「令牌与权限」
+
 ## 参数速查
 
 `settings` 中的 key 会转为大写并加 `PLUGIN_` 前缀注入容器。
@@ -207,6 +259,19 @@ main:
 
 > 流水线里的 `CNB_TOKEN` 无需配置 —— 可信事件（含 `crontab`）的内置令牌默认就带这两项。
 > 建议给调试令牌设最短有效期，用完即删；**不要把令牌贴到 Issue、PR 或聊天记录里。**
+
+### GitHub 侧
+
+Action 里读数据用输入项 `token`（classic PAT），提交产物用 `committer_token`（默认 `${{ github.token }}`），两者分开。
+
+| scope | 覆盖接口 | 用于 |
+| --- | --- | --- |
+| `public_repo` | `/users/{u}/repos`、`/users/{u}/starred` | `repositories`、`stacks`、`stars` |
+| `read:user` | GraphQL `user(login:)`、`contributionsCollection`、`pinnedItems`、`/users/{u}/followers` | `base`、`calendar`、`contributions`、`pinned`、`people` |
+| `read:org` | `organizations.totalCount` | `groups`（可选） |
+
+> `GITHUB_TOKEN` 只能读公开数据，**贡献日历会是 0**；细粒度令牌（fine-grained）未在本项目实测，
+> 上游 lowlighter/metrics 明确要求 classic PAT。
 
 ---
 

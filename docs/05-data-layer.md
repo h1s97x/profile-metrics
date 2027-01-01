@@ -1,11 +1,13 @@
 # 05 · 数据层
 
-数据层由两个**同构**的实现组成：真实客户端 `src/api.ts` 与假数据源 `src/mock.ts`。
-二者都满足 `Api` 接口，插件不需要知道自己用的是哪一个。
+数据层由三个**同构**的实现组成：CNB 客户端 `src/api.ts`、GitHub 适配器 `src/github.ts` 与假数据源 `src/mock.ts`。
+三者都满足 `Api` 接口，插件不需要知道自己用的是哪一个。
+请求级缓存与调用统计抽到 `src/http.ts`，两个真实实现共用（只有服务地址、请求头、报错前缀不同）。
 
 ```
-config.mock ── true ──> createMockApi()   （离线，不发起任何请求）
-             └─ false ─> createApi({ endpoint, token, timeout })
+config.mock ── true ──> createMockApi()        （离线，不发起任何请求）
+             └─ false ─> platform = cnb     ──> createApi({ endpoint, token, timeout })
+                          platform = github ──> createGithubApi({ endpoint, graphqlEndpoint, token, timeout })
 ```
 
 ---
@@ -50,7 +52,8 @@ config.mock ── true ──> createMockApi()   （离线，不发起任何请
 
 ### `createApi({ endpoint, token, timeout = 15000 }): Api`
 
-构造客户端。`endpoint` 由 `CNB_API_ENDPOINT`（流水线内置）或默认值 `https://api.cnb.cool` 提供。
+构造客户端。`endpoint` 由 `CNB_API_ENDPOINT`（流水线内置）、`PLUGIN_ENDPOINT`（显式覆盖）
+或默认值 `https://api.cnb.cool` 提供。
 
 ### 请求级缓存与调用统计
 
@@ -153,6 +156,53 @@ config.mock ── true ──> createMockApi()   （离线，不发起任何请
 
 ---
 
+## `src/github.ts` —— GitHub 适配器
+
+`createGithubApi({ endpoint, graphqlEndpoint, token, timeout })`，同样满足 `Api`。
+**目标是让插件零改动**：把 GitHub 的返回归一成 CNB 口径，缺的字段留空而不是编造。
+取数方式对齐上游 [lowlighter/metrics](https://github.com/lowlighter/metrics)（GraphQL + REST 的分工一致）。
+
+### 取数分工：GraphQL 拿「只有它有」的，REST 拿「分页列表」
+
+| `Api` 方法 | GitHub 取数 | 说明 |
+| --- | --- | --- |
+| `user` | GraphQL `user(login:)` | 资料 + follower / following / repo / star 计数 + `organizations.totalCount`（→ `group_count`） |
+| `calendar` | GraphQL `contributionsCollection(from,to).contributionCalendar` | 贡献日历；**区间上限一年**，超一年按 366 天切片分多次请求 |
+| `contributions` | GraphQL `contributionsCollection` 的 `total*Contributions` | 区间总计：`commits` / `pull_requests` / `code_reviews` / `issues` |
+| `pinnedRepos` | GraphQL `pinnedItems(types: REPOSITORY, first: $limit)` | **REST 没有置顶仓库端点**，只能走 GraphQL |
+| `repos` | REST `GET /users/{u}/repos` | 分页拉取（`type=owner`、`sort`、`direction`）；语言色查本地色表 |
+| `starredRepos` | REST `GET /users/{u}/starred` | 需 `Accept: application/vnd.github.star+json` 才拿得到 `starred_at` |
+| `followers` / `following` | REST `/users/{u}/followers`、`/users/{u}/following`（不给用户名时 `/user/...`） | 归一成 `Person` |
+| `activities` | 复用区间总计 + 按 `created_at` 排序的仓库列表 + `user` | 只给计数与「区间内新建的仓库」，`commits` / `pull_requests` / `issues` / `code_reviews` / `groups` 数组留空 |
+| `request` | 任意 **REST** 路径 | 插件可扩展调用；GraphQL 查询是适配器内部的 `graphql()`，不对外暴露 |
+
+### 归一与「不伪造」
+
+| 点 | 处理 |
+| --- | --- |
+| 日历口径 | GitHub 只有「贡献数」，写进 `commit_count`；`score` 等 CNB 专有字段不填，插件按 `capabilities` 降级标签 |
+| `capabilities` | `{ dailyMetrics: ["commits", "all"], contributionTotals: true }` —— 插件据此降级，**不看平台名** |
+| `verified` | GitHub 无此概念，**不写入该字段**（`base` 按 false 渲染） |
+| `private_score` | 恒为 `0`（GitHub 不区分私有活跃分） |
+| `second_languages` | REST 只给主语言名，不给字节与次语言，字段缺省 |
+| 语言色 | REST 不给颜色，查 `src/github-colors.ts` 的 linguist 色表（`languageColor()`）；未知语言留空由插件兜底 |
+| `last_updated_at` | 取 `pushed_at`（`updated_at` 改个设置也会变，口径不符） |
+| `open_issue_count` | GitHub 的 `open_issues_count` 把 PR 也算在内，比 CNB 口径大 |
+| license | `spdx_id` 为 `NOASSERTION` 时回落 `name` |
+| `Person.is_following` | 恒 `false`（CNB 语义不对称，`people` 插件一律用交集判定） |
+| 仓库排序 | REST 只支持 `created` / `updated` / `pushed`，没有按 star 数排序 |
+
+### `src/http.ts` —— 两个实现共用的请求层
+
+`createCache()` 提供请求级缓存与 `usage()` 统计，`createJsonRequester({ endpoint, timeout, label, cache, headers })`
+负责拼 URL、发请求、统一报错、缓存与统计。CNB 与 GitHub 只在**服务地址、请求头、报错前缀**上不同。
+
+- 缓存键包含 headers：同一 URL 换 `Accept` 算另一个请求（star 列表就靠这个区分）
+- 失败的请求**不进缓存**（重试能恢复）
+- GraphQL 走 `cache.run("/graphql <操作>", ...)`，与 REST 共用同一份缓存与统计
+
+---
+
 ## `src/mock.ts` —— 假数据源
 
 `createMockApi(): Api`，用于 `PLUGIN_MOCK=true` 的本地调试与全部离线测试。
@@ -215,8 +265,8 @@ const REPO_SPECS: Array<[string, string, string, string, number]> = [
 
 插件若需要调用尚未封装的端点，有两种方式：
 
-1. 用 `api.request(pathname, { query })` 直接调用（无需改客户端）
-2. 在 `Api` 接口与 `createApi()` / `createMockApi()` 中同时新增方法（保持两个实现同构）
+1. 用 `api.request(pathname, { query })` 直接调用（无需改客户端；GitHub 适配器的 `request` 只走 REST）
+2. 在 `Api` 接口与 `createApi()` / `createGithubApi()` / `createMockApi()` 中同时新增方法（保持三个实现同构）
 
 测试中还有第三种：`tests/helpers.ts` 的 `makeApi(overrides)` 基于 mock 覆盖单方法，
 用于构造确定性场景（如「头像拉取失败」）。

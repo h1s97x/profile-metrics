@@ -7,6 +7,9 @@
 
 CNB 插件规范：流水线 `settings` 中的 key 会转为大写并加 `PLUGIN_` 前缀后以环境变量注入。
 
+GitHub Actions 上没有 `settings`，由 `action/run.sh` 把 Action 输入项（`INPUT_*`）翻译成同一套
+`PLUGIN_*` 变量，因此两个平台共用同一份参数解析（见 [运行与部署](./11-run-and-deploy.md)）。
+
 ```yaml
 settings:
   username: h1s97x          # -> PLUGIN_USERNAME
@@ -32,9 +35,11 @@ settings:
 
 | 参数 | 环境变量 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `username` | `PLUGIN_USERNAME` | string | `CNB_BUILD_USER` → `CNB_REPO_SLUG` 的 owner → `""` | 目标用户名；为空时入口抛错 |
-| `token` | `PLUGIN_TOKEN` | string | `CNB_TOKEN` → `""` | 流水线内置临时令牌可直接用 |
-| `endpoint` | —（`CNB_API_ENDPOINT`） | string | `https://api.cnb.cool` | 流水线内置变量优先 |
+| `platform` | `PLUGIN_PLATFORM` | `cnb` \| `github` | 按环境变量推断 | 决定数据源适配器、凭据回落链与服务地址；见下方「平台检测」 |
+| `username` | `PLUGIN_USERNAME` | string | CNB：`CNB_BUILD_USER` → `CNB_REPO_SLUG` 的 owner → `""`；GitHub：`GITHUB_REPOSITORY` 的 owner → `GITHUB_ACTOR` → `""` | 目标用户名；为空时入口抛错 |
+| `token` | `PLUGIN_TOKEN` | string | CNB：`CNB_TOKEN` → `""`；GitHub：`GITHUB_TOKEN` → `GH_TOKEN` → `""` | 流水线内置临时令牌可直接用；GitHub 侧读完整贡献数据需自备 classic PAT |
+| `endpoint` | `PLUGIN_ENDPOINT`（平台变量兜底） | string | CNB：`CNB_API_ENDPOINT` → `https://api.cnb.cool`；GitHub：`GITHUB_API_URL` → `https://api.github.com` | REST 服务地址；GitHub Enterprise 形如 `https://<host>/api/v3` |
+| `graphqlEndpoint` | `PLUGIN_GRAPHQL_ENDPOINT` | string | `GITHUB_GRAPHQL_URL` → `https://api.github.com/graphql` | 仅 GitHub 平台使用；Enterprise 形如 `https://<host>/api/graphql` |
 | `template` | `PLUGIN_TEMPLATE` | string | `classic` | 由 `listTemplates()` 校验 |
 | `plugins` | `PLUGIN_PLUGINS` | array | `["base"]` | 逗号分隔，顺序即渲染顺序；单卡片模式用 |
 | `cards` | `PLUGIN_CARDS` | array | `[]` | 多卡片模式的卡片名，顺序即拼图顺序；为空表示单卡片模式 |
@@ -46,15 +51,30 @@ settings:
 | `themes` | `PLUGIN_THEMES` | array | `[theme]` | 要产出的主题列表（`light,dark`）：多于一项时每张卡各出一版，文件名加 `-<主题>` 后缀，embed 用 `<picture>` 自动切深色；非法值抛错 |
 | `preset` | `PLUGIN_PRESET` | string | `github` | 主题预设：`github` / `tokyonight` / `gruvbox` / `radical` / `transparent`；未知值抛错 |
 | `accent` | `PLUGIN_ACCENT` | string | `""`（沿用预设） | 自定义主色 `#rgb` / `#rrggbb`；同时覆盖强调色、主色上的文字色与热力图色阶 |
-| `raw_base` | `PLUGIN_RAW_BASE` | string | 自动推算 | 成品目录的对外 raw 地址前缀（如 `https://cnb.cool/<owner>/<repo>/-/git/raw/main/assets/`）；`<picture>` 的深色源只能写绝对地址，自动推算不出时不生成 `<picture>` 并告警 |
+| `raw_base` | `PLUGIN_RAW_BASE` | string | 自动推算 | 成品目录的对外 raw 地址前缀（如 `https://cnb.cool/<owner>/<repo>/-/git/raw/main/assets/`）；`<picture>` 的深色源只能写绝对地址，自动推算不出时不生成 `<picture>` 并告警。GitHub 平台推算为 `https://raw.githubusercontent.com/<owner>/<repo>/<分支>/<output_dir>/`，PR 的 `refs/pull/*` 拼不出稳定地址（推算为空） |
 | `width` | `PLUGIN_WIDTH` | number | `390` | 画布宽度，默认取自 `renderer.DEFAULT_WIDTH` |
 | `padding` | `PLUGIN_PADDING` | number | `16` | 画布内边距，夹到 `[0, 64]` |
 | `gap` | `PLUGIN_GAP` | number | `12` | 区块间距，夹到 `[0, 48]` |
 | `mock` | `PLUGIN_MOCK` | boolean | `false` | 使用假数据，便于本地无令牌调试 |
 | `timeout` | `PLUGIN_TIMEOUT` | number | `15000` | API 超时（毫秒） |
 
-> `username` 的回落链依赖两个 CNB 内置变量，因此在**个人资料仓库**（`<username>/<username>`）里
+> `username` 的回落链依赖平台内置变量，因此在**个人资料仓库**（`<username>/<username>`）里
 > 甚至可以完全不写 `username`。
+
+### 平台检测与按平台取凭据
+
+`PLUGIN_PLATFORM` 显式指定时直接采用（非法值抛错并列出可选值）。不写时按环境变量推断：
+
+1. 存在任一 CNB 变量（`CNB_TOKEN` / `CNB_API_ENDPOINT` / `CNB_REPO_SLUG` / `CNB_BUILD_USER`）→ `cnb`
+2. 否则存在任一 GitHub Actions 变量（`GITHUB_ACTIONS` / `GITHUB_REPOSITORY` / `GITHUB_TOKEN` / `GH_TOKEN`）→ `github`
+3. 都没有 → 回落 `cnb`（保持既有行为不变）
+
+CNB 变量优先于 GitHub 变量：本地调试时两类变量可能同时存在，优先沿用 CNB 可保证既有默认行为
+不被环境里的 GitHub 变量悄悄改掉。
+
+`platform` 只影响三件事：**数据源适配器**（`createApi` / `createGithubApi`）、**默认凭据回落链**、
+**默认服务地址**。插件与模板不感知平台名 —— 口径差异由 `Api.capabilities` 表达
+（见 [数据层](./05-data-layer.md)），平台名只用于文案（`GitHub` / `CNB`）。
 
 ### `loadCards(): Card[]`
 

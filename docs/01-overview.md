@@ -2,9 +2,9 @@
 
 ## 它是什么
 
-`profile-metrics` 是一个 **CNB 流水线插件**：读取某个 CNB 用户的公开数据，
-渲染成一张 SVG 卡片（默认 `profile-metrics.svg`），供用户在个人资料仓库
-（`<username>/<username>`）的 README 中引用。
+`profile-metrics` 读取某个用户的公开数据，渲染成一张 SVG 卡片（默认 `profile-metrics.svg`），
+供用户在个人资料仓库（`<username>/<username>`）的 README 中引用。
+同一套插件与模板支持两个数据源：**CNB 流水线插件**与 **GitHub Action**。
 
 ```markdown
 ![profile-metrics](./profile-metrics.svg)
@@ -14,7 +14,8 @@
 
 ## 边界
 
-- 分发形态是 CNB 流水线插件（Docker 镜像），参数由 `PLUGIN_*` 环境变量注入。
+- 分发形态是 Docker 镜像：CNB 上作为流水线插件，GitHub 上作为 composite Action（`action.yml`）；
+  参数统一由 `PLUGIN_*` 环境变量注入（Action 输入项由 `action/run.sh` 翻译）。
 - 产物仅 SVG，不做 PNG / JPEG / PDF 转换（没有引入浏览器渲染）。
 
 ## 技术栈
@@ -39,6 +40,9 @@ profile-metrics/
 │   ├── config.ts          全局参数解析（PLUGIN_* 环境变量）
 │   ├── inputs.ts          插件参数解析与校验
 │   ├── api.ts             CNB Open API 客户端
+│   ├── github.ts          GitHub 适配器（GraphQL + REST，归一成同一套口径）
+│   ├── github-colors.ts   linguist 语言色表（REST 不给颜色）
+│   ├── http.ts            请求级缓存与统计（CNB / GitHub 共用）
 │   ├── mock.ts            无令牌调试用的假数据源
 │   ├── utils.ts           数字缩写 / 日期 / 图片内联 / 颜色白名单
 │   ├── renderer.ts        EJS 渲染 + 高度累加 + 模板发现
@@ -55,11 +59,14 @@ profile-metrics/
 │       ├── classic/       image.svg.ejs + style.css + partials/
 │       └── terminal/      同上，命令行风格
 ├── scripts/
-│   └── docs.ts            从插件 inputs 生成参数表（docs / docs:check）
+│   └── docs.ts            从插件 inputs 生成参数表与 action.yml（docs / docs:check）
+├── action/                GitHub Action 入口脚本（run.sh）
+├── action.yml             composite Action 声明（由 scripts/docs.ts 生成）
 ├── tests/                 node:test 用例（单元测试 + 端到端）
 ├── wiki/                  本套 Code Wiki 文档
-├── Dockerfile             插件镜像
+├── Dockerfile             插件镜像（CNB 与 GHCR 共用）
 ├── .cnb.yml               本仓库自身的 CI（docs:check / typecheck / test / 发布镜像）
+├── .github/workflows/     GitHub 侧 CI 与 GHCR 发布
 ├── tsconfig.json          noEmit，include: src / tests / scripts
 └── package.json
 ```
@@ -94,10 +101,11 @@ profile-metrics/
 
 架构思路来自 [lowlighter/metrics](https://github.com/lowlighter/metrics)（MIT）：
 参数的单一事实来源、插件并发执行、失败隔离并渲染到图上。
-本项目是针对 CNB Open API 的实现，不引入浏览器渲染，也没有构建步骤。
+本项目是针对 CNB Open API 与 GitHub GraphQL / REST 的实现，不引入浏览器渲染，也没有构建步骤；
+GitHub 侧的取数分工与 Action 输入项命名对齐上游，差异见 [运行与部署](./11-run-and-deploy.md)。
 
 ## 相关文档
 
 - [整体架构](./02-architecture.md)
-- [数据层（api / mock）](./05-data-layer.md)
+- [数据层（api / github / mock）](./05-data-layer.md)
 - [运行与部署](./11-run-and-deploy.md)

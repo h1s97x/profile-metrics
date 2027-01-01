@@ -57,6 +57,9 @@ CNB_TOKEN=<your-token> PLUGIN_USERNAME=someone node src/index.ts
 > 默认就带这两项，所以 README 说"无需配置令牌"。个人令牌则必须手动勾选，
 > 否则连 `base` 插件都会 403。
 
+GitHub 侧（Action 模式）用 classic PAT：`public_repo` + `read:user`（`read:org` 可选）；
+`GITHUB_TOKEN` 读不到贡献日历。详见 [运行与部署](./docs/11-run-and-deploy.md#github-侧)。
+
 建议给调试令牌设最短有效期，用完即删。
 
 **不要把令牌贴到 Issue、PR 或聊天记录里。** 一旦出现在这些地方就等同于泄露，
@@ -92,6 +95,7 @@ tests/
 ├── plugins.test.ts 各插件取数逻辑 + 高度契约
 ├── renderer.test.ts 渲染与高度累加、HTML 转义
 ├── cli.test.ts     端到端：子进程跑 src/index.ts
+├── github.test.ts  GitHub 适配器（fetch 路由桩，完全离线）
 └── docs.test.ts    参数表与 inputs 是否同步
 ```
 
@@ -122,6 +126,9 @@ npm run docs          # 重新生成参数表
 参数表位于各插件 README 的 `<!--options-->` 与 `<!--/options-->` 之间，
 由脚本从 `inputs` 生成，请勿手改 —— 改了也会被覆盖。
 
+根目录的 `action.yml` 由同一个脚本生成（输入项 = 全局参数 + 各插件 `inputs`），
+`npm run docs:check` 会一并校验它是否最新。新增或改名插件参数后请重新 `npm run docs`。
+
 ## CI 会跑什么
 
 推送与 PR 都会触发 [`.cnb.yml`](./.cnb.yml) 中的三项检查；
@@ -132,6 +139,10 @@ npm run docs          # 重新生成参数表
 | `docs check` | 参数表是否与 `inputs` 同步 | `npm run docs:check` |
 | `typecheck` | 类型是否正确 | `npm run typecheck` |
 | `test` | 单元测试 + 端到端渲染（mock 数据） | `npm test` |
+
+GitHub 侧另有 [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) 跑同样三项检查，
+[`.github/workflows/publish.yml`](./.github/workflows/publish.yml) 在推送 `main` 后发布 GHCR 镜像
+（`ghcr.io/h1s97x/profile-metrics`），供 Action 拉取。
 
 **注意**：插件失败默认被隔离（只渲染告警块、不影响其他插件、退出码仍为 0），
 这是期望的产品行为，但会让 CI 漏掉故障。因此端到端用例额外检查产物中
