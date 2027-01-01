@@ -601,6 +601,24 @@ describe("calendar 插件", () => {
     assert.equal(data.total, 2)
   })
 
+  test("月份标签重叠时让位给后面的月份，越出右边界的标签不画", async () => {
+    const data = await prepare(calendar)
+    const months = [
+      { column: 0, text: "Dec" },
+      { column: 1, text: "Jan" },
+      { column: 5, text: "Feb" },
+      { column: data.columns - 1, text: "Mar" },
+    ]
+    const { html } = await renderPartial({ template: "classic", plugin: calendar, data: { ...data, months } })
+
+    // 跨年周：Dec 只占几天且与 Jan 叠字，让位给 Jan
+    assert.ok(!html.includes(">Dec<"), html)
+    assert.ok(html.includes(">Jan<"), html)
+    assert.ok(html.includes(">Feb<"), html)
+    // 最后一列的标签会越出卡片右边界，不画
+    assert.ok(!html.includes(">Mar<"), html)
+  })
+
   test("图例的活跃天数只有 1 天时用单数", async () => {
     const api = makeApi({ calendar: async () => ({ [yesterday]: { commit_count: 5 } }) })
     const data = await prepare(calendar, { api, options: { limit: 2 } })

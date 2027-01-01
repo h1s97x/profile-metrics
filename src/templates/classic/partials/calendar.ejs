@@ -8,11 +8,25 @@
   const gridX = L + 24
   const MONTH_TOP = 32
   const MONTH_H = 14
+  const MONTH_SIZE = 11
+  const MONTH_MIN_GAP = 4
   const gridTop = MONTH_TOP + MONTH_H
   const gridH = 7 * cell + 6 * gap
   const legendTop = gridTop + gridH
   const legendH = 16
   const center = legendTop + legendH / 2
+
+  /* 月份标签去重叠：跨年那周会出现 Dec / Jan 挤在相邻两列，标签直接叠字。
+     被挤在前面的那个月只占几天，让位给后面更完整的月份；越出右边界的标签不画。
+     只决定画哪些标签，行高不变 —— 插件声明的高度不受影响。 */
+  const monthLabels = []
+  for (const label of data.months || []) {
+    const x = gridX + label.column * (cell + gap)
+    const width = h.textWidth(label.text, MONTH_SIZE)
+    if (x + width > R) continue
+    while (monthLabels.length && x < monthLabels[monthLabels.length - 1].right + MONTH_MIN_GAP) monthLabels.pop()
+    monthLabels.push({ x, text: label.text, right: x + width })
+  }
 
   const lessW = h.textWidth("Less", 11)
   const moreW = h.textWidth("More", 11)
@@ -25,8 +39,8 @@
 <g class="plugin-calendar" data-height="<%= height %>">
   <%- h.head({ icon: "calendar", title: "Contributions", metric, right: R }) %>
   <g class="calendar-months">
-    <% for (const label of data.months) { %>
-      <%- h.text(label.text, { x: gridX + label.column * (cell + gap), y: h.mid(MONTH_TOP, MONTH_H, 11), size: 11, tone: "muted" }) %>
+    <% for (const label of monthLabels) { %>
+      <%- h.text(label.text, { x: label.x, y: h.mid(MONTH_TOP, MONTH_H, MONTH_SIZE), size: MONTH_SIZE, tone: "muted" }) %>
     <% } %>
   </g>
   <g class="calendar-weekdays">
