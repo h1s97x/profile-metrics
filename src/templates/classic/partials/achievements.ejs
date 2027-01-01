@@ -1,11 +1,17 @@
 <%
-  /* 成就墙：4 列网格。每格 = 手绘感奖牌（两条绶带 + 圆盘 + 内圈描边 + 图标）
-     + 12px 名称 + 描边计数胶囊；未解锁的灰化（圆盘用边框灰、图标与文字灰）。 */
+  /* 成就墙：4 列网格，每格对齐上游 lowlighter/metrics 的 compact 成就 ——
+     44px 成就环（底环 20% 不透明度 + 进度弧）+ 环心图标 + 12px 名称 + 描边计数胶囊；
+     未达成的整格灰化（环与文字走 muted）。
+     几何与插件声明的高度一致：格高 80 = 环 44 + 名称 14 + 胶囊 16 + 行距 6，格距 8。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
   const COLS = 4
-  const cellH = 68
+  const ICON = 44
+  const NAME_TOP = 46
+  const NAME_H = 14
+  const PILL_TOP = 62
+  const cellH = 80
   const cellGap = 8
   const cellW = (W - (COLS - 1) * cellGap) / COLS
   const top = 32
@@ -23,21 +29,12 @@
       const parts = String(badge.label || "").split(" ")
       const count = parts[0] || ""
       const name = parts.slice(1).join(" ") || badge.label || ""
-      const disc = reached ? badge.color : "border"
-      const ring = reached ? "#ffffff" : "muted"
-      const y0 = y + 2
-      const discCy = y0 + 18
-      const ribbonL = `M ${h.num(cx - 7)} ${h.num(y0)} L ${h.num(cx - 2.5)} ${h.num(y0)} L ${h.num(cx)} ${h.num(y0 + 12)} L ${h.num(cx - 4.5)} ${h.num(y0 + 10)} Z`
-      const ribbonR = `M ${h.num(cx + 7)} ${h.num(y0)} L ${h.num(cx + 2.5)} ${h.num(y0)} L ${h.num(cx)} ${h.num(y0 + 12)} L ${h.num(cx + 4.5)} ${h.num(y0 + 10)} Z`
-      const pill = h.pill(count, { x: cx, y: y + 49, size: 10, tone: reached ? badge.color : "muted", anchor: "middle" })
+      const tone = reached ? badge.color : "muted"
+      const pill = h.pill(count, { x: cx, y: y + PILL_TOP, size: 10, tone, anchor: "middle", stroke: tone })
     %>
       <g class="achv-cell<%= reached ? "" : " achv-locked" %>">
-        <%- h.path(ribbonL, { fill: disc, opacity: 0.55 }) %>
-        <%- h.path(ribbonR, { fill: disc, opacity: 0.55 }) %>
-        <%- h.circle(cx, discCy, 11, { fill: disc }) %>
-        <%- h.circle(cx, discCy, 8, { fill: "none", stroke: ring, strokeWidth: 1, opacity: 0.6 }) %>
-        <%- h.icon(badge.icon, { x: cx - 6, y: discCy - 6, size: 12, tone: reached ? "white" : "muted" }) %>
-        <%- h.text(h.fitText(name, cellW - 2, 12), { x: cx, y: y + 45, size: 12, tone: "muted", anchor: "middle" }) %>
+        <%- h.gauge({ x: cx - ICON / 2, y, size: ICON, progress: badge.progress, tone, icon: badge.icon }) %>
+        <%- h.text(h.fitText(name, cellW - 2, 12), { x: cx, y: h.mid(y + NAME_TOP, NAME_H, 12), size: 12, tone, anchor: "middle" }) %>
         <%- pill.svg %>
       </g>
     <% }) %>

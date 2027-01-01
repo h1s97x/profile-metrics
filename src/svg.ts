@@ -276,23 +276,76 @@ export interface IconOptions {
 }
 
 /**
+ * 图标字形本身（定位属性由调用方给），供 icon() 与 gauge() 共用同一套着色规则。
+ */
+function glyph(name: string, tone: Tone, attrs: string): string {
+  const shape = ICONS[name]
+  if (!shape) return ""
+  const cls = toneClass(tone, "c-")
+  // 命名色走主题 class + currentColor；#hex 直接写进属性（只写一个属性，避免重复）
+  const color = HEX.test(tone) ? tone : "currentColor"
+  const paint = shape.stroke
+    ? `fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`
+    : `fill="${color}"`
+  return `<svg${attrs ? ` ${attrs}` : ""} viewBox="0 0 ${shape.viewBox} ${shape.viewBox}" ${paint} aria-hidden="true"${cls ? ` class="${cls}"` : ""}>${shape.body}</svg>`
+}
+
+/**
  * 嵌套 <svg> 图标（不放 <use>/<symbol>：多卡拼图里同一页会有多个 SVG，id 容易撞）。
  *
  * 与上游 lowlighter/metrics 一致：Octicons 的 16px 填充图标按 fill 渲染（currentColor，
  * 颜色由主题 class 决定），自绘的线性图标才走 stroke。
  */
 export function icon(name: string, o: IconOptions): string {
-  const glyph = ICONS[name]
-  if (!glyph) return ""
   const size = o.size ?? 16
-  const tone = o.tone ?? "icon"
-  const cls = toneClass(tone, "c-")
-  // 命名色走主题 class + currentColor；#hex 直接写进属性（只写一个属性，避免重复）
-  const color = HEX.test(tone) ? tone : "currentColor"
-  const paint = glyph.stroke
-    ? `fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`
-    : `fill="${color}"`
-  return `<svg x="${num(o.x)}" y="${num(o.y)}" width="${num(size)}" height="${num(size)}" viewBox="0 0 ${glyph.viewBox} ${glyph.viewBox}" ${paint} aria-hidden="true"${cls ? ` class="${cls}"` : ""}>${glyph.body}</svg>`
+  return glyph(name, o.tone ?? "icon", `x="${num(o.x)}" y="${num(o.y)}" width="${num(size)}" height="${num(size)}"`)
+}
+
+/**
+ * 成就进度环（对齐上游 lowlighter/metrics 的 `.achievement .icon`）：
+ * 44×44 的 60 视口里画 r=25、stroke-width 6 的底环（20% 不透明度）+ 进度弧
+ * （从 12 点方向顺时针，`stroke-dasharray = 进度 × 周长`），环心放成就图标。
+ *
+ * 上游用 `progress * 155`（r=25 的近似周长）与 `rotate(-90 28 28)`，这里同一思路、
+ * 周长取精确值；进度为 0 时只画底环（上游 rank=X 且无进度时同样不画弧）。
+ */
+export interface GaugeOptions {
+  x: number
+  y: number
+  /** 外框边长（px），默认 44 —— 与上游 `.achievement .icon` 的 44×44 一致 */
+  size?: number
+  /** 0–1 的进度；超出范围会被夹到 [0, 1] */
+  progress: number
+  /** 环的颜色（命名色走主题 class，#hex 直接写属性） */
+  tone?: Tone
+  /** 环心图标名（省略则不画图标） */
+  icon?: string
+  /** 图标颜色，默认与环同色 */
+  iconTone?: Tone
+  /** 图标边长（按 60 视口计），默认 26 */
+  iconSize?: number
+}
+
+export function gauge(o: GaugeOptions): string {
+  const size = o.size ?? 44
+  const tone = o.tone ?? "accent"
+  const r = 25
+  const circumference = 2 * Math.PI * r
+  const progress = Math.max(0, Math.min(1, Number(o.progress) || 0))
+  const cls = HEX.test(tone) ? "" : ` class="cm-s-${tone}"`
+  const stroke = HEX.test(tone) ? ` stroke="${tone}"` : ""
+  const ring = (extra: string): string =>
+    `<circle${cls} r="${r}" cx="28" cy="28" fill="none" stroke-width="6"${stroke}${extra}/>`
+
+  const parts = [ring(` stroke-opacity="0.2"`)]
+  if (progress > 0) {
+    parts.push(ring(` stroke-linecap="round" stroke-dasharray="${num(progress * circumference)} ${num(circumference)}" transform="rotate(-90 28 28)"`))
+  }
+  if (o.icon) {
+    const iconSize = o.iconSize ?? 26
+    parts.push(glyph(o.icon, o.iconTone ?? tone, `x="${num(28 - iconSize / 2)}" y="${num(28 - iconSize / 2)}" width="${num(iconSize)}" height="${num(iconSize)}"`))
+  }
+  return `<svg x="${num(o.x)}" y="${num(o.y)}" width="${num(size)}" height="${num(size)}" viewBox="0 0 60 60">${parts.join("")}</svg>`
 }
 
 /**

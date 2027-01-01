@@ -18,8 +18,8 @@ import type { Plugin } from "../../types.ts"
 const TITLE_HEIGHT = 24
 const PADDING = 8
 const EMPTY_ROW = 24
-/** 徽章格：奖牌插画 32 + 名称 16 + 描边计数胶囊 20 */
-const CELL_HEIGHT = 68
+/** 徽章格：成就环 44 + 名称 14 + 计数胶囊 16 + 行距 6（与 classic partial 的几何一致） */
+const CELL_HEIGHT = 80
 const CELL_GAP = 8
 
 interface Goal {
@@ -39,6 +39,11 @@ export interface AchievementBadge {
   color: string
   reached: boolean
   target: number
+  /**
+   * 距下一档的进度（0–1），就是成就环的弧长 —— 与上游 lowlighter/metrics 的 gauge 同一口径：
+   * 未达成看第一档，已达成看再上一档，已到最高档记 1（整圈）。
+   */
+  progress: number
 }
 
 export interface AchievementsData {
@@ -97,6 +102,7 @@ const achievements: Plugin<AchievementsData> = {
       const reachedTiers = goal.tiers.filter(tier => goal.value >= tier)
       if (reachedTiers.length) {
         const target = reachedTiers[reachedTiers.length - 1]
+        const next = goal.tiers[goal.tiers.indexOf(target) + 1]
         return {
           key: goal.key,
           icon: goal.icon,
@@ -104,6 +110,7 @@ const achievements: Plugin<AchievementsData> = {
           color: goal.color,
           reached: true,
           target,
+          progress: next ? Math.min(1, goal.value / next) : 1,
         }
       }
       return {
@@ -113,6 +120,7 @@ const achievements: Plugin<AchievementsData> = {
         color: goal.color,
         reached: false,
         target: goal.tiers[0],
+        progress: Math.min(1, goal.value / goal.tiers[0]),
       }
     })
 

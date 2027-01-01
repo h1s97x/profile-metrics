@@ -788,6 +788,26 @@ describe("achievements 插件", () => {
     assert.ok(withLocked.badges.some((badge: { reached: boolean }) => !badge.reached))
   })
 
+  test("进度环口径：已达成看下一档，到顶记 1，未达成看第一档", async () => {
+    const data = await prepare(achievements, { api })
+    const find = (list: Array<{ key: string; progress: number }>, key: string) => list.find(badge => badge.key === key)
+    // 512 达成 100 档、下一档 1000 → 0.512；42 达成 10 档、下一档 50 → 0.84
+    assert.equal(find(data.badges, "stars")?.progress, 0.512)
+    assert.equal(find(data.badges, "repos")?.progress, 0.84)
+    // 未达成（活跃天数 0）时进度为 0，环上不画弧
+    const withLocked = await prepare(achievements, { api, options: { locked: true } })
+    assert.equal(find(withLocked.badges, "days")?.progress, 0)
+    // 已到最高档：整圈
+    const top = await prepare(achievements, {
+      api: makeApi({
+        user: async () => ({ username: "x", stars_count: 5000 }),
+        activities: async () => activities(),
+        calendar: async () => ({}),
+      }),
+    })
+    assert.equal(find(top.badges, "stars")?.progress, 1)
+  })
+
   test("一个都没达成时不产出徽章，高度只含提示行", async () => {
     const empty = makeApi({
       user: async () => ({ username: "x" }),
@@ -801,8 +821,9 @@ describe("achievements 插件", () => {
   })
 
   test("高度随徽章行数变化：4 枚一行，5 枚起两行", async () => {
-    // 内边距 8*2 + 标题 24 + 一行 68
-    assert.equal(achievements.height(await prepare(achievements, { api, options: { limit: 4 } })), 108)
+    // 内边距 8*2 + 标题 24 + 一行 80；两行再加一个格距 8
+    assert.equal(achievements.height(await prepare(achievements, { api, options: { limit: 4 } })), 120)
+    assert.equal(achievements.height(await prepare(achievements, { api, options: { limit: 5 } })), 208)
   })
 })
 
