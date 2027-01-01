@@ -172,7 +172,7 @@ config.mock ── true ──> createMockApi()        （离线，不发起任�
 | `contributions` | GraphQL `contributionsCollection` 的 `total*Contributions` | 区间总计：`commits` / `pull_requests` / `code_reviews` / `issues` |
 | `languageCommits` | GraphQL `contributionsCollection.commitContributionsByRepository(maxRepositories: 100)` | 可选能力（`Api.languageCommits?`）：最近 N 天按语言的提交数（按仓库主语言累加）。只有 GitHub 实现，CNB 侧不实现，habits 检测不到就**不出语言图** |
 | `pinnedRepos` | GraphQL `pinnedItems(types: REPOSITORY, first: $limit)` | **REST 没有置顶仓库端点**，只能走 GraphQL |
-| `repos` | REST `GET /users/{u}/repos` | 分页拉取（`type=owner`、`sort`、`direction`）；语言色查本地色表 |
+| `repos` | REST `GET /users/{u}/repos` | 分页拉取（`type=owner`、`sort`、`direction`）；语言色查本地色表；跳过 `disabled: true` 的仓库（GraphQL 仓库计数与个人主页都不算它们） |
 | `starredRepos` | REST `GET /users/{u}/starred` | 需 `Accept: application/vnd.github.star+json` 才拿得到 `starred_at` |
 | `followers` / `following` | REST `/users/{u}/followers`、`/users/{u}/following`（不给用户名时 `/user/...`） | 归一成 `Person` |
 | `activities` | 复用区间总计 + 按 `created_at` 排序的仓库列表 + `user` | 只给计数与「区间内新建的仓库」，`commits` / `pull_requests` / `issues` / `code_reviews` / `groups` 数组留空 |

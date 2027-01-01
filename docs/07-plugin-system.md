@@ -119,6 +119,7 @@ export async function loadAll(): Promise<Array<{ name: string; plugin: Plugin }>
 | 计数行字号 | 13px 文字 / 16px 图标 / 16px 项间距 —— 上游 480px 下的原值，片段用 `px(值, scale)` 换算回设计坐标 |
 | 不造数据 | ★ / fork 恒显示（0 也画）；issue / PR 只有拿到**精确值**才画；fork 标记只有 GitHub GraphQL 给得出 |
 | 补齐 | `enrichRepos(api, repos)`：可选能力，失败只告警并回退列表接口字段，插件不会变成告警块 |
+| 标题计数 | `repositories` 的「N repositories」取用户接口的仓库计数（`public_repo_count` → `repo_count`，拿不到才退回列表长度），与 `base` 身份区是同一个数；列表接口有扫描上限（100），GitHub REST 里 `disabled` 的仓库由适配器跳过，不再让列表条数比计数多 1 |
 
 ---
 
@@ -273,42 +274,6 @@ export interface CalendarData {
 ```
 
 ---
-
-## `people`
-
-**关系链**：粉丝 / 关注 / 互关数量，并列出具体的用户（昵称 + `@username`，互关带 `mutual` 标签）。
-
-数据源 `GET /users/{username}/followers` 与 `/following`，计数另取 `GET /users/{username}`。
-
-接口只返回 `nickname` / `username` / `is_following` / `freeze` 四个字段，**不含 avatar**，
-因此是文本列表而非头像墙 —— 后者需要对每个用户再请求一次用户接口（N+1）。
-
-### 参数
-
-| 参数 | 环境变量 | 类型 | 默认 | 说明 |
-| --- | --- | --- | --- | --- |
-| `limit` | `PLUGIN_PEOPLE_LIMIT` | number | `5` | 展示的用户数，0 表示不展示列表 |
-| `source` | `PLUGIN_PEOPLE_SOURCE` | array | `mutual,followers` | 列表来源与顺序，可选 `mutual` / `followers` / `following` |
-
-### 要点
-
-- 计数取用户接口的 `follower_count` / `follow_count`，**不用列表长度**：关系接口只拉第一页，粉丝过百时长度 ≠ 总数
-- 互关 = 关注集合 ∩ 粉丝集合，不看 `is_following`（该字段在两个列表里语义不对称）
-- 用户接口失败时回退为列表长度，不让整个插件因为缺一个 scope 就消失
-- 列表为空（`limit: 0` 或无关注关系）时渲染一行提示，高度 20
-
-### 数据结构（`PeopleData`）
-
-```typescript
-34:40:src/plugins/people/index.ts
-export interface PeopleData {
-  rows: PeopleRow[]  // { name, login, mutual }
-  followers: number
-  following: number
-  mutual: number
-  height: number
-}
-```
 
 ## `contributions`
 
