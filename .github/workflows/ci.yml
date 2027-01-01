@@ -1,0 +1,32 @@
+# 本仓库在 GitHub 侧的 CI。CNB 侧见 .cnb.yml，两边检查项保持一致：
+# docs:check（参数表与 action.yml 是否最新）、typecheck、test。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm ci --no-audit --no-fund
+
+      # 参数表与 action.yml 都由 scripts/docs.ts 从插件 inputs 生成，
+      # 改了 inputs 却忘了跑 npm run docs 时这里会失败。
+      - name: docs check
+        run: npm run docs:check
+
+      - name: typecheck
+        run: npm run typecheck
+
+      - name: test
+        run: npm test

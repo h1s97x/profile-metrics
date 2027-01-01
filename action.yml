@@ -1,0 +1,164 @@
+# 本文件由 scripts/docs.ts 生成，请勿手改。
+# 改了插件 inputs 之后运行 `npm run docs` 重新生成（CI 用 `npm run docs:check` 校验）。
+# 输入项命名对齐上游 lowlighter/metrics：token / user / filename / output_action /
+# committer_* / use_mocked_data / use_prebuilt_image / plugin_<插件>[_<参数>]。
+
+name: profile-metrics
+description: "生成 GitHub / CNB 个人主页指标卡片（纯 SVG，不依赖 Puppeteer）"
+author: h1s97x
+branding:
+  icon: activity
+  color: blue
+
+inputs:
+  token:
+    description: "读取数据用的令牌。GitHub GraphQL 必须带令牌；读私有贡献或组织数据需自备 classic PAT。"
+    required: true
+  user:
+    description: "目标用户名，缺省取仓库 owner。"
+  filename:
+    description: "输出文件名：`*` 替换成 svg，无扩展名时补 .svg。"
+  template:
+    description: "模板名（classic / terminal）。"
+    default: "classic"
+  output_action:
+    description: "生成后做什么：none 只落盘；commit 提交并推送（需先 actions/checkout）。"
+    default: "commit"
+  committer_token:
+    description: "推送用的令牌，缺省为 ${{ github.token }}。"
+    default: "${{ github.token }}"
+  committer_branch:
+    description: "提交到的分支，缺省为当前分支；与当前分支不一致时直接失败，避免误改分支。"
+  committer_message:
+    description: "提交信息。"
+    default: "Update profile metrics"
+  use_mocked_data:
+    description: "用假数据渲染，不请求 API（验证流水线用）。"
+    default: "false"
+  use_prebuilt_image:
+    description: "拉取 GHCR 预构建镜像；设为 false 时用 action 自身目录构建（fork 仓用）。"
+    default: "true"
+  config_order:
+    description: "插件顺序，逗号分隔；未列出的已启用插件保持声明顺序。"
+  platform:
+    description: "数据源：github 或 cnb。"
+    default: "github"
+  output_dir:
+    description: "多卡片模式的输出目录。"
+    default: "profile-metrics"
+  theme:
+    description: "主题模式：light 或 dark（同时给了 themes 时以 themes 为准）。"
+    default: "light"
+  themes:
+    description: "一次产出多个主题版本，逗号分隔（如 light,dark）。"
+  preset:
+    description: "配色预设：github / tokyonight / gruvbox / radical / transparent。"
+    default: "github"
+  accent:
+    description: "自定义主色（#rgb / #rrggbb），留空沿用预设强调色。"
+  width:
+    description: "画布宽度（像素），缺省 390。"
+  raw_base:
+    description: "成品目录的对外 raw 地址前缀（拼 <picture> 深色源用），缺省按平台变量推算。"
+  config:
+    description: "补充 PLUGIN_* 环境变量，每行一条 KEY=VALUE；未声明为 input 的参数走这里（如多卡片模式）。"
+  plugin_base:
+    description: "启用 base 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_base_inline_avatar:
+    description: "base.inline_avatar：头像转 base64 内联，避免跨域与外链失效；类型 boolean，默认 `true`"
+  plugin_base_sections:
+    description: "base.sections：启用的区块，逗号分隔；关闭 stats 后只展示身份信息；类型 array，默认 `avatar,stats`；可选：`avatar` / `stats`"
+  plugin_achievements:
+    description: "启用 achievements 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_achievements_limit:
+    description: "achievements.limit：展示的徽章数量，0 表示全部；类型 number，默认 `8`；≥ 0，≤ 24"
+  plugin_achievements_locked:
+    description: "achievements.locked：是否一并展示尚未达成的下一档；类型 boolean，默认 `false`"
+  plugin_activity:
+    description: "启用 activity 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_activity_limit:
+    description: "activity.limit：展示的仓库数量，0 表示全部；类型 number，默认 `5`；≥ 0，≤ 20"
+  plugin_calendar:
+    description: "启用 calendar 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_calendar_limit:
+    description: "calendar.limit：显示的周数，0 表示按可用宽度自动填满（最多一整年）；类型 number，默认 `0`；≥ 0，≤ 53"
+  plugin_calendar_metric:
+    description: "calendar.metric：热力图统计口径（GitHub 上 pr / issues / score 无按天数据，会降级为 all）；类型 string，默认 \"commits\"；可选：`commits` / `pr` / `issues` / `score` / `all`"
+  plugin_contributions:
+    description: "启用 contributions 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_contributions_year:
+    description: "contributions.year：统计年份，0 表示当前年份；类型 number，默认 `0`；≥ 0，≤ 9999"
+  plugin_contributions_items:
+    description: "contributions.items：展示的统计项，顺序即展示顺序（GitHub 上 score 无口径，会被忽略）；类型 array，默认 `commits,pull_requests,code_reviews,issues`；可选：`commits` / `pull_requests` / `code_reviews` / `issues` / `score`"
+  plugin_groups:
+    description: "启用 groups 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_groups_limit:
+    description: "groups.limit：展示的团队数量，0 表示全部；类型 number，默认 `5`；≥ 0，≤ 20"
+  plugin_habits:
+    description: "启用 habits 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_people:
+    description: "启用 people 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_people_limit:
+    description: "people.limit：展示的用户数，0 表示不展示列表；类型 number，默认 `5`；≥ 0，≤ 50"
+  plugin_people_source:
+    description: "people.source：列表来源与顺序，先出现的优先展示；类型 array，默认 `mutual,followers`；可选：`mutual` / `followers` / `following`"
+  plugin_pinned:
+    description: "启用 pinned 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_pinned_limit:
+    description: "pinned.limit：展示的置顶仓库数量，0 表示全部；类型 number，默认 `3`；≥ 0，≤ 20"
+  plugin_pinned_description:
+    description: "pinned.description：是否显示仓库描述（关闭后行高更小）；类型 boolean，默认 `true`"
+  plugin_repositories:
+    description: "启用 repositories 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_repositories_limit:
+    description: "repositories.limit：展示的仓库数量，0 表示全部；类型 number，默认 `5`；≥ 0，≤ 20"
+  plugin_repositories_sort:
+    description: "repositories.sort：排序方式；类型 string，默认 \"recent\"；可选：`recent` / `stars`"
+  plugin_score:
+    description: "启用 score 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_score_months:
+    description: "score.months：展示的月份数（最近 N 个自然月）；类型 number，默认 `12`；≥ 1，≤ 12"
+  plugin_stacks:
+    description: "启用 stacks 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_stacks_limit:
+    description: "stacks.limit：展示的技术栈数量，0 表示全部（超出的合并为 Other）；类型 number，默认 `8`；≥ 0，≤ 20"
+  plugin_stacks_include_second:
+    description: "stacks.include_second：是否按半权重计入次语言；类型 boolean，默认 `true`"
+  plugin_stars:
+    description: "启用 stars 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_stars_limit:
+    description: "stars.limit：展示的仓库数，0 表示不展示列表；类型 number，默认 `5`；≥ 0，≤ 50"
+  plugin_stars_sort:
+    description: "stars.sort：排序方式：recent 按 Star 时间倒序，stars 按 Star 数倒序；类型 string，默认 \"recent\"；可选：`recent` / `stars`"
+  plugin_steam:
+    description: "启用 steam 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+  plugin_steam_user:
+    description: "steam.user：Steam 64 位账号 ID（steamid64）；类型 string，默认 \"\""
+  plugin_steam_token:
+    description: "steam.token：Steam Web API key（https://steamcommunity.com/dev/apikey）；类型 string，默认 \"\""
+  plugin_steam_sections:
+    description: "steam.sections：启用的区块，逗号分隔；类型 array，默认 `player,most-played,recently-played`；可选：`player` / `most-played` / `recently-played`"
+  plugin_steam_games_ignored:
+    description: "steam.games_ignored：忽略的游戏 App ID，如 440,620；类型 array，默认 ``"
+  plugin_steam_games_limit:
+    description: "steam.games_limit：常玩游戏展示上限，0 表示不展示列表；类型 number，默认 `1`；≥ 0，≤ 20"
+  plugin_steam_recent_games_limit:
+    description: "steam.recent_games_limit：最近游玩展示上限，0 表示不展示列表；类型 number，默认 `1`；≥ 0，≤ 20"
+  plugin_steam_achievements_limit:
+    description: "steam.achievements_limit：每款游戏已解锁成就明细的展示上限，0 表示不展示明细；类型 number，默认 `2`；≥ 0，≤ 20"
+  plugin_steam_playtime_threshold:
+    description: "steam.playtime_threshold：时长门槛（小时），低于它的游戏不展示；类型 number，默认 `2`；≥ 0"
+  plugin_steam_locale:
+    description: "steam.locale：文案语言：en / zh-CN；类型 string，默认 \"en\"；可选：`en` / `zh-CN`"
+  plugin_streaks:
+    description: "启用 streaks 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
+
+runs:
+  using: composite
+  steps:
+    - name: profile-metrics
+      shell: bash
+      env:
+        PROFILE_METRICS_PLUGINS: "base achievements activity calendar contributions groups habits people pinned repositories score stacks stars steam streaks"
+        PROFILE_METRICS_ACTION_PATH: ${{ github.action_path }}
+      run: bash "${{ github.action_path }}/action/run.sh"
