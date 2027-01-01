@@ -16,7 +16,7 @@ Node 原生支持类型剥离，`node src/index.ts` 可直接运行；类型检�
 
 ```bash
 git clone <repo>
-cd cnb-metrics
+cd profile-metrics
 npm install
 ```
 
@@ -26,13 +26,13 @@ npm install
 
 ```bash
 # 用假数据渲染
-PLUGIN_USERNAME=someone PLUGIN_MOCK=true PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.ts
+PLUGIN_USERNAME=someone PLUGIN_MOCK=true PLUGIN_OUTPUT=./profile-metrics.svg node src/index.ts
 
 # 指定插件与参数
 PLUGIN_USERNAME=someone PLUGIN_MOCK=true \
   PLUGIN_PLUGINS=base,calendar,stacks \
   PLUGIN_STACKS_LIMIT=5 \
-  PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.ts
+  PLUGIN_OUTPUT=./profile-metrics.svg node src/index.ts
 ```
 
 涉及真实接口的改动需要访问令牌（CNB Open API 必须鉴权）：
@@ -71,7 +71,7 @@ curl -s -H "accept: application/json" -H "Authorization: Bearer $CNB_TOKEN" \
 建议顺带验证产物合法：
 
 ```bash
-python3 -c "import xml.dom.minidom as m; m.parse('cnb-metrics.svg')"
+python3 -c "import xml.dom.minidom as m; m.parse('profile-metrics.svg')"
 ```
 
 ## 测试

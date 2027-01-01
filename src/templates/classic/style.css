@@ -1,4 +1,4 @@
-/* cnb-metrics for CNB — classic 模板样式（纯 SVG，不内嵌 HTML，所有文字按文本宽度手工排布）。
+/* profile-metrics for CNB — classic 模板样式（纯 SVG，不内嵌 HTML，所有文字按文本宽度手工排布）。
    颜色值由渲染器按主题预设（github / tokyonight / gruvbox / radical / transparent）
    与深浅模式替换花括号占位符，因此这里只写语义色，不写死具体色值。
    partial 里的命名色 class（cm-fg / cm-accent / cal-l2 …）与这里的规则一一对应。 */

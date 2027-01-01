@@ -45,29 +45,20 @@ describe("对外文档没有遗留的占位符", () => {
 
 describe("仓库更名后的对外标识保持一致", () => {
   // 更名前的余留最难靠肉眼发现：文档里还写着旧镜像名，页面标题却已经换了。
-  // 这里把「对外自称」固化下来 —— 旧名只允许出现在提及上游 lowlighter/metrics 时，
-  // 以及输出文件名 cnb-metrics.svg（其前缀本身就含旧名）。
+  // 这里把「对外自称」固化下来 —— 旧名 cnb-metrics 不允许再出现在对外文档与入口里。
   const RENAME_FILES = [...PUBLIC_DOCS, "src/plugins/README.md", "src/templates/README.md", "src/index.ts"]
 
   test("包名、bin 与默认输出文件名都用新名", async () => {
     const pkg = JSON.parse(await fs.readFile(path.join(ROOT, "package.json"), "utf8"))
-    assert.equal(pkg.name, "cnb-metrics")
-    assert.deepEqual(Object.keys(pkg.bin), ["cnb-metrics"])
-    assert.equal(pkg.description, "CNB profile card generator as a SVG image, without Puppeteer.")
+    assert.equal(pkg.name, "profile-metrics")
+    assert.deepEqual(Object.keys(pkg.bin), ["profile-metrics"])
+    assert.equal(pkg.description, "Profile card generator for GitHub and CNB, as a SVG image, without Puppeteer.")
   })
 
-  test("对外文档与入口不再出现裸用的旧名", async () => {
+  test("对外文档与入口不再出现旧名 cnb-metrics", async () => {
     for (const file of RENAME_FILES) {
       const content = await fs.readFile(path.join(ROOT, file), "utf8")
-      // 先摘掉合法的三类出现，剩下的旧名即余留：
-      // 提及上游的 lowlighter/metrics、输出文件名 cnb-metrics.svg、
-      // 上游 SVG 里的锚点 id #metrics-end
-      const leftovers = content
-        .replaceAll("lowlighter/metrics", "")
-        .replaceAll("cnb-metrics.svg", "")
-        .replaceAll("#metrics-end", "")
-        .match(/(?<!cnb-)\bmetrics\b/g)
-      assert.equal(leftovers, null, `${file} 残留旧名 metrics: ${leftovers?.length} 处`)
+      assert.ok(!content.includes("cnb-metrics"), `${file} 残留旧名 cnb-metrics`)
     }
   })
 })

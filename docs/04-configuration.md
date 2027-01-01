@@ -39,8 +39,8 @@ settings:
 | `plugins` | `PLUGIN_PLUGINS` | array | `["base"]` | 逗号分隔，顺序即渲染顺序；单卡片模式用 |
 | `cards` | `PLUGIN_CARDS` | array | `[]` | 多卡片模式的卡片名，顺序即拼图顺序；为空表示单卡片模式 |
 | `card_<名>_plugins` | `PLUGIN_CARD_<名>_PLUGINS` | array | `[]` | 该卡片的插件列表 |
-| `output` | `PLUGIN_OUTPUT` | string | `cnb-metrics.svg` | 单卡片模式的输出文件，相对工作区 |
-| `output_dir` | `PLUGIN_OUTPUT_DIR` | string | `cnb-metrics` | 多卡片模式的输出目录 |
+| `output` | `PLUGIN_OUTPUT` | string | `profile-metrics.svg` | 单卡片模式的输出文件，相对工作区 |
+| `output_dir` | `PLUGIN_OUTPUT_DIR` | string | `profile-metrics` | 多卡片模式的输出目录 |
 | `align_height` | `PLUGIN_ALIGN_HEIGHT` | boolean | `true` | 同批卡片统一高度（取最大值，短的补白） |
 | `theme` | `PLUGIN_THEME` | string | `light` | `light` / `dark`；不写 `themes` 时只出这一版 |
 | `themes` | `PLUGIN_THEMES` | array | `[theme]` | 要产出的主题列表（`light,dark`）：多于一项时每张卡各出一版，文件名加 `-<主题>` 后缀，embed 用 `<picture>` 自动切深色；非法值抛错 |
@@ -142,7 +142,7 @@ const normalize = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9
   // 拼写错误提示：插件命名空间下出现未声明的参数
   const unexpected = Object.keys(env).filter(key => key.startsWith(prefix) && !seen.has(key))
   if (unexpected.length) {
-    console.warn(`[cnb-metrics] 插件 ${plugin.name} 收到未声明的参数，已忽略: ${unexpected.join(", ")}`)
+    console.warn(`[profile-metrics] 插件 ${plugin.name} 收到未声明的参数，已忽略: ${unexpected.join(", ")}`)
 ```
 
 ### `coerce(raw, spec, key)`
@@ -167,8 +167,8 @@ const normalize = (text: string): string => text.toUpperCase().replace(/[^A-Z0-9
 该插件的 warning，并打印该插件支持的全部参数：
 
 ```
-[cnb-metrics] 插件 calendar 失败: calendar.metric 取值无效: "bogus"（可选: commits, pr, issues, score, all）
-[cnb-metrics] calendar 参数: PLUGIN_CALENDAR_LIMIT (number, 默认: 0); PLUGIN_CALENDAR_METRIC (string, 默认: "commits")
+[profile-metrics] 插件 calendar 失败: calendar.metric 取值无效: "bogus"（可选: commits, pr, issues, score, all）
+[profile-metrics] calendar 参数: PLUGIN_CALENDAR_LIMIT (number, 默认: 0); PLUGIN_CALENDAR_METRIC (string, 默认: "commits")
 ```
 
 ### `cardEnv(cardName, env = process.env)`

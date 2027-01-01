@@ -3,27 +3,27 @@ import { describe, test } from "node:test"
 
 import { PLACEHOLDER_SVG, buildEmbed } from "../src/embed.ts"
 
-const cards = (...names: string[]) => names.map(name => ({ name, src: `cnb-metrics/${name}.svg` }))
+const cards = (...names: string[]) => names.map(name => ({ name, src: `profile-metrics/${name}.svg` }))
 
 describe("buildEmbed", () => {
   test("两张卡左右并排", () => {
     const embed = buildEmbed(cards("general", "repos"), { width: 390 })
     assert.equal(embed, [
-      '[<img align="left" width="390" src="cnb-metrics/general.svg">](#)',
-      '[<img align="right" width="390" src="cnb-metrics/repos.svg">](#)',
+      '[<img align="left" width="390" src="profile-metrics/general.svg">](#)',
+      '[<img align="right" width="390" src="profile-metrics/repos.svg">](#)',
     ].join("\n"))
   })
 
   test("多行之间插入占位图；只有一行时不需要", () => {
     const twoRows = buildEmbed(cards("a", "b", "c", "d"), {
       width: 390,
-      placeholder: "cnb-metrics/placeholder.svg",
+      placeholder: "profile-metrics/placeholder.svg",
     })
     // align=left/right 是浮动布局，行间不清浮动下一行会被挤上来
-    assert.equal(twoRows.split('src="cnb-metrics/placeholder.svg"').length - 1, 1)
+    assert.equal(twoRows.split('src="profile-metrics/placeholder.svg"').length - 1, 1)
     assert.ok(!twoRows.includes("placeholder") || twoRows.includes('width="100%" height="1"'))
 
-    const oneRow = buildEmbed(cards("a", "b"), { width: 390, placeholder: "cnb-metrics/placeholder.svg" })
+    const oneRow = buildEmbed(cards("a", "b"), { width: 390, placeholder: "profile-metrics/placeholder.svg" })
     assert.ok(!oneRow.includes("placeholder"))
   })
 
@@ -37,7 +37,7 @@ describe("buildEmbed", () => {
 
   test("单张卡不加 align", () => {
     const embed = buildEmbed(cards("only"), { width: 390 })
-    assert.equal(embed, '[<img width="390" src="cnb-metrics/only.svg">](#)')
+    assert.equal(embed, '[<img width="390" src="profile-metrics/only.svg">](#)')
   })
 
   test("给了深色源时每张卡包进 <picture>，浅色作 <img>、深色作 source", () => {
@@ -45,12 +45,12 @@ describe("buildEmbed", () => {
     const embed = buildEmbed(themed, { width: 390 })
     assert.equal(embed, [
       "<picture>",
-      '  <source media="(prefers-color-scheme: dark)" srcset="cnb-metrics/general-dark.svg">',
-      '  <img align="left" width="390" src="cnb-metrics/general.svg">',
+      '  <source media="(prefers-color-scheme: dark)" srcset="profile-metrics/general-dark.svg">',
+      '  <img align="left" width="390" src="profile-metrics/general.svg">',
       "</picture>",
       "<picture>",
-      '  <source media="(prefers-color-scheme: dark)" srcset="cnb-metrics/repos-dark.svg">',
-      '  <img align="right" width="390" src="cnb-metrics/repos.svg">',
+      '  <source media="(prefers-color-scheme: dark)" srcset="profile-metrics/repos-dark.svg">',
+      '  <img align="right" width="390" src="profile-metrics/repos.svg">',
       "</picture>",
     ].join("\n"))
   })

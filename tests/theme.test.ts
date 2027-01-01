@@ -86,7 +86,7 @@ describe("renderSvg 主题与预设", () => {
   test("默认 github/light：样式占位符全部替换，根节点带主题 class", async () => {
     const { svg } = await renderSvg({ sections: [section("<g/>", 100)] })
     assert.ok(!svg.includes("{{"), "style.css 的 {{token}} 没替换干净")
-    assert.match(svg, /class="cnb-metrics theme-light preset-github"/)
+    assert.match(svg, /class="profile-metrics theme-light preset-github"/)
     assert.match(svg, /\.cm-accent \{ fill: #0969da; \}/)
     assert.ok(svg.includes('fill="#ffffff"'))
   })
@@ -94,7 +94,7 @@ describe("renderSvg 主题与预设", () => {
   test("preset 与 custom accent 生效", async () => {
     const tokyo = (await renderSvg({ sections: [section("x", 40)], preset: "tokyonight", theme: "dark" })).svg
     assert.match(tokyo, /preset-tokyonight/)
-    assert.match(tokyo, /class="cnb-metrics theme-dark preset-tokyonight"/)
+    assert.match(tokyo, /class="profile-metrics theme-dark preset-tokyonight"/)
     assert.ok(tokyo.includes('fill="#1a1b26"'))
     assert.match(tokyo, /\.cm-accent \{ fill: #7aa2f7; \}/)
 

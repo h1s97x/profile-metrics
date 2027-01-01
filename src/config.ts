@@ -132,7 +132,7 @@ export function loadConfig(): Config {
     || process.env.CNB_REPO_SLUG?.split("/")[0]
     || ""
   const theme = string("PLUGIN_THEME", "light")!
-  const outputDir = string("PLUGIN_OUTPUT_DIR", "cnb-metrics")!
+  const outputDir = string("PLUGIN_OUTPUT_DIR", "profile-metrics")!
 
   return {
     username,
@@ -143,7 +143,7 @@ export function loadConfig(): Config {
     template: string("PLUGIN_TEMPLATE", "classic")!,
     plugins: array("PLUGIN_PLUGINS", ["base"]),
     cards: loadCards(),
-    output: string("PLUGIN_OUTPUT", "cnb-metrics.svg")!,
+    output: string("PLUGIN_OUTPUT", "profile-metrics.svg")!,
     // 多卡片模式写入该目录，每张卡一个 <卡片名>.svg
     outputDir,
     // 并排的卡片高度不齐会让拼图参差，默认取最大值补白

@@ -1,7 +1,7 @@
-<!doctype html><meta charset="utf-8"><title>cnb-metrics · steam 插件预览</title><style>body{margin:0;padding:32px;background:#24292f;font:13px -apple-system,"Segoe UI","PingFang SC",sans-serif;color:#e6edf3}h1{font-size:15px;font-weight:600;margin:0 0 4px}p{margin:0 0 24px;color:#8b949e;font-size:12px}.grid{display:grid;grid-template-columns:repeat(2,390px);gap:20px 28px;align-items:start}figure{margin:0}.stage{border-radius:10px;line-height:0}figcaption{margin-top:8px;font-size:12px;color:#8b949e}</style><h1>cnb-metrics · steam 插件预览（mock 数据）</h1><p>玩家信息行 + 每款游戏一块（图标 / 类型 / 时长 / 最近游玩 / 成就明细）。左列英文、右列中文；上行 dark、下行 light。</p><div class="grid"><figure><div class="stage" style="background:#0d1117"><svg xmlns="http://www.w3.org/2000/svg" width="390" height="374" viewBox="0 0 390 374" role="img" aria-label="cnb-metrics for ">
-  <style><![CDATA[/* cnb-metrics for CNB — classic template */
+<!doctype html><meta charset="utf-8"><title>profile-metrics · steam 插件预览</title><style>body{margin:0;padding:32px;background:#24292f;font:13px -apple-system,"Segoe UI","PingFang SC",sans-serif;color:#e6edf3}h1{font-size:15px;font-weight:600;margin:0 0 4px}p{margin:0 0 24px;color:#8b949e;font-size:12px}.grid{display:grid;grid-template-columns:repeat(2,390px);gap:20px 28px;align-items:start}figure{margin:0}.stage{border-radius:10px;line-height:0}figcaption{margin-top:8px;font-size:12px;color:#8b949e}</style><h1>profile-metrics · steam 插件预览（mock 数据）</h1><p>玩家信息行 + 每款游戏一块（图标 / 类型 / 时长 / 最近游玩 / 成就明细）。左列英文、右列中文；上行 dark、下行 light。</p><div class="grid"><figure><div class="stage" style="background:#0d1117"><svg xmlns="http://www.w3.org/2000/svg" width="390" height="374" viewBox="0 0 390 374" role="img" aria-label="profile-metrics for ">
+  <style><![CDATA[/* profile-metrics for CNB — classic template */
 
-.cnb-metrics {
+.profile-metrics {
   --bg: #ffffff;
   --fg: #1f2328;
   --muted: #656d76;
@@ -34,7 +34,7 @@
   background-image: linear-gradient(180deg, rgba(9, 105, 218, 0.1), rgba(9, 105, 218, 0) 150px);
 }
 
-.cnb-metrics.theme-dark {
+.profile-metrics.theme-dark {
   --bg: #0d1117;
   --fg: #e6edf3;
   --muted: #8b949e;
@@ -51,16 +51,16 @@
   --cal-4: #39d353;
 }
 
-.cnb-metrics > section {
+.profile-metrics > section {
   box-sizing: border-box;
   background: var(--bg);
   overflow: hidden;
 }
 
 /* 区块间距由渲染器注入，与高度计算用的是同一个值 */
-.cnb-metrics > section + section {
+.profile-metrics > section + section {
   position: relative;
-  margin-top: var(--cnb-metrics-gap, 12px);
+  margin-top: var(--profile-metrics-gap, 12px);
 }
 
 /*
@@ -69,12 +69,12 @@
  * 任何额外的盒子尺寸都会挤压内容（表现为文字被裁），这里用绝对定位的伪元素绕开高度契约。
  * 两端渐隐，避免一条硬线横贯整张卡片显得割裂。
  */
-.cnb-metrics > section + section::before {
+.profile-metrics > section + section::before {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(var(--cnb-metrics-gap, 12px) / -2);
+  top: calc(var(--profile-metrics-gap, 12px) / -2);
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--accent) 18%, var(--accent) 82%, transparent);
   opacity: 0.45;
@@ -1200,7 +1200,7 @@
 /* ---- footer ----
    高度由渲染器固定预留 24px，因此这里不能加 margin / padding，
    否则内容会被 foreignObject 裁掉。 */
-.cnb-metrics footer {
+.profile-metrics footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1217,7 +1217,7 @@
   
   <rect width="100%" height="100%" fill="#0d1117" rx="10" />
   <foreignObject x="0" y="0" width="100%" height="100%">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="cnb-metrics theme-dark" style="padding:16px;--cnb-metrics-gap:12px">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="profile-metrics theme-dark" style="padding:16px;--profile-metrics-gap:12px">
       
       
 
@@ -1360,14 +1360,14 @@ Last played on 24 Sept 2026</div>
 <svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <circle cx="12" cy="12" r="10" />
   <polyline points="12 6 12 12 16 14" /></svg>
-Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
+Last updated 2026-09-25 13:39:07 UTC · profile-metrics for CNB</footer>
       
     </div>
   </foreignObject>
-</svg></div><figcaption>English · dark</figcaption></figure><figure><div class="stage" style="background:#0d1117"><svg xmlns="http://www.w3.org/2000/svg" width="390" height="374" viewBox="0 0 390 374" role="img" aria-label="cnb-metrics for ">
-  <style><![CDATA[/* cnb-metrics for CNB — classic template */
+</svg></div><figcaption>English · dark</figcaption></figure><figure><div class="stage" style="background:#0d1117"><svg xmlns="http://www.w3.org/2000/svg" width="390" height="374" viewBox="0 0 390 374" role="img" aria-label="profile-metrics for ">
+  <style><![CDATA[/* profile-metrics for CNB — classic template */
 
-.cnb-metrics {
+.profile-metrics {
   --bg: #ffffff;
   --fg: #1f2328;
   --muted: #656d76;
@@ -1400,7 +1400,7 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
   background-image: linear-gradient(180deg, rgba(9, 105, 218, 0.1), rgba(9, 105, 218, 0) 150px);
 }
 
-.cnb-metrics.theme-dark {
+.profile-metrics.theme-dark {
   --bg: #0d1117;
   --fg: #e6edf3;
   --muted: #8b949e;
@@ -1417,16 +1417,16 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
   --cal-4: #39d353;
 }
 
-.cnb-metrics > section {
+.profile-metrics > section {
   box-sizing: border-box;
   background: var(--bg);
   overflow: hidden;
 }
 
 /* 区块间距由渲染器注入，与高度计算用的是同一个值 */
-.cnb-metrics > section + section {
+.profile-metrics > section + section {
   position: relative;
-  margin-top: var(--cnb-metrics-gap, 12px);
+  margin-top: var(--profile-metrics-gap, 12px);
 }
 
 /*
@@ -1435,12 +1435,12 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
  * 任何额外的盒子尺寸都会挤压内容（表现为文字被裁），这里用绝对定位的伪元素绕开高度契约。
  * 两端渐隐，避免一条硬线横贯整张卡片显得割裂。
  */
-.cnb-metrics > section + section::before {
+.profile-metrics > section + section::before {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(var(--cnb-metrics-gap, 12px) / -2);
+  top: calc(var(--profile-metrics-gap, 12px) / -2);
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--accent) 18%, var(--accent) 82%, transparent);
   opacity: 0.45;
@@ -2566,7 +2566,7 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
 /* ---- footer ----
    高度由渲染器固定预留 24px，因此这里不能加 margin / padding，
    否则内容会被 foreignObject 裁掉。 */
-.cnb-metrics footer {
+.profile-metrics footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -2583,7 +2583,7 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
   
   <rect width="100%" height="100%" fill="#0d1117" rx="10" />
   <foreignObject x="0" y="0" width="100%" height="100%">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="cnb-metrics theme-dark" style="padding:16px;--cnb-metrics-gap:12px">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="profile-metrics theme-dark" style="padding:16px;--profile-metrics-gap:12px">
       
       
 
@@ -2726,14 +2726,14 @@ Action, Free to Play</div>
 <svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <circle cx="12" cy="12" r="10" />
   <polyline points="12 6 12 12 16 14" /></svg>
-Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
+Last updated 2026-09-25 13:39:07 UTC · profile-metrics for CNB</footer>
       
     </div>
   </foreignObject>
-</svg></div><figcaption>中文 · dark</figcaption></figure><figure><div class="stage" style="background:#ffffff"><svg xmlns="http://www.w3.org/2000/svg" width="390" height="374" viewBox="0 0 390 374" role="img" aria-label="cnb-metrics for ">
-  <style><![CDATA[/* cnb-metrics for CNB — classic template */
+</svg></div><figcaption>中文 · dark</figcaption></figure><figure><div class="stage" style="background:#ffffff"><svg xmlns="http://www.w3.org/2000/svg" width="390" height="374" viewBox="0 0 390 374" role="img" aria-label="profile-metrics for ">
+  <style><![CDATA[/* profile-metrics for CNB — classic template */
 
-.cnb-metrics {
+.profile-metrics {
   --bg: #ffffff;
   --fg: #1f2328;
   --muted: #656d76;
@@ -2766,7 +2766,7 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
   background-image: linear-gradient(180deg, rgba(9, 105, 218, 0.1), rgba(9, 105, 218, 0) 150px);
 }
 
-.cnb-metrics.theme-dark {
+.profile-metrics.theme-dark {
   --bg: #0d1117;
   --fg: #e6edf3;
   --muted: #8b949e;
@@ -2783,16 +2783,16 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
   --cal-4: #39d353;
 }
 
-.cnb-metrics > section {
+.profile-metrics > section {
   box-sizing: border-box;
   background: var(--bg);
   overflow: hidden;
 }
 
 /* 区块间距由渲染器注入，与高度计算用的是同一个值 */
-.cnb-metrics > section + section {
+.profile-metrics > section + section {
   position: relative;
-  margin-top: var(--cnb-metrics-gap, 12px);
+  margin-top: var(--profile-metrics-gap, 12px);
 }
 
 /*
@@ -2801,12 +2801,12 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
  * 任何额外的盒子尺寸都会挤压内容（表现为文字被裁），这里用绝对定位的伪元素绕开高度契约。
  * 两端渐隐，避免一条硬线横贯整张卡片显得割裂。
  */
-.cnb-metrics > section + section::before {
+.profile-metrics > section + section::before {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(var(--cnb-metrics-gap, 12px) / -2);
+  top: calc(var(--profile-metrics-gap, 12px) / -2);
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--accent) 18%, var(--accent) 82%, transparent);
   opacity: 0.45;
@@ -3932,7 +3932,7 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
 /* ---- footer ----
    高度由渲染器固定预留 24px，因此这里不能加 margin / padding，
    否则内容会被 foreignObject 裁掉。 */
-.cnb-metrics footer {
+.profile-metrics footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -3949,7 +3949,7 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
   
   <rect width="100%" height="100%" fill="#ffffff" rx="10" />
   <foreignObject x="0" y="0" width="100%" height="100%">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="cnb-metrics theme-light" style="padding:16px;--cnb-metrics-gap:12px">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="profile-metrics theme-light" style="padding:16px;--profile-metrics-gap:12px">
       
       
 
@@ -4092,14 +4092,14 @@ Last played on 24 Sept 2026</div>
 <svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <circle cx="12" cy="12" r="10" />
   <polyline points="12 6 12 12 16 14" /></svg>
-Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
+Last updated 2026-09-25 13:39:07 UTC · profile-metrics for CNB</footer>
       
     </div>
   </foreignObject>
-</svg></div><figcaption>English · light</figcaption></figure><figure><div class="stage" style="background:#ffffff"><svg xmlns="http://www.w3.org/2000/svg" width="390" height="374" viewBox="0 0 390 374" role="img" aria-label="cnb-metrics for ">
-  <style><![CDATA[/* cnb-metrics for CNB — classic template */
+</svg></div><figcaption>English · light</figcaption></figure><figure><div class="stage" style="background:#ffffff"><svg xmlns="http://www.w3.org/2000/svg" width="390" height="374" viewBox="0 0 390 374" role="img" aria-label="profile-metrics for ">
+  <style><![CDATA[/* profile-metrics for CNB — classic template */
 
-.cnb-metrics {
+.profile-metrics {
   --bg: #ffffff;
   --fg: #1f2328;
   --muted: #656d76;
@@ -4132,7 +4132,7 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
   background-image: linear-gradient(180deg, rgba(9, 105, 218, 0.1), rgba(9, 105, 218, 0) 150px);
 }
 
-.cnb-metrics.theme-dark {
+.profile-metrics.theme-dark {
   --bg: #0d1117;
   --fg: #e6edf3;
   --muted: #8b949e;
@@ -4149,16 +4149,16 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
   --cal-4: #39d353;
 }
 
-.cnb-metrics > section {
+.profile-metrics > section {
   box-sizing: border-box;
   background: var(--bg);
   overflow: hidden;
 }
 
 /* 区块间距由渲染器注入，与高度计算用的是同一个值 */
-.cnb-metrics > section + section {
+.profile-metrics > section + section {
   position: relative;
-  margin-top: var(--cnb-metrics-gap, 12px);
+  margin-top: var(--profile-metrics-gap, 12px);
 }
 
 /*
@@ -4167,12 +4167,12 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
  * 任何额外的盒子尺寸都会挤压内容（表现为文字被裁），这里用绝对定位的伪元素绕开高度契约。
  * 两端渐隐，避免一条硬线横贯整张卡片显得割裂。
  */
-.cnb-metrics > section + section::before {
+.profile-metrics > section + section::before {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(var(--cnb-metrics-gap, 12px) / -2);
+  top: calc(var(--profile-metrics-gap, 12px) / -2);
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--accent) 18%, var(--accent) 82%, transparent);
   opacity: 0.45;
@@ -5298,7 +5298,7 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
 /* ---- footer ----
    高度由渲染器固定预留 24px，因此这里不能加 margin / padding，
    否则内容会被 foreignObject 裁掉。 */
-.cnb-metrics footer {
+.profile-metrics footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -5315,7 +5315,7 @@ Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
   
   <rect width="100%" height="100%" fill="#ffffff" rx="10" />
   <foreignObject x="0" y="0" width="100%" height="100%">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="cnb-metrics theme-light" style="padding:16px;--cnb-metrics-gap:12px">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="profile-metrics theme-light" style="padding:16px;--profile-metrics-gap:12px">
       
       
 
@@ -5458,7 +5458,7 @@ Action, Free to Play</div>
 <svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <circle cx="12" cy="12" r="10" />
   <polyline points="12 6 12 12 16 14" /></svg>
-Last updated 2026-09-25 13:39:07 UTC · cnb-metrics for CNB</footer>
+Last updated 2026-09-25 13:39:07 UTC · profile-metrics for CNB</footer>
       
     </div>
   </foreignObject>

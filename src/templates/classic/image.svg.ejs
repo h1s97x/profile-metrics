@@ -16,7 +16,7 @@
   // 最后一块之后回到它的底部：页脚紧贴最后一块，不额外留 gap（与 canvasHeight 一致）
   const footerY = placed.length ? cursor - gap : 0
 -%>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>" role="img" aria-label="cnb-metrics for <%= username %>" class="cnb-metrics theme-<%= theme %> preset-<%= palette.preset %>">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>" role="img" aria-label="profile-metrics for <%= username %>" class="profile-metrics theme-<%= theme %> preset-<%= palette.preset %>">
   <style><![CDATA[<%- style %>]]></style>
   <defs>
     <clipPath id="cm-card"><rect x="0" y="0" width="<%= width %>" height="<%= height %>" rx="10" /></clipPath>

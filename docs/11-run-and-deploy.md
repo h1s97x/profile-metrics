@@ -7,7 +7,7 @@
 
 ```bash
 git clone <repo>
-cd cnb-metrics
+cd profile-metrics
 npm install
 ```
 
@@ -19,12 +19,12 @@ npm install
 
 ```bash
 # 无令牌调试（mock 数据）
-PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.ts
+PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true PLUGIN_OUTPUT=./profile-metrics.svg node src/index.ts
 
 # 指定插件与参数
 PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true \
   PLUGIN_PLUGINS=base,calendar PLUGIN_CALENDAR_LIMIT=26 \
-  PLUGIN_OUTPUT=./cnb-metrics.svg node src/index.ts
+  PLUGIN_OUTPUT=./profile-metrics.svg node src/index.ts
 
 # 真实数据（需要访问令牌）
 CNB_TOKEN=<your-token> PLUGIN_USERNAME=h1s97x node src/index.ts
@@ -37,21 +37,21 @@ PLUGIN_USERNAME=h1s97x PLUGIN_MOCK=true PLUGIN_THEME=dark \
   PLUGIN_CARDS=general,repos \
   PLUGIN_CARD_GENERAL_PLUGINS=base,calendar \
   PLUGIN_CARD_REPOS_PLUGINS=repositories,stacks \
-  PLUGIN_OUTPUT_DIR=./cnb-metrics node src/index.ts
+  PLUGIN_OUTPUT_DIR=./profile-metrics node src/index.ts
 ```
 
 产物合法性可顺带验证：
 
 ```bash
-python3 -c "import xml.dom.minidom as m; m.parse('cnb-metrics.svg')"
+python3 -c "import xml.dom.minidom as m; m.parse('profile-metrics.svg')"
 ```
 
 ## Docker 运行
 
 ```bash
-docker build -t cnb-metrics .
+docker build -t profile-metrics .
 docker run --rm -e PLUGIN_USERNAME=h1s97x -e PLUGIN_MOCK=true \
-  -v $(pwd):/workspace -w /workspace cnb-metrics
+  -v $(pwd):/workspace -w /workspace profile-metrics
 ```
 
 镜像要点：
@@ -79,10 +79,10 @@ ENTRYPOINT ["node", "/app/src/index.ts"]
 ```yaml
 main:
   "crontab: 0 0 * * *":
-    - name: generate cnb-metrics
+    - name: generate profile-metrics
       stages:
-        - name: cnb-metrics
-          image: docker.cnb.cool/<group>/cnb-metrics:latest
+        - name: profile-metrics
+          image: docker.cnb.cool/<group>/profile-metrics:latest
           settings:
             username: h1s97x
             template: classic
@@ -98,8 +98,8 @@ main:
           script: |
             git config user.name cnb
             git config user.email cnb@cnb.cool
-            git add cnb-metrics
-            git diff --quiet --cached || git commit -m "chore: update cnb-metrics"
+            git add profile-metrics
+            git diff --quiet --cached || git commit -m "chore: update profile-metrics"
             git push
 ```
 
@@ -111,16 +111,16 @@ main:
 - **无需配置令牌**：流水线内置的 `CNB_TOKEN` 自动生效
 - 不配 `cards` 就是单卡片模式（`plugins` + `output`），产物与旧版一致
 
-多卡片模式的产物在 `output_dir`（默认 `cnb-metrics/`）：每张卡一个 SVG，外加
+多卡片模式的产物在 `output_dir`（默认 `profile-metrics/`）：每张卡一个 SVG，外加
 `placeholder.svg`（行间占位图）与 `embed.md`（拼图片段）。把 `embed.md` 整段粘进 README：
 
 ```html
-[<img align="left" width="390" src="cnb-metrics/general.svg">](#)
-[<img align="right" width="390" src="cnb-metrics/repos.svg">](#)
+[<img align="left" width="390" src="profile-metrics/general.svg">](#)
+[<img align="right" width="390" src="profile-metrics/repos.svg">](#)
 
-[<img width="100%" height="1" src="cnb-metrics/placeholder.svg">](#)
+[<img width="100%" height="1" src="profile-metrics/placeholder.svg">](#)
 
-[<img align="left" width="390" src="cnb-metrics/social.svg">](#)
+[<img align="left" width="390" src="profile-metrics/social.svg">](#)
 ```
 
 配置了 `themes: light, dark` 时每张卡产出 `-light.svg` / `-dark.svg` 两份，
@@ -129,15 +129,15 @@ main:
 
 ```html
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://cnb.cool/<owner>/<repo>/-/git/raw/main/cnb-metrics/general-dark.svg">
-  <img align="left" width="390" src="cnb-metrics/general-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://cnb.cool/<owner>/<repo>/-/git/raw/main/profile-metrics/general-dark.svg">
+  <img align="left" width="390" src="profile-metrics/general-light.svg">
 </picture>
 ```
 
 单卡片模式则直接引用：
 
 ```markdown
-![cnb-metrics](./cnb-metrics.svg)
+![profile-metrics](./profile-metrics.svg)
 ```
 
 ## 参数速查
@@ -152,8 +152,8 @@ main:
 | `plugins` | 数组 | `base` | 插件列表，逗号分隔（单卡片模式） |
 | `cards` | 数组 | — | 多卡片模式的卡片名列表，顺序即拼图顺序 |
 | `card_<名>_plugins` | 数组 | — | 该卡片的插件列表 |
-| `output` | string | `cnb-metrics.svg` | 输出文件（相对工作区，单卡片模式） |
-| `output_dir` | string | `cnb-metrics` | 多卡片模式的输出目录 |
+| `output` | string | `profile-metrics.svg` | 输出文件（相对工作区，单卡片模式） |
+| `output_dir` | string | `profile-metrics` | 多卡片模式的输出目录 |
 | `align_height` | bool | `true` | 同批卡片统一高度（取最大值，短的补白） |
 | `theme` | string | `light` | `light` / `dark`（不写 `themes` 时只出这一版） |
 | `themes` | 数组 | `[theme]` | 要产出的主题列表（`light,dark`），多于一项时文件名加 `-<主题>` 后缀、embed 用 `<picture>` |
@@ -183,8 +183,8 @@ main:
 | `svg_height` | 画布高度（等高对齐时为公共高度） |
 
 ```yaml
-- name: cnb-metrics
-  image: docker.cnb.cool/<group>/cnb-metrics:latest
+- name: profile-metrics
+  image: docker.cnb.cool/<group>/profile-metrics:latest
   settings:
     username: h1s97x
   exports:
@@ -215,7 +215,7 @@ main:
 ### 匿名调用返回 401
 
 ```
-[cnb-metrics] 未检测到 CNB_TOKEN，调用 Open API 将返回 401
+[profile-metrics] 未检测到 CNB_TOKEN，调用 Open API 将返回 401
 ```
 
 CNB Open API 必须鉴权。流水线内会自动使用内置 `CNB_TOKEN`；

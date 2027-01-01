@@ -8,7 +8,7 @@ import { cleanEnv, parseSetOutput, runCli } from "./helpers.ts"
 
 /** 每次跑在独立临时目录，产物不落进仓库 */
 function tempDir(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cnb-metrics-cli-"))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "profile-metrics-cli-"))
   after(() => fs.rmSync(dir, { recursive: true, force: true }))
   return dir
 }
@@ -17,7 +17,7 @@ const svgHeight = (svg: string): number => Number(/<svg[^>]*\bheight="(\d+)"/.ex
 
 describe("CLI：成功路径", () => {
   test("mock 模式渲染全部插件，输出变量与产物一致", () => {
-    const output = path.join(tempDir(), "cnb-metrics.svg")
+    const output = path.join(tempDir(), "profile-metrics.svg")
     const { code, stdout } = runCli({
       env: cleanEnv({
         PLUGIN_USERNAME: "someone",
@@ -45,7 +45,7 @@ describe("CLI：成功路径", () => {
       svg_paths: output,
       svg_width: "390",
       svg_height: String(svgHeight(svg)),
-      svg_path_cnb_metrics: output,
+      svg_path_profile_metrics: output,
     })
     assert.ok(Number(outputs.svg_height) > 0)
   })
@@ -71,7 +71,7 @@ describe("CLI：成功路径", () => {
   })
 
   test("输出目录不存在时自动创建", () => {
-    const output = path.join(tempDir(), "nested", "deep", "cnb-metrics.svg")
+    const output = path.join(tempDir(), "nested", "deep", "profile-metrics.svg")
     const { code } = runCli({
       env: cleanEnv({ PLUGIN_USERNAME: "someone", PLUGIN_MOCK: "true", PLUGIN_OUTPUT: output }),
     })
@@ -248,8 +248,8 @@ describe("CLI：深浅双版与主题", () => {
     }
     const light = fs.readFileSync(path.join(dir, "general-light.svg"), "utf8")
     const dark = fs.readFileSync(path.join(dir, "general-dark.svg"), "utf8")
-    assert.match(light, /class="cnb-metrics theme-light preset-github"/)
-    assert.match(dark, /class="cnb-metrics theme-dark preset-github"/)
+    assert.match(light, /class="profile-metrics theme-light preset-github"/)
+    assert.match(dark, /class="profile-metrics theme-dark preset-github"/)
     assert.ok(light.includes('fill="#ffffff"'))
     assert.ok(dark.includes('fill="#0d1117"'))
     // 同一张卡的深浅两版高度一致，<picture> 切换时不会跳动

@@ -2,12 +2,12 @@
 
 ## 它是什么
 
-`cnb-metrics` 是一个 **CNB 流水线插件**：读取某个 CNB 用户的公开数据，
-渲染成一张 SVG 卡片（默认 `cnb-metrics.svg`），供用户在个人资料仓库
+`profile-metrics` 是一个 **CNB 流水线插件**：读取某个 CNB 用户的公开数据，
+渲染成一张 SVG 卡片（默认 `profile-metrics.svg`），供用户在个人资料仓库
 （`<username>/<username>`）的 README 中引用。
 
 ```markdown
-![cnb-metrics](./cnb-metrics.svg)
+![profile-metrics](./profile-metrics.svg)
 ```
 
 典型用法是配置一条定时任务（`crontab: 0 0 * * *`），每天重新生成并提交。
@@ -32,7 +32,7 @@
 ## 仓库结构
 
 ```
-cnb-metrics/
+profile-metrics/
 ├── src/
 │   ├── index.ts           主流程入口（bin）
 │   ├── types.ts           跨模块共享类型（纯类型，无运行时代码）

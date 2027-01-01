@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="390" height="2393" viewBox="0 0 390 2393" role="img" aria-label="cnb-metrics for h1s97x">
-  <style><![CDATA[/* cnb-metrics for CNB — classic template */
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="2393" viewBox="0 0 390 2393" role="img" aria-label="profile-metrics for h1s97x">
+  <style><![CDATA[/* profile-metrics for CNB — classic template */
 
-.cnb-metrics {
+.profile-metrics {
   --bg: #ffffff;
   --fg: #1f2328;
   --muted: #656d76;
@@ -34,7 +34,7 @@
   background-image: linear-gradient(180deg, rgba(9, 105, 218, 0.1), rgba(9, 105, 218, 0) 150px);
 }
 
-.cnb-metrics.theme-dark {
+.profile-metrics.theme-dark {
   --bg: #0d1117;
   --fg: #e6edf3;
   --muted: #8b949e;
@@ -51,16 +51,16 @@
   --cal-4: #39d353;
 }
 
-.cnb-metrics > section {
+.profile-metrics > section {
   box-sizing: border-box;
   background: var(--bg);
   overflow: hidden;
 }
 
 /* 区块间距由渲染器注入，与高度计算用的是同一个值 */
-.cnb-metrics > section + section {
+.profile-metrics > section + section {
   position: relative;
-  margin-top: var(--cnb-metrics-gap, 12px);
+  margin-top: var(--profile-metrics-gap, 12px);
 }
 
 /*
@@ -69,12 +69,12 @@
  * 任何额外的盒子尺寸都会挤压内容（表现为文字被裁），这里用绝对定位的伪元素绕开高度契约。
  * 两端渐隐，避免一条硬线横贯整张卡片显得割裂。
  */
-.cnb-metrics > section + section::before {
+.profile-metrics > section + section::before {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(var(--cnb-metrics-gap, 12px) / -2);
+  top: calc(var(--profile-metrics-gap, 12px) / -2);
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--accent) 18%, var(--accent) 82%, transparent);
   opacity: 0.45;
@@ -1210,7 +1210,7 @@
 /* ---- footer ----
    高度由渲染器固定预留 24px，因此这里不能加 margin / padding，
    否则内容会被 foreignObject 裁掉。 */
-.cnb-metrics footer {
+.profile-metrics footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1227,7 +1227,7 @@
   
   <rect width="100%" height="100%" fill="#0d1117" rx="10" />
   <foreignObject x="0" y="0" width="100%" height="100%">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="cnb-metrics theme-dark" style="padding:16px;--cnb-metrics-gap:12px">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="profile-metrics theme-dark" style="padding:16px;--profile-metrics-gap:12px">
       
       <section class="plugin-base" style="height:180px;padding:8px">
   
@@ -3477,7 +3477,7 @@ Streaks</span>
 <svg class="head-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <circle cx="12" cy="12" r="10" />
   <polyline points="12 6 12 12 16 14" /></svg>
-Last updated 2026-09-25 15:03:45 UTC · cnb-metrics for CNB</footer>
+Last updated 2026-09-25 15:03:45 UTC · profile-metrics for CNB</footer>
       
     </div>
   </foreignObject>

@@ -8,7 +8,7 @@
 
 ## `src/index.ts` —— 主流程入口
 
-插件的 `bin` 入口（`"bin": { "cnb-metrics": "src/index.ts" }`），也是 Docker 镜像的 `ENTRYPOINT`。
+插件的 `bin` 入口（`"bin": { "profile-metrics": "src/index.ts" }`），也是 Docker 镜像的 `ENTRYPOINT`。
 
 ### `main(): Promise<void>`
 
@@ -47,8 +47,8 @@ type PlanItem =
 270:275:src/index.ts
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error)
-  console.error(`[cnb-metrics] 失败: ${message}`)
-  console.error(`[cnb-metrics] 可用插件: ${available.join(", ")}`)
+  console.error(`[profile-metrics] 失败: ${message}`)
+  console.error(`[profile-metrics] 可用插件: ${available.join(", ")}`)
   process.exit(1)
 })
 ```
@@ -57,7 +57,7 @@ main().catch((error: unknown) => {
 
 ```typescript
 199:199:src/index.ts
-  const footer = `Last updated ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC · cnb-metrics for CNB`
+  const footer = `Last updated ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC · profile-metrics for CNB`
 ```
 
 多卡片模式下只有**最后一张**卡片带页脚：每张都印时间戳，拼在一起会重复 N 遍。

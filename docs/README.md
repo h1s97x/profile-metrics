@@ -1,4 +1,4 @@
-# cnb-metrics · Code Wiki
+# profile-metrics · Code Wiki
 
 > 生成 CNB 个人 Profile 数据卡片（SVG）的流水线插件。
 
@@ -25,15 +25,15 @@
 
 | 项 | 值 |
 | --- | --- |
-| 包名 | `cnb-metrics` |
+| 包名 | `profile-metrics` |
 | 版本 | `0.1.0` |
 | 许可证 | MIT |
-| 入口 | `src/index.ts`（`bin: cnb-metrics`） |
+| 入口 | `src/index.ts`（`bin: profile-metrics`） |
 | 模块格式 | ESM（`"type": "module"`），相对导入带 `.ts` 扩展名 |
 | 运行时 | Node.js ≥ 22.18（依赖原生 TypeScript 类型剥离，无构建步骤） |
 | 唯一运行时依赖 | `ejs` |
 | 数据源 | CNB Open API（`https://api.cnb.cool`，默认取 `CNB_API_ENDPOINT`） |
-| 产物 | 单文件 SVG（默认 `cnb-metrics.svg`） |
+| 产物 | 单文件 SVG（默认 `profile-metrics.svg`） |
 | 分发形态 | CNB 流水线插件 Docker 镜像 |
 
 ## 一句话架构

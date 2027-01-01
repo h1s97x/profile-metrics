@@ -35,7 +35,7 @@ src/templates/<name>/
 | `background` | 画布背景色（transparent 预设为 `none`） |
 | `footer` | 页脚文本 |
 | `warnings` / `warningsHeight` | 告警列表与告警块高度 |
-| `padding` / `gap` | 布局参数（classic 按它们手工算 y 坐标；terminal 以 CSS 变量 `--cnb-metrics-gap` 透传） |
+| `padding` / `gap` | 布局参数（classic 按它们手工算 y 坐标；terminal 以 CSS 变量 `--profile-metrics-gap` 透传） |
 | `innerWidth` | `width - padding * 2` |
 | `h` | `src/svg.ts` 基元命名空间（classic 外壳用它画告警块与页脚） |
 | `username` | 用于 `aria-label` |
@@ -43,12 +43,12 @@ src/templates/<name>/
 ### classic：纯 SVG 结构
 
 classic 外壳不使用 `foreignObject`：所有内容都是 `<g>` / `<rect>` / `<text>`，根节点带
-`class="cnb-metrics theme-<theme> preset-<preset>"`。外壳先算好各块 `y` 坐标，再统一平移到
+`class="profile-metrics theme-<theme> preset-<preset>"`。外壳先算好各块 `y` 坐标，再统一平移到
 `translate(padding, padding)` 的坐标系里：
 
 ```ejs
 <svg xmlns="http://www.w3.org/2000/svg" width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>"
-     role="img" aria-label="cnb-metrics for <%= username %>" class="cnb-metrics theme-<%= theme %> preset-<%= palette.preset %>">
+     role="img" aria-label="profile-metrics for <%= username %>" class="profile-metrics theme-<%= theme %> preset-<%= palette.preset %>">
   <style><![CDATA[<%- style %>]]></style>
   <defs>
     <linearGradient id="cm-band" ...>…</linearGradient>
@@ -76,11 +76,11 @@ classic 外壳不使用 `foreignObject`：所有内容都是 `<g>` / `<rect>` / 
 terminal 保持旧结构（根元素无 class，容器 div 多一个 `term` 类，背景矩形 `rx="0"`）：
 
 ```ejs
-<svg xmlns="http://www.w3.org/2000/svg" width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>" role="img" aria-label="cnb-metrics for <%= username %>">
+<svg xmlns="http://www.w3.org/2000/svg" width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>" role="img" aria-label="profile-metrics for <%= username %>">
   <style><![CDATA[<%- style %>]]></style>
   <rect width="100%" height="100%" fill="<%= background %>" rx="0" />
   <foreignObject x="0" y="0" width="100%" height="100%">
-    <div xmlns="http://www.w3.org/1999/xhtml" class="cnb-metrics term theme-<%= theme %>" style="padding:<%= padding %>px;--cnb-metrics-gap:<%= gap %>px">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="profile-metrics term theme-<%= theme %>" style="padding:<%= padding %>px;--profile-metrics-gap:<%= gap %>px">
       <!-- 告警块（可选） / 各插件片段 / 页脚（可选） -->
     </div>
   </foreignObject>
@@ -201,7 +201,7 @@ terminal  -> 480x778
 | `cal-l0` ~ `cal-l4`、`cal-today` | 热力图色阶与今日描边 |
 | `achv-locked` | 未解锁成就整格半透明 |
 
-预设名与深浅同时写在根节点 class 上：`class="cnb-metrics theme-<theme> preset-<preset>"`，
+预设名与深浅同时写在根节点 class 上：`class="profile-metrics theme-<theme> preset-<preset>"`，
 便于排查与外部样式覆盖。`transparent` 预设与 `github` 同色，但背景填充为 `none`（不铺底色）、不画色带，
 仍保留卡片描边（`palette.border`）；`bandOpacity = 0` 时外壳不输出 `<linearGradient id="cm-band">`。
 

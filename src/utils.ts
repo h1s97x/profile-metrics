@@ -64,7 +64,7 @@ export async function toDataUri(
     return `data:${type};base64,${buffer.toString("base64")}`
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    console.warn(`[cnb-metrics] 头像内联失败，使用占位图: ${url} (${message})`)
+    console.warn(`[profile-metrics] 头像内联失败，使用占位图: ${url} (${message})`)
     return PLACEHOLDER
   }
 }

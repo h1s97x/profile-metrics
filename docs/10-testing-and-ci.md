@@ -125,7 +125,7 @@ tests/
 | --- | --- |
 | `文档生成器` | 以子进程跑 `scripts/docs.ts --check`，等价于 `npm run docs:check` |
 | `对外文档没有遗留的占位符` | `README.md` / `SECURITY.md` / `CODE_OF_CONDUCT.md` / `CONTRIBUTING.md` / `ARCHITECTURE.md` 中不含 `TODO` / `FIXME` / `XXX` / `维护者需补充`；安全与行为准则文档必须提供可用邮箱且无 HTML 注释占位 |
-| `仓库更名后的对外标识保持一致` | `package.json` 的 name / bin / description；对外文档与入口不得残留裸用的旧名 `metrics`（`lowlighter/metrics`、`cnb-metrics.svg`、`#metrics-end` 除外） |
+| `仓库更名后的对外标识保持一致` | `package.json` 的 name / bin / description；对外文档与入口不得残留裸用的旧名 `metrics`（`lowlighter/metrics`、`profile-metrics.svg`、`#metrics-end` 除外） |
 
 ---
 

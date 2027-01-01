@@ -17,8 +17,8 @@ describe("loadConfig", () => {
       plugins: ["base"],
       // 未配置 cards 即单卡片模式，沿用 plugins / output
       cards: [],
-      output: "cnb-metrics.svg",
-      outputDir: "cnb-metrics",
+      output: "profile-metrics.svg",
+      outputDir: "profile-metrics",
       alignHeight: true,
       theme: "light",
       preset: "github",
@@ -53,7 +53,7 @@ describe("loadConfig", () => {
     const env = { CNB_API_ENDPOINT: "https://api.cnb.cool", CNB_REPO_SLUG: "h1s97x/h1s97x", CNB_BRANCH: "main" }
     assert.equal(
       await withEnv(cleanEnv(env), () => loadConfig().rawBase),
-      "https://cnb.cool/h1s97x/h1s97x/-/git/raw/main/cnb-metrics/",
+      "https://cnb.cool/h1s97x/h1s97x/-/git/raw/main/profile-metrics/",
     )
     // 显式覆盖时补全结尾斜杠（流水线把成品挪到 assets/ 时指过去）
     assert.equal(

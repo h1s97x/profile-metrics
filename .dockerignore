@@ -1,6 +1,6 @@
 node_modules
 .git
-cnb-metrics.svg
+profile-metrics.svg
 tests
 tmp/
 .Trash-*

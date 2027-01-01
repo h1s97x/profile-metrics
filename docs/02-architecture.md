@@ -73,7 +73,7 @@ flowchart TD
   const entries = [...tasks.entries()]
   const prepared = await Promise.allSettled(
     entries.map(([, task]) => {
-      console.log(`[cnb-metrics] 插件 ${task.plugin.name} 开始拉取数据`)
+      console.log(`[profile-metrics] 插件 ${task.plugin.name} 开始拉取数据`)
       return task.plugin.prepare({ api, config, utils, options: task.options })
     }),
   )

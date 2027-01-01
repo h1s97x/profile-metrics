@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * cnb-metrics for CNB —— 插件入口。
+ * profile-metrics for CNB —— 插件入口。
  *
  * 输出单位是**卡片**：一张卡片 = 一个 SVG。配了 `cards` 就一次产出多张，
  * 每张卡自己声明插件，README 里用 align=left/right 拼成两列（见 embed.ts）。
@@ -14,8 +14,8 @@
  *   cards        多卡片模式的卡片名列表，逗号分隔（顺序即拼图顺序）
  *   card_<名>_plugins       该卡片的插件列表
  *   card_<名>_<插件>_<参数>  卡片级参数，覆盖全局同名参数
- *   output       单卡片模式的输出文件，默认 cnb-metrics.svg
- *   output_dir   多卡片模式的输出目录，默认 cnb-metrics
+ *   output       单卡片模式的输出文件，默认 profile-metrics.svg
+ *   output_dir   多卡片模式的输出目录，默认 profile-metrics
  *   align_height 多张卡片统一高度（取最大值，短的补白），默认 true
  *   theme        light | dark
  *   width        画布宽度，默认 390（两列拼图的半宽）
@@ -60,13 +60,13 @@ interface CardPlan {
  */
 function selectCards(config: Config): Card[] {
   if (!config.cards.length) {
-    const name = path.basename(config.output).replace(/\.svg$/i, "") || "cnb-metrics"
+    const name = path.basename(config.output).replace(/\.svg$/i, "") || "profile-metrics"
     return [{ name, plugins: config.plugins }]
   }
 
   return config.cards.filter(card => {
     if (card.plugins.length) return true
-    console.warn(`[cnb-metrics] 卡片 ${card.name} 未配置 card_${card.name}_plugins，已跳过`)
+    console.warn(`[profile-metrics] 卡片 ${card.name} 未配置 card_${card.name}_plugins，已跳过`)
     return false
   })
 }
@@ -78,15 +78,15 @@ function reportUsage(api: Api): void {
   for (const entry of usage) {
     if (entry.calls < 2) continue
     const reused = entry.calls - entry.fetches
-    console.log(`[cnb-metrics] ${entry.pathname}: 调用 ${entry.calls} 次 / 网络 ${entry.fetches} 次`
+    console.log(`[profile-metrics] ${entry.pathname}: 调用 ${entry.calls} 次 / 网络 ${entry.fetches} 次`
       + (reused > 0 ? `（缓存复用 ${reused} 次）` : ""))
   }
 
   // 参数不同 → URL 不同 → 缓存不命中。只能靠「放进同一张卡」来消除
   const duplicated = usage.filter(entry => entry.fetches > 1)
   if (duplicated.length) {
-    console.warn(`[cnb-metrics] 这些接口被不同参数请求了多次: ${duplicated.map(x => `${x.pathname}(${x.fetches})`).join(", ")}`)
-    console.warn("[cnb-metrics] 把用到它们的插件放进同一张卡片，可让它们复用同一份数据")
+    console.warn(`[profile-metrics] 这些接口被不同参数请求了多次: ${duplicated.map(x => `${x.pathname}(${x.fetches})`).join(", ")}`)
+    console.warn("[profile-metrics] 把用到它们的插件放进同一张卡片，可让它们复用同一份数据")
   }
 }
 
@@ -105,9 +105,9 @@ async function main(): Promise<void> {
   const api = config.mock ? createMockApi() : createApi({ endpoint: config.endpoint, token: config.token, timeout: config.timeout })
 
   if (config.mock) {
-    console.log("[cnb-metrics] mock 模式：使用假数据，不请求 CNB API")
+    console.log("[profile-metrics] mock 模式：使用假数据，不请求 CNB API")
   } else if (!config.token) {
-    console.warn("[cnb-metrics] 未检测到 CNB_TOKEN，调用 Open API 将返回 401")
+    console.warn("[profile-metrics] 未检测到 CNB_TOKEN，调用 Open API 将返回 401")
   }
 
   const cards = selectCards(config)
@@ -134,14 +134,14 @@ async function main(): Promise<void> {
     return { card, items }
   })
 
-  console.log(`[cnb-metrics] ${plans.length} 张卡片 · ${tasks.size} 次取数（已按插件+参数去重）`)
+  console.log(`[profile-metrics] ${plans.length} 张卡片 · ${tasks.size} 次取数（已按插件+参数去重）`)
 
   // 并发拉取数据：插件间无依赖，总耗时由累加降为最大值。
   // allSettled 保证结果与入参同序，后续按声明顺序渲染，卡片顺序不会抖动。
   const entries = [...tasks.entries()]
   const prepared = await Promise.allSettled(
     entries.map(([, task]) => {
-      console.log(`[cnb-metrics] 插件 ${task.plugin.name} 开始拉取数据`)
+      console.log(`[profile-metrics] 插件 ${task.plugin.name} 开始拉取数据`)
       return task.plugin.prepare({ api, config, utils, options: task.options })
     }),
   )
@@ -159,8 +159,8 @@ async function main(): Promise<void> {
       const plugin = item.plugin
 
       if (item.kind === "error") {
-        console.error(`[cnb-metrics] 插件 ${plugin.name} 参数错误: ${item.message}`)
-        console.error(`[cnb-metrics] ${plugin.name} 参数: ${describeInputs(plugin).join("; ") || "（无）"}`)
+        console.error(`[profile-metrics] 插件 ${plugin.name} 参数错误: ${item.message}`)
+        console.error(`[profile-metrics] ${plugin.name} 参数: ${describeInputs(plugin).join("; ") || "（无）"}`)
         warnings.push(`${plugin.name}: ${item.message}`)
         continue
       }
@@ -169,8 +169,8 @@ async function main(): Promise<void> {
 
       if (result.status === "rejected") {
         const message = result.reason?.message ?? String(result.reason)
-        console.error(`[cnb-metrics] 插件 ${plugin.name} 取数失败: ${message}`)
-        console.error(`[cnb-metrics] ${plugin.name} 参数: ${describeInputs(plugin).join("; ") || "（无）"}`)
+        console.error(`[profile-metrics] 插件 ${plugin.name} 取数失败: ${message}`)
+        console.error(`[profile-metrics] ${plugin.name} 参数: ${describeInputs(plugin).join("; ") || "（无）"}`)
         warnings.push(`${plugin.name}: ${message}`)
         continue
       }
@@ -185,13 +185,13 @@ async function main(): Promise<void> {
         }))
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        console.error(`[cnb-metrics] 插件 ${plugin.name} 渲染失败: ${message}`)
+        console.error(`[profile-metrics] 插件 ${plugin.name} 渲染失败: ${message}`)
         warnings.push(`${plugin.name}: ${message}`)
       }
     }
 
     if (!sections.length) {
-      console.warn(`[cnb-metrics] 卡片 ${plan.card.name} 没有可渲染的插件，已跳过`)
+      console.warn(`[profile-metrics] 卡片 ${plan.card.name} 没有可渲染的插件，已跳过`)
       continue
     }
 
@@ -202,7 +202,7 @@ async function main(): Promise<void> {
     throw new Error(`没有可渲染的卡片（已尝试: ${cards.map(card => card.name).join(", ")}）`)
   }
 
-  const footer = `Last updated ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC · cnb-metrics for CNB`
+  const footer = `Last updated ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC · profile-metrics for CNB`
 
   // 四张卡各自带统一页脚（设计规范要求），高度都含页脚 24px
   const heights = rendered.map(item => canvasHeight({
@@ -215,7 +215,7 @@ async function main(): Promise<void> {
   // 并排的卡片高度不齐会让拼图参差：把矮的补到与最高的齐平，内容仍顶对齐
   const minHeight = config.alignHeight && rendered.length > 1 ? Math.max(...heights) : 0
   if (minHeight) {
-    console.log(`[cnb-metrics] 等高对齐：${rendered.length} 张卡片统一为 ${minHeight}px`)
+    console.log(`[profile-metrics] 等高对齐：${rendered.length} 张卡片统一为 ${minHeight}px`)
   }
 
   const multi = config.cards.length > 0
@@ -252,7 +252,7 @@ async function main(): Promise<void> {
 
       await fs.writeFile(output, svg, "utf8")
       outputs.push({ name: item.card.name, theme, file: relative, height })
-      console.log(`[cnb-metrics] 已生成 ${relative} (${config.width}x${height}, ${item.sections.length} 个插件, ${config.preset}/${theme}${config.accent ? `, accent ${config.accent}` : ""})`)
+      console.log(`[profile-metrics] 已生成 ${relative} (${config.width}x${height}, ${item.sections.length} 个插件, ${config.preset}/${theme}${config.accent ? `, accent ${config.accent}` : ""})`)
     }
   }
 
@@ -272,7 +272,7 @@ async function main(): Promise<void> {
     const lightTheme = themes.includes("light") ? "light" : themes[0]
     const hasDark = themes.includes("dark") && lightTheme !== "dark"
     if (themed && hasDark && !config.rawBase) {
-      console.warn("[cnb-metrics] 已产出深色版但无法推算仓库 raw 地址前缀，embed.md 只保留浅色 <img>："
+      console.warn("[profile-metrics] 已产出深色版但无法推算仓库 raw 地址前缀，embed.md 只保留浅色 <img>："
         + "请设置 PLUGIN_RAW_BASE（如 https://cnb.cool/<owner>/<repo>/-/git/raw/main/）")
     }
     const cards = rendered.map(item => {
@@ -288,8 +288,8 @@ async function main(): Promise<void> {
     })
     const embed = buildEmbed(cards, { width: config.width, placeholder: `${config.outputDir}/placeholder.svg` })
     const embedPath = [config.outputDir, "embed.md"].join("/")
-    await fs.writeFile(path.join(dir, "embed.md"), `<!-- 由 cnb-metrics 生成：整段粘进 README 即可 -->\n${embed}\n`, "utf8")
-    console.log(`[cnb-metrics] 拼图片段: ${embedPath}`)
+    await fs.writeFile(path.join(dir, "embed.md"), `<!-- 由 profile-metrics 生成：整段粘进 README 即可 -->\n${embed}\n`, "utf8")
+    console.log(`[profile-metrics] 拼图片段: ${embedPath}`)
   }
 
   reportUsage(api)
@@ -309,7 +309,7 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error)
-  console.error(`[cnb-metrics] 失败: ${message}`)
-  console.error(`[cnb-metrics] 可用插件: ${available.join(", ")}`)
+  console.error(`[profile-metrics] 失败: ${message}`)
+  console.error(`[profile-metrics] 可用插件: ${available.join(", ")}`)
   process.exit(1)
 })

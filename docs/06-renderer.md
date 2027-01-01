@@ -114,7 +114,7 @@ export const LAYOUT: { padding: LayoutSpec; gap: LayoutSpec } = {
 | `background` | 画布背景色（`palette.background`，transparent 预设为 `none`） |
 | `footer` | 页脚文本 |
 | `warnings` / `warningsHeight` | 告警列表与其占用高度 |
-| `padding` / `gap` | 布局参数（SVG 坐标全部手工计算，不再有 CSS 变量 `--cnb-metrics-gap`） |
+| `padding` / `gap` | 布局参数（SVG 坐标全部手工计算，不再有 CSS 变量 `--profile-metrics-gap`） |
 | `innerWidth` | `width - padding * 2`，区块可用的横向宽度 |
 | `h` | `src/svg.ts` 命名空间：纯 SVG 基元（`text` / `rect` / `circle` / `icon` / `head` / `pill` / `stackLines` 等） |
 | `username` | 取 `sections[0]?.data?.login`，用于 `aria-label` |
@@ -217,8 +217,8 @@ export async function listTemplates(): Promise<string[]> {
 
 ```ejs
 <svg xmlns="..." width="<%= width %>" height="<%= height %>" viewBox="0 0 <%= width %> <%= height %>"
-     role="img" aria-label="cnb-metrics for <%= username %>"
-     class="cnb-metrics theme-<%= theme %> preset-<%= palette.preset %>">
+     role="img" aria-label="profile-metrics for <%= username %>"
+     class="profile-metrics theme-<%= theme %> preset-<%= palette.preset %>">
   <style><![CDATA[<%- style %>]]></style>
   <defs>
     <linearGradient id="cm-band" ...>…</linearGradient>            <!-- 仅非 transparent 预设 -->
