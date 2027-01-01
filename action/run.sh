@@ -245,6 +245,8 @@ commit_outputs() {
   fi
 
   token="$(input committer_token)"
+  # 输入项留空时用 step env 里注入的 workflow 令牌（action.yml 的 inputs.default 不能写表达式）
+  [ -n "$token" ] || token="${PROFILE_METRICS_COMMITTER_TOKEN:-}"
   [ -n "$token" ] || token="${GITHUB_TOKEN:-}"
   [ -n "$token" ] || fail "缺少 committer_token"
 

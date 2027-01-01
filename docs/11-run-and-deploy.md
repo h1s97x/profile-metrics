@@ -182,6 +182,9 @@ jobs:
 - 本项目额外提供：`platform`（Action 里默认 `github`）、`output_dir`、`theme` / `themes`、`preset`、`accent`、
   `width`、`raw_base`、`config`（多行 `KEY=VALUE` 兜底，用于 `cards` / `card_<名>_plugins` 这类参数表覆盖不到的项）
 - 镜像默认 `ghcr.io/h1s97x/profile-metrics:latest`；`use_prebuilt_image: false` 改为本地 `docker build`
+- **`inputs.<id>.default` 里不能写 `${{ }}` 表达式**：Actions 加载 `action.yml` 时只认 `inputs` 上下文，
+  写 `github.token` 会报 `Unrecognized named-value: 'github'`，整个 Action 直接加载失败。
+  需要 workflow 上下文的缺省值一律在 step 的 `env` 里注入（`committer_token` 就是这么兜底的）
 - 与上游的两处差异：容器用 `-e NAME` 逐个传变量（上游用 `--env-file .env`）；本 Action **不声明 `outputs:`**，
   容器里的 `##[set-output]` 由 `run.sh` 翻译进 `$GITHUB_OUTPUT`
 - 上游有、本项目**不支持**的输入项：`repo`、`markdown*`、`output_action: pull-request | gist`、`committer_gist`、
@@ -262,7 +265,7 @@ jobs:
 
 ### GitHub 侧
 
-Action 里读数据用输入项 `token`（classic PAT），提交产物用 `committer_token`（默认 `${{ github.token }}`），两者分开。
+Action 里读数据用输入项 `token`（classic PAT），提交产物用 `committer_token`（留空时用 `${{ github.token }}`），两者分开。
 
 | scope | 覆盖接口 | 用于 |
 | --- | --- | --- |
