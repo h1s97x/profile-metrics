@@ -17,7 +17,7 @@
       const slugW = slug ? h.textWidth(slug, 12) : 0
       const nameAvail = Math.max(0, (slug ? slugRight - slugW - 10 : slugRight) - nameX)
     %>
-      <%- h.icon("folder", { x: L, y: center - 8, size: 16, tone: "icon" }) %>
+      <%- h.icon("organization", { x: L, y: center - 8, size: 16, tone: "icon" }) %>
       <%- h.text(h.fitText(group.name, nameAvail, 14), { x: nameX, y: h.rowBaseline(index, 14), size: 14, tone: "fg" }) %>
       <% if (slug) { %>
         <%- h.text(slug, { x: slugRight, y: h.rowBaseline(index, 12), size: 12, tone: "muted", anchor: "end" }) %>

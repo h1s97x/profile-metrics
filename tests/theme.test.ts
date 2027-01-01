@@ -147,7 +147,7 @@ describe("renderSvg 主题与预设", () => {
     const { html } = await renderPartial({ template: "classic", plugin: registry.base, data })
     assert.match(html, /<image class="base-avatar"[^>]*width="64" height="64"/)
     assert.ok(!html.includes("base-monogram"))
-    // 头像区几何：头像 64，身份区 104 + 统计区 54 + 内边距 16 = 174
-    assert.match(html, /data-height="174"/)
+    // 头像区几何：头像 64，身份区 133（昵称 + 用户名 + 简介两行 + 元信息两行）+ 统计区 54 + 内边距 16 = 203
+    assert.match(html, /data-height="203"/)
   })
 })

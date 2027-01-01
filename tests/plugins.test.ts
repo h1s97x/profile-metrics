@@ -252,6 +252,12 @@ describe("base 插件", () => {
     assert.equal(data.name, "someone")
     assert.equal(data.meta, "@cnb · Shenzhen, China · https://cnb.cool")
     assert.match(data.joined, /^\d{1,2} [A-Z][a-z]{2} \d{4}$/)
+    // classic 用带图标的元信息项：站点去掉协议，joined 单独成项
+    assert.deepEqual(data.metaFields.map((field: { icon: string; text: string }) => field.icon), [
+      "organization", "location", "link", "calendar",
+    ])
+    assert.equal(data.metaFields[2].text, "cnb.cool")
+    assert.match(data.metaFields[3].text, /^joined \d{1,2} [A-Z][a-z]{2} \d{4}$/)
     assert.ok(data.avatar.startsWith("data:"))
     assert.deepEqual(data.stats, [
       { label: "followers", value: "128" },
@@ -260,8 +266,8 @@ describe("base 插件", () => {
       { label: "stars", value: "512" },
       { label: "groups", value: "3" },
     ])
-    // 内边距 8*2 + 头像区 104 + 统计区 54（margin 8 + 46）
-    assert.equal(base.height(data), 174)
+    // 内边距 8*2 + 身份区 133（昵称 26 + 用户名 18.2 + 简介两行 36.4 + 元信息两行 42 + 间距 10）+ 统计区 54（margin 8 + 46）
+    assert.equal(base.height(data), 203)
   })
 
   test("GitHub 平台把团队计数标成 organizations", async () => {
@@ -288,10 +294,10 @@ describe("base 插件", () => {
 
     assert.equal(data.showAvatar, false)
     assert.equal(data.showStats, true)
-    // 无头像时高度不再含 104px 的头像区
-    assert.ok(base.height(data) < 180)
-    // 身份区按真实行高预留：昵称 26 + 用户名 18.2 + 简介两行 36.4 + 元信息 15.6 + 三个间距 6 = 102.2
-    assert.equal(data.blockHeight, 103)
+    // 身份区按真实行高预留：昵称 26 + 用户名 18.2 + 简介两行 36.4 + 元信息两行 42 + 间距 10 = 132.6
+    // 文字行超过 104 时，有无头像都一样高（头像只是把身份区垫到至少 104）
+    assert.equal(data.blockHeight, 133)
+    assert.equal(base.height(data), 203)
 
     const { html } = await renderPartial({ template: "classic", plugin: base, data })
     assert.ok(!html.includes("base-avatar"))
@@ -323,9 +329,9 @@ describe("base 插件", () => {
     const api = makeApi({ user: async () => ({ username: "x", created_at: "2019-01-01T00:00:00Z" }) })
     const data = await prepare(base, { api, options: { sections: ["stats"] } })
 
-    // 昵称 26 + 间距 2 + 用户名 18.2 + 间距 2 + 元信息 15.6 = 63.8 → 64
-    assert.equal(data.blockHeight, 64)
-    assert.equal(base.height(data), 16 + 64 + 54)
+    // 昵称 26 + 间距 2 + 用户名 18.2 + 块间距 6 + 元信息一行 20 = 72.2 → 73
+    assert.equal(data.blockHeight, 73)
+    assert.equal(base.height(data), 16 + 73 + 54)
   })
 
   test("两个区块都关闭时仍渲染身份信息，不产生空卡片", async () => {
@@ -370,6 +376,7 @@ describe("base 插件", () => {
     assert.equal(data.bio, "")
     assert.equal(data.meta, "")
     assert.equal(data.joined, "")
+    assert.deepEqual(data.metaFields, [])
     assert.equal(data.verified, false)
     assert.equal(data.stats.length, 5)
     assert.deepEqual([...new Set(data.stats.map((stat: { value: string }) => stat.value))], ["0"])

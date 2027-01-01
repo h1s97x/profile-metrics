@@ -18,7 +18,7 @@ import { ROOT } from "./helpers.ts"
 const INDIRECT = [
   "git-commit", "git-pull-request", "eye", "alert-circle", "zap",
   "package", "star", "users", "calendar", "user",
-  "code", "folder", "clock", "gamepad", "steam",
+  "code", "organization", "location", "link", "clock", "gamepad", "steam",
 ]
 
 /** 自绘的实心图标（Octicons 没有）：允许 24 viewBox */

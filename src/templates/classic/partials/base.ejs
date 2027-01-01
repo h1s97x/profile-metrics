@@ -2,9 +2,11 @@
   /* 身份区 + 统计条。
      头像 64px 与 monogram 圆共用左列（L..L+64），文字列统一从 L+64+14 起排，
      不再出现圆压住昵称/账号/简介的重叠；
-     字号四级：昵称 20 / 用户名 14 / 简介 14 / 元信息 12，统计值 16 / 标签 12。
-     昵称用主色（对齐上游 h1 的 #0366d6），元信息与统计标签先缩字号再截断，
-     避免 "organizati…" / "joine…" 这类把词腰斩的省略号。 */
+     字号四级：昵称 20 / 用户名 14 / 简介 14 / 统计值 16 / 标签 12。
+     昵称用主色（对齐上游 h1 的 #0366d6），统计标签先缩字号再截断，
+     避免 "organizati…" 这类把词腰斩的省略号。
+     元信息（公司 / 地点 / 站点 / 加入时间）照上游 base 的 field 做法：
+     16px 灰图标 + 12px 灰字，每行最多 2 项、最多 2 行 —— 四项挤成一行必然被截断。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
@@ -13,23 +15,36 @@
   const showStats = !!data.showStats
   const statsH = showStats ? 54 : 0
   /* 身份区高度一律用插件给的占位高度（blockHeight）：
-     有头像时固定 104，与插件 height() 预留的一致；之前用按行数估的 identityHeight，
-     行数少时统计条被提前，文字块垂直居中后就会压到数字行上。 */
+     有头像时至少 104，文字行更多时由插件按实际行高撑高。 */
   const blockH = Number(data.blockHeight) || Math.max(0, height - 16 - statsH)
   const hasAvatar = showAvatar && !!data.avatar && data.avatar !== h.PLACEHOLDER_AVATAR
   const avatarSize = 64
   const textX = showAvatar ? L + avatarSize + 14 : L
   const textW = R - textX
   const verified = !!data.verified
-  const meta = [data.meta, data.joined ? "joined " + data.joined : ""].filter(Boolean).join(" · ")
-  /* 元信息整行放不下时先逐级缩字号（12 → 9），实在放不下才截断 */
-  const metaSize = [12, 11, 10, 9].find(size => h.textWidth(meta, size) <= textW) ?? 9
+  /* 元信息排版常量：与 plugins/base 的 META_* 一一对应，改动需同步 */
+  const META_ROW = 20
+  const META_GAP = 2
+  const META_BLOCK_GAP = 6
+  const META_PER_ROW = 2
+  const META_MAX_ROWS = 2
+  const META_SIZE = 12
+  /* 旧数据（无 metaFields）退回纯文本项，图标留空 */
+  const fields = Array.isArray(data.metaFields)
+    ? data.metaFields
+    : [data.meta, data.joined ? "joined " + data.joined : ""].filter(Boolean).map(text => ({ text }))
+  const metaRows = []
+  for (let index = 0; index < fields.length && metaRows.length < META_MAX_ROWS; index += META_PER_ROW) {
+    metaRows.push(fields.slice(index, index + META_PER_ROW))
+  }
+  const metaBlock = metaRows.length ? metaRows.length * META_ROW + (metaRows.length - 1) * META_GAP : 0
+  /* 文字块让出元信息行的位置，自身在剩余区域里垂直居中 */
+  const textRegion = blockH - (metaRows.length ? META_BLOCK_GAP + metaBlock : 0)
   const lines = [
     { text: data.name || data.login || "", size: 20, weight: 700, tone: "accent", maxLines: 1, width: verified ? textW - 62 : textW, badge: verified ? "verified" : "" },
     { text: "@" + (data.login || ""), size: 14, tone: "muted", maxLines: 1 },
   ]
   if (data.bio) lines.push({ text: data.bio, size: 14, tone: "fg", maxLines: 2 })
-  if (meta) lines.push({ text: meta, size: metaSize, tone: "muted", maxLines: 1 })
 %>
 <g class="plugin-base" data-height="<%= height %>">
   <% if (showAvatar) { %>
@@ -41,10 +56,18 @@
       <%- h.circle(L + avatarSize / 2, TOP + blockH / 2, avatarSize / 2, { fill: "card", stroke: "border", strokeWidth: 1.5, cls: "base-monogram" }) %>
       <%- h.text(h.initials(data.name, data.login), { x: L + avatarSize / 2, y: h.mid(TOP + (blockH - avatarSize) / 2, avatarSize, 24), size: 24, weight: 700, tone: "fg", anchor: "middle", cls: "base-monogram-text" }) %>
     <% } %>
-    <g class="base-id"><%- h.stackLines(lines, { x: textX, top: TOP, height: blockH, width: textW }) %></g>
+    <g class="base-id"><%- h.stackLines(lines, { x: textX, top: TOP, height: textRegion, width: textW }) %></g>
   <% } else { %>
-    <g class="base-identity"><%- h.stackLines(lines, { x: L, top: TOP, height: blockH, width: W }) %></g>
+    <g class="base-identity"><%- h.stackLines(lines, { x: L, top: TOP, height: textRegion, width: W }) %></g>
   <% } %>
+  <% metaRows.forEach((row, index) => {
+    const rowTop = TOP + blockH - metaBlock + index * (META_ROW + META_GAP)
+    /* 两项一行时各占一半（扣掉两个图标 20×2 与项间距 12），单项一行时占满 */
+    const rowMax = row.length > 1 ? (textW - 12 - 40) / 2 : textW - 20
+    const items = row.map(field => ({ icon: field.icon, text: h.fitText(field.text, rowMax, META_SIZE) }))
+  %>
+    <g class="base-meta"><%- h.metaRun(items, { x: textX, y: rowTop, size: META_SIZE }).svg %></g>
+  <% }) %>
   <% if (showStats) { %>
     <% const statsTop = TOP + blockH + 8 %>
     <% const items = data.stats || [] %>

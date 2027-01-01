@@ -20,17 +20,25 @@ import type { Plugin } from "../../types.ts"
 // 各区块高度：与 partial 内联样式及 style.css 一一对应，改动需同步
 const PADDING = 8
 const HEIGHT = {
-  avatar: 104,   // 头像 64 + 身份区（20/14/14/12 四级字号，最坏情况行高合计 102.2）
+  avatar: 104,   // 头像 64 + 身份区最小占位；文字行更多时按 identity 撑高
   stats: 46,     // 统计条：分隔线 + 16px 数字 + 12px 标签
 }
 // 统计条与身份区之间的间距
 const STATS_MARGIN = 8
-// 无头像时按 stackLines 的真实行高预留：行高 = 字号 × 1.3，行间距 2。
-// 之前只按「昵称 26 + 简介 40 + 元信息 18」估算，漏了用户名行与行间距，
-// 文字块被垂直居中后就会压到下面的统计条。
-const ROW = { name: 26, login: 18.2, bio: 18.2, meta: 15.6 }
+// 身份区文字行：行高 = 字号 × 1.3，行间距 2
+const ROW = { name: 26, login: 18.2, bio: 18.2 }
 const ROW_GAP = 2
 const BIO_MAX_LINES = 2
+/**
+ * 元信息行（公司 / 地点 / 站点 / 加入时间）：16px 图标 + 12px 文字，行高 20。
+ * 每行最多 2 项、最多 2 行 —— 之前四项挤成一行，放不下就被截断成 "joined 15 Jul…"。
+ * 常量与 classic partial 里的排版一一对应，改动需同步。
+ */
+const META_ROW = 20
+const META_GAP = 2
+const META_BLOCK_GAP = 6
+const META_PER_ROW = 2
+const META_MAX_ROWS = 2
 
 const SECTIONS = ["avatar", "stats"]
 
@@ -39,13 +47,22 @@ export interface BaseStat {
   value: string
 }
 
+/** 元信息项：Octicons 图标名 + 展示文本 */
+export interface BaseMetaField {
+  icon: string
+  text: string
+}
+
 export interface BaseData {
   name: string
   login: string
   avatar: string
   bio: string
+  /** 单行元信息文本（terminal 模板用；classic 改用 metaFields 分行） */
   meta: string
   joined: string
+  /** 元信息项：classic 模板按「图标 + 文本」每行两项排版 */
+  metaFields: BaseMetaField[]
   verified: boolean
   stats: BaseStat[]
   showAvatar: boolean
@@ -53,6 +70,11 @@ export interface BaseData {
   /** 身份区（头像 + 文字）实际占位高度，partial 用它排版与垂直居中 */
   blockHeight: number
   height: number
+}
+
+/** 展示用短链：去掉协议与结尾斜杠，宽度紧张时能省下 8 个字符 */
+function shortSite(site: string | undefined): string {
+  return (site ?? "").replace(/^https?:\/\//i, "").replace(/\/+$/, "")
 }
 
 interface BaseOptions {
@@ -106,14 +128,23 @@ const base: Plugin<BaseData> = {
     // 无头像时身份区不占 104px，改为按真实文字行数预留
     const metaText = utils.compact([user.company, user.location, user.site]).join(" · ")
     const joined = utils.formatDate(user.created_at)
-    // 模板里元信息行 = meta 或 joined 任一存在就会渲染，行高必须按这个口径预留
+    const site = shortSite(user.site)
+    // 元信息项：照上游 base 的 field 做法，一项一个图标，classic 分行渲染
+    const metaFields: BaseMetaField[] = [
+      user.company ? { icon: "organization", text: user.company } : null,
+      user.location ? { icon: "location", text: user.location } : null,
+      site ? { icon: "link", text: site } : null,
+      joined ? { icon: "calendar", text: `joined ${joined}` } : null,
+    ].filter((field): field is BaseMetaField => field !== null)
+    const metaRows = Math.min(META_MAX_ROWS, Math.ceil(metaFields.length / META_PER_ROW))
+    // 身份区 = 昵称 + 用户名 + 简介（按两行最坏情况）+ 元信息行，行高与 partial 一致
     const identity = ROW.name + ROW_GAP + ROW.login
       + (user.bio ? ROW_GAP + ROW.bio * BIO_MAX_LINES : 0)
-      + (metaText || joined ? ROW_GAP + ROW.meta : 0)
+      + (metaRows ? META_BLOCK_GAP + metaRows * META_ROW + (metaRows - 1) * META_GAP : 0)
     const identityHeight = Math.ceil(identity)
-    // 身份区实际占位：有头像时固定 104（头像 + 文字列），partial 必须按它排版，
+    // 身份区实际占位：有头像时至少 104（头像 + 文字列），文字行更多时按实际行高撑高，
     // 否则文字行数少时统计条会被提前，文字就会压到数字上
-    const blockHeight = showAvatar ? HEIGHT.avatar : identityHeight
+    const blockHeight = showAvatar ? Math.max(HEIGHT.avatar, identityHeight) : identityHeight
     const height = PADDING * 2
       + blockHeight
       + (showStats ? STATS_MARGIN + HEIGHT.stats : 0)
@@ -125,6 +156,7 @@ const base: Plugin<BaseData> = {
       bio: user.bio || "",
       meta: metaText,
       joined,
+      metaFields,
       verified: Boolean(user.verified),
       stats: showStats
         ? stats.map(({ label, value }) => ({ label, value: utils.formatNumber(value) }))

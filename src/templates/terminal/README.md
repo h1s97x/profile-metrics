@@ -56,7 +56,7 @@ CLASS 名带 `term-` 前缀，与 classic 的样式互不干扰。
 
 | 插件 | classic | terminal |
 | --- | --- | --- |
-| `base` | 头像 + 昵称 + 统计条 | `$ whoami` + 文本行 + 统计短语 |
+| `base` | 头像 + 昵称 + 图标元信息行 + 统计条 | `$ whoami` + 文本行 + 统计短语 |
 | `pinned` | 卡片列表 + 语言色点 | `$ ls ~/pinned` + 单行条目 |
 | `calendar` | 色块热力图 + 月份标签 | `$ activity --metric=x` + 色块 + 图例 |
 | `stacks` | div 进度条 | `███░░░` 字符条 |

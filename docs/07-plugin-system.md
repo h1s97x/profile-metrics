@@ -122,38 +122,45 @@ export async function loadAll(): Promise<Array<{ name: string; plugin: Plugin }>
 ### 高度
 
 ```
-height = 8×2(内边距) + 身份区 + (showStats ? 8(上边距) + 52 : 0)
+height = 8×2(内边距) + 身份区 + (showStats ? 8(上边距) + 46 : 0)
+身份区 = 昵称 26 + 用户名 18.2 + (bio ? 简介两行 36.4 : 0) + (元信息 ? 6 + 行数 × 20 + (行数 - 1) × 2 : 0)
+         （相邻文字行之间再 +2，最后向上取整）
+有头像时身份区至少 104（头像 64 + 文字列），文字行更多时按实际行高撑高
 ```
 
-身份区高度取决于 `sections`：
+元信息每行最多 2 项、最多 2 行（行高 20 = 16px 图标 + 12px 文字）：4 项会排成两行，
+不再挤成一行被截断成 `joined 15 Jul…`。
 
-| `sections` | 身份区 | 总高（mock） |
+| `sections` | 身份区 | 总高（mock，4 项元信息 + bio） |
 | --- | --- | --- |
-| `avatar,stats` | 104（头像区） | 180 |
-| `avatar` | 104 | 120 |
-| `stats` | 按文字行估算 | 171 |
-| 空 | 按文字行估算 | 111 |
+| `avatar,stats` | 133 | 203 |
+| `avatar` | 133 | 149 |
+| `stats` | 133 | 203 |
+| 空 | 133 | 149 |
 
-无头像时按文字行估算：名称 48 + bio 26 + 元信息 21，至少 48（估算偏保守，宁可留白也不裁切）。
+身份区不足 104 时（例如 GitHub 侧没有 bio、只有 joined 一项）有头像会把身份区垫到 104，
+避免统计条提前压到文字上。
 
 ### 要点
 
 - `sections` 会**去重**后再判断，`sections: avatar,avatar` 不会重复计高
 - 统计项用 `public_repo_count ?? repo_count ?? 0`，并过滤非有限数
 - `inline_avatar: false` 时保留原始外链地址；接口返回空时用 `""` 兜底，避免 `undefined` 进入模板
-- 顺序固定（头像 → 昵称 → bio → 统计），但每一块可关
+- 顺序固定（头像 → 昵称 → bio → 元信息 → 统计），但每一块可关
+- 元信息拆成 `metaFields`（图标 + 文本）：classic 按「图标 + 文本」每行两项排版，terminal 仍用单行 `meta`
 
 ### 数据结构（`BaseData`）
 
 ```typescript
-42:56:src/plugins/base/index.ts
+56:73:src/plugins/base/index.ts
 export interface BaseData {
   name: string
   login: string
   avatar: string
   bio: string
-  meta: string
+  meta: string                  // 单行文本（terminal 用）
   joined: string
+  metaFields: BaseMetaField[]   // { icon, text }[]（classic 用）
   verified: boolean
   stats: BaseStat[]        // { label, value }[]
   showAvatar: boolean

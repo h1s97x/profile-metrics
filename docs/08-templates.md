@@ -160,11 +160,11 @@ classic 片段里超长文本用 `h.fitText(text, maxWidth, size)` 截断加 `�
 
 ## 高度由插件决定，模板改不了
 
-两个模板对**同一份数据**渲染出**完全相同的高度**（实测 4 个插件均为 778）：
+两个模板对**同一份数据**渲染出**完全相同的高度**（实测 4 个插件均为 936）：
 
 ```
-classic   -> 480x778
-terminal  -> 480x778
+classic   -> 390x936
+terminal  -> 390x936
 ```
 
 因为 `height(data)` 是插件声明的，模板只是渲染方。
@@ -238,7 +238,7 @@ terminal 的 class 名带 `term-` 前缀，与 classic 的样式互不干扰。
 
 | 插件 | classic | terminal |
 | --- | --- | --- |
-| `base` | 头像 + 昵称 + 统计条 | `$ whoami` + 文本行 + 统计短语 |
+| `base` | 头像 + 昵称 + 图标元信息行 + 统计条 | `$ whoami` + 文本行 + 统计短语 |
 | `pinned` | 卡片列表 + 语言色点 | `$ ls ~/pinned` + 单行条目 |
 | `calendar` | 色块热力图 + 月份标签 | `$ activity --metric=x` + 色块 + 图例 |
 | `stacks` | 整体占比条 + 圆点明细行 | `███░░░` 字符条 |
