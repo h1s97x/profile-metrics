@@ -256,7 +256,7 @@ terminal 的 class 名带 `term-` 前缀，与 classic 的样式互不干扰。
 | `achievements` | 4 列成就格（档位名 + 名称 + 进度环与图标 + 实际数值胶囊） | 两列文本 + `✓` / `·` 标记（档位名 + 名称 · 数值） |
 | `streaks` | 三个大数字横排 | 单行 `current 12d · longest 45d` |
 | `score` | 12 根月度柱子 | `▁▃▇…` 字符柱 |
-| `habits` | 7 根星期柱子 | `▁▃▇…` 字符柱 |
+| `habits` | 7 根星期柱子 + 事实行 + 语言占比条与 3 列图例（语言图仅 GitHub） | `▁▃▇…` 字符柱 + 事实行 + 语言文本行（仅 GitHub） |
 | `groups` | 团队名 + slug | `$ ls ~/groups`（拿不到列表时只报计数） |
 | `steam` | 玩家信息行 + 每款游戏一块（图标/类型/时长/成就） | `$ steam` + 文本行 |
 | `contributions` | 圆点 + 名称 + 进度条 + 数值 | `$ contributions --year=…` + 字符条行 |

@@ -7,4 +7,17 @@
     <span class="term-spark"><% for (const day of data.days) { %><%= BARS[Math.min(7, Math.round((day.percent / 100) * 7))] %><% } %></span>
     <span class="term-comment">Mon → Sun</span>
   </div>
+  <% if (data.facts && data.facts.length) { %>
+    <div class="term-comment" style="margin-top:2px"><%= data.facts.join(" · ") %></div>
+  <% } %>
+  <% if (data.block && data.languages && data.languages.length) { %>
+    <div class="term-habits-langs" style="margin-top:4px">
+      <div class="term-comment"># languages · last <%= data.languageDays %>d · <%= data.languageTotal %> commits</div>
+      <div>
+        <% for (const lang of data.languages) { %>
+          <span style="margin-right:8px;white-space:nowrap"><span style="color:<%= lang.color %>">●</span> <%= lang.name %> <%= Math.round(Number(lang.percent) || 0) %>%</span>
+        <% } %>
+      </div>
+    </div>
+  <% } %>
 </section>

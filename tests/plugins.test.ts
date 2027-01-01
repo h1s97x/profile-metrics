@@ -1145,6 +1145,61 @@ describe("habits 插件", () => {
     assert.equal(data.days.reduce((sum: number, day: { value: number }) => sum + day.value, 0), 5)
     assert.equal(data.total, "5")
   })
+
+  test("有数据时补一行事实（活跃星期数 + 周末占比），高度预留一行", async () => {
+    // 2026-01-05 是周一、2026-01-10 是周六：活跃量 3 + 1，周末占 1/4
+    const api = makeApi({ calendar: async () => ({ "20260105": { score: 3 }, "20260110": { score: 1 } }) })
+    const data = await prepare(habits, { api })
+
+    assert.deepEqual(data.facts, ["Active on 2/7 weekdays", "Weekends 25% of activity"])
+    assert.equal(data.factsHeight, 18)
+    assert.equal(habits.height(data), 120 + 18)
+  })
+
+  test("数据源提供 languageCommits 时出语言图，超出 6 格并入 Other", async () => {
+    const api = makeApi({
+      calendar: async () => ({ "20260105": { score: 3 } }),
+      languageCommits: async () => [
+        { language: "Kotlin", color: "#A97BFF", commits: 435 },
+        { language: "TypeScript", color: "#3178c6", commits: 28 },
+        { language: "", color: "", commits: 6 },
+        { language: "Go", color: "#00ADD8", commits: 5 },
+        { language: "Python", color: "#3572A5", commits: 4 },
+        { language: "Shell", color: "#89e051", commits: 3 },
+        { language: "Rust", color: "#dea584", commits: 2 },
+      ],
+    })
+    const data = await prepare(habits, { api })
+
+    // 前 5 格保留；没有主语言的 6 与超格的 Shell 3 + Rust 2 都落进同一个 Other
+    assert.deepEqual(data.languages.map((lang: { name: string }) => lang.name), [
+      "Kotlin", "TypeScript", "Other", "Go", "Python",
+    ])
+    const other = data.languages.find((lang: { name: string }) => lang.name === "Other")
+    assert.equal(other.commits, 6 + 3 + 2)
+    assert.equal(other.color, "#8b949e")
+    assert.equal(Math.round(data.languages[0].percent), 90)
+    assert.equal(data.block.rows, 2)
+    assert.equal(data.block.height, 16 + 8 + 8 + 2 * 18)
+    assert.equal(data.languageDays, 30)
+    assert.equal(data.languageTotal, "483")
+    assert.equal(habits.height(data), 120 + 18 + 68)
+  })
+
+  test("languageCommits 抛错时降级为不出图，不拖垮整块 habits", async () => {
+    const api = makeApi({
+      calendar: async () => ({ "20260105": { score: 3 } }),
+      languageCommits: async () => {
+        throw new Error("GitHub GraphQL 500")
+      },
+    })
+    const data = await prepare(habits, { api })
+
+    assert.deepEqual(data.languages, [])
+    assert.equal(data.block, null)
+    assert.equal(data.languageTotal, "")
+    assert.equal(habits.height(data), 120 + 18)
+  })
 })
 
 describe("groups 插件", () => {

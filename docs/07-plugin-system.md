@@ -94,7 +94,7 @@ export async function loadAll(): Promise<Array<{ name: string; plugin: Plugin }>
 | [`calendar`](#calendar) | `GET /users/{username}/calendar` | `16 + 12 + gridHeight + 14` | 90（53 列） |
 | [`contributions`](#contributions) | `GET /users/{username}/calendar` | `16 + 24 + 行数 × 24` | 136（4 项） |
 | `groups` | `/users/{username}` + `/users/{username}/groups` | `16 + 24 + 行数 × 24` | 60（拿不到列表时） |
-| `habits` | `GET /users/{username}/calendar` | `16 + 24 + 图表 56` | 96 |
+| [`habits`](#habits) | `GET /users/{username}/calendar` + 可选 `api.languageCommits()` | `16 + 24 + 图表 80 + 事实行 18 + 语言图(16 + 8 + 8 + 图例行数 × 18)` | 120（无数据）/ 138（有事实行）/ 206（事实行 + 2 行图例） |
 | [`people`](#people) | `GET /users/{username}/followers`、`/following` | `16 + 24 + 行数 × 24` | 136（5 人） |
 | [`pinned`](#pinned) | `GET /users/{username}/pinned-repos` | `16 + 24 + Σ(行高 + 6)`，行高 56 / 40 | 226（mock 3 条带描述） |
 | `repositories` | `GET /users/{username}/repos` | `16 + 24 + Σ(行高 + 6)`，行高 56 / 40 | 334（mock 5 条） |
@@ -373,6 +373,37 @@ export interface PeopleData {
   height: number
 }
 ```
+
+---
+
+## `habits`
+
+**活跃习惯卡**：星期分布柱形图 + 一行事实 + 最近 30 天按语言的提交分布（语言图仅 GitHub）。
+
+数据源 `GET /users/{username}/calendar`（星期分布、事实行）+ 可选 `api.languageCommits()`（语言图）。
+
+### 口径
+
+- 星期分布按**活跃量累计**（不是活跃天数）；活跃量按数据源能力选：CNB 用平台活跃分，GitHub 用每日总贡献数
+- 事实行只写从日历算得出来的两项：`Active on N/7 weekdays`、`Weekends X% of activity`；无数据时不渲染、不占高度
+- 语言图来自 GraphQL `commitContributionsByRepository`，口径是「最近 30 天按语言的提交数」：
+  前 5 种语言各占一格，其余并入 `Other`，没有主语言的仓库也归 `Other`
+- **上游那张「按小时」的图做不出来**：需要逐条 commit 时间戳，CNB 的 `commits[].time` 语义未定，不拿它推时段
+
+### 高度
+
+```
+16 + 24 + 图表 80 + 事实行 18（有数据时）+ 语言图(16 + 8 + 8 + 图例行数 × 18)
+```
+
+无数据 120 / 有事实行 138 / 事实行 + 2 行图例 206。事实行高度与语言图几何由**插件**算好放进
+`data.factsHeight` / `data.block`、片段只取用 —— 与 `achievements` 的 `data.cell` 同一个理由：
+高度契约要求声明值与实际排版严格一致。
+
+### 降级
+
+`api.languageCommits` 缺席（CNB / mock）或抛错时**整块不出语言图**：不拿仓库主语言冒充提交分布，
+也不让整块 habits 变成告警块。
 
 ---
 

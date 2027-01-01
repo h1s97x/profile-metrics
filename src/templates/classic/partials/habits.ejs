@@ -1,9 +1,11 @@
 <%
-  /* 活跃习惯：7 根细柱，对齐上游 lowlighter/metrics 的 .chart-bars ——
-     柱宽 7 + 1px 描边、圆头、按日历色阶上色（Math.ceil(占比 / 25%)），
-     柱顶贴着自己的柱子上沿标数值，柱底一排 10px 轴标签，
-     首尾两根贴齐内容左右边界（上游的 justify-content: space-between）。
-     高度不变：仍是 32(标题) + 16(数值留白) + 44(柱) + 4 + 16(轴标签)。 */
+  /* 活跃习惯：7 根细柱（星期分布）+ 一行事实 + 最近按语言的提交分布。
+     柱形画法对齐上游 lowlighter/metrics 的 .chart-bars：柱宽 7 + 1px 描边、圆头、
+     按日历色阶上色（Math.ceil(占比 / 25%)），柱顶贴着自己的柱子上沿标数值，
+     柱底一排 10px 轴标签，首尾两根贴齐内容左右边界。
+     事实行与语言图的几何全部取 data.factsHeight / data.block（插件算好），
+     片段不另算一份 —— 高度契约要求声明值与实际排版严格一致。
+     语言图只在插件给出 block 时才画：CNB 侧没有按语言的提交数据。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
@@ -15,6 +17,26 @@
   const barTop = top + PAD_TOP
   const labelTop = barTop + barH + 4
   const pitch = days.length > 1 ? (W - BAR_W) / (days.length - 1) : 0
+  const facts = Array.isArray(data.facts) ? data.facts : []
+  const factsHeight = Number(data.factsHeight) || 0
+  const factsTop = labelTop + 16
+  const block = data.block || null
+  const langs = Array.isArray(data.languages) ? data.languages : []
+  const langTop = factsTop + factsHeight
+  const langBarTop = block ? langTop + block.caption : 0
+  const legendTop = block ? langBarTop + block.bar + block.barGap : 0
+  const colW = block ? W / block.cols : 0
+  /* clipPath 的 id 带宽度：同一页拼多张卡时 id 相同但几何一致，不会互相裁错 */
+  const barId = `cm-habits-bar-${Math.round(W)}`
+  /* 逐段累加占比；最后一段吃掉舍入误差，保证整条铺满不留缝 */
+  let cursor = 0
+  const segments = langs.map((lang, index) => {
+    const percent = Math.max(0, Math.min(100, Number(lang.percent) || 0))
+    const x = (cursor / 100) * W
+    cursor += percent
+    const width = index === langs.length - 1 ? Math.max(0, W - x) : (percent / 100) * W
+    return { x, width, color: lang.color }
+  })
 %>
 <g class="plugin-habits" data-height="<%= height %>">
   <%- h.head({ icon: "clock", title: "Habits", metric: `peak ${data.best}`, right: R }) %>
@@ -37,4 +59,32 @@
       <%- h.text(h.fitText(day.label, pitch || W, 10), { x: cx, y: h.mid(labelTop, 16, 10), size: 10, tone: "muted", anchor: "middle" }) %>
     <% }) %>
   </g>
+  <% if (facts.length) { %>
+    <%- h.text(h.fitText(facts.join(" · "), W, 11), { x: L, y: h.mid(factsTop, factsHeight, 11), size: 11, tone: "muted" }) %>
+  <% } %>
+  <% if (block && langs.length) { %>
+    <g class="habits-languages">
+      <%- h.text(`Languages · last ${data.languageDays} days`, { x: L, y: h.mid(langTop, block.caption, 11), size: 11, tone: "muted" }) %>
+      <%- h.text(`${data.languageTotal} commits`, { x: R, y: h.mid(langTop, block.caption, 11), size: 11, tone: "muted", anchor: "end", cls: "cm-num" }) %>
+      <defs><clipPath id="<%= barId %>"><rect x="<%= L %>" y="<%= langBarTop %>" width="<%= W %>" height="<%= block.bar %>" rx="4" /></clipPath></defs>
+      <g class="habits-languages-bar" clip-path="url(#<%= barId %>)">
+        <% segments.forEach(segment => { %>
+          <%- h.rect({ x: L + segment.x, y: langBarTop, width: segment.width, height: block.bar, fill: segment.color }) %>
+        <% }) %>
+      </g>
+      <% langs.forEach((lang, index) => {
+        const row = Math.floor(index / block.cols)
+        const col = index % block.cols
+        const x = L + col * colW
+        const y = legendTop + row * block.row
+        const label = h.percent(Number(lang.percent) || 0)
+        const labelW = h.textWidth(label, 11)
+        const nameW = Math.max(12, colW - 14 - labelW - 6)
+      %>
+        <%- h.circle(x + 4, y + block.row / 2, 4, { fill: lang.color }) %>
+        <%- h.text(h.fitText(lang.name, nameW, 11), { x: x + 12, y: h.mid(y, block.row, 11), size: 11, tone: "fg" }) %>
+        <%- h.text(label, { x: x + colW - 4, y: h.mid(y, block.row, 11), size: 11, tone: "muted", anchor: "end", cls: "cm-num" }) %>
+      <% }) %>
+    </g>
+  <% } %>
 </g>
