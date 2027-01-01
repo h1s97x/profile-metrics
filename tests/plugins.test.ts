@@ -1304,6 +1304,32 @@ describe("groups 插件", () => {
     assert.equal(data.countOnly, false)
   })
 
+  test("用户详情带回团队列表时优先用它，不再打列表端点", async () => {
+    const paths: string[] = []
+    const api = makeApi({
+      user: async () => ({
+        username: "someone",
+        group_count: 2,
+        group_list: [
+          { name: "ZenKitX", slug: "ZenKitX" },
+          { name: "SDU-SNA", slug: "SDU-SNA", repos: "12" },
+        ],
+      }),
+      request: async (pathname: string) => {
+        paths.push(pathname)
+        return []
+      },
+    })
+    const data = await prepare(groups, { api, platform: "github" })
+
+    assert.deepEqual(paths, [], "用户详情已给出列表时不应再请求端点")
+    assert.deepEqual(data.groups.map((group: { name: string }) => group.name), ["ZenKitX", "SDU-SNA"])
+    assert.equal(data.groups[1].repos, "12")
+    assert.equal(data.total, 2)
+    assert.equal(data.countOnly, false)
+    assert.equal(data.title, "Organizations")
+  })
+
   test("CNB 平台查 groups 端点，文案保持 groups", async () => {
     const paths: string[] = []
     const api = makeApi({

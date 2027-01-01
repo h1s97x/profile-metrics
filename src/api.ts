@@ -66,6 +66,13 @@ export interface Repo {
   [key: string]: unknown
 }
 
+/** 团队项：GitHub organization / CNB group */
+export interface ApiGroup {
+  name: string
+  slug: string
+  repos?: string
+}
+
 export interface ApiUser {
   username: string
   id?: string
@@ -93,6 +100,13 @@ export interface ApiUser {
   twitter?: string
   /** 贡献过的仓库数，不含自己的仓库（GitHub `repositoriesContributedTo.totalCount`） */
   contributed_repo_count?: number
+  /**
+   * 所属团队列表。
+   * GitHub 由 GraphQL `user.organizations` 随用户查询一次带回（含私有成员身份，
+   * 公开列表端点 `/users/{u}/orgs` 看不到）；CNB 的用户接口没有这一项 ——
+   * 字段缺席时 groups 插件退回列表端点，拿不到再退化成计数。
+   */
+  group_list?: ApiGroup[]
 }
 
 /** 日历中的单日活跃记录 */

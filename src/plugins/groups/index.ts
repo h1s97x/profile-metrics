@@ -1,9 +1,10 @@
 /**
  * groups 插件 —— 参与的团队（CNB group / GitHub organization）。
  *
- * 数据源：用户详情里的计数 + 列表端点
- * - CNB：`GET /users/{username}`（group_count）+ `GET /users/{username}/groups`（列表）
- * - GitHub：`GET /users/{username}/orgs`（列表）+ 用户详情里的 organizations 计数
+ * 数据源：用户详情里的计数 + 团队列表
+ * - 用户详情带回 `group_list` 时直接用（GitHub：GraphQL `user.organizations`，
+ *   含私有成员身份；公开列表端点 `/users/{u}/orgs` 看不到）
+ * - 否则打列表端点：CNB `GET /users/{username}/groups`、GitHub `GET /users/{username}/orgs`
  *
  * CNB 的列表端点**未实测**：`Api` 接口里没有封装它，只能走 `api.request` 直连，
  * 而本地无令牌无法验证它是否存在、返回什么结构。
@@ -85,27 +86,38 @@ const groups: Plugin<GroupsData> = {
     const user = (await api.user(config.username)) ?? {}
     const fallbackTotal = Number(user.group_count) || 0
 
-    let items: unknown[] = []
-    try {
-      // GitHub 的对应端点是 orgs；CNB 侧是未封装的 groups
-      const pathname = github
-        ? `/users/${encodeURIComponent(config.username)}/orgs`
-        : `/users/${encodeURIComponent(config.username)}/groups`
-      items = toList(await api.request(pathname, { query: { per_page: PAGE_SIZE, page_size: PAGE_SIZE } }))
-    } catch {
-      // 端点不存在 / 无权限都走这里：退化成计数，不拖垮整张卡片
-      items = []
-    }
-
-    const rows: GroupRow[] = items.map(item => {
-      const group = (item ?? {}) as Record<string, unknown>
-      return {
-        // GitHub orgs 只有 login；CNB 可能给 name / nickname / slug / path
-        name: String(group.name ?? group.nickname ?? group.login ?? group.slug ?? group.path ?? ""),
-        slug: String(group.slug ?? group.path ?? group.login ?? ""),
-        repos: String(group.repo_count ?? ""),
+    let rows: GroupRow[] = []
+    const fromUser = Array.isArray(user.group_list) ? user.group_list : null
+    if (fromUser) {
+      // 用户详情已带回团队列表（GitHub：含私有成员身份），不再打列表端点
+      rows = fromUser.map(group => ({
+        name: String(group?.name ?? group?.slug ?? ""),
+        slug: String(group?.slug ?? group?.name ?? ""),
+        repos: String(group?.repos ?? ""),
+      })).filter(row => row.name)
+    } else {
+      let items: unknown[] = []
+      try {
+        // GitHub 的对应端点是 orgs；CNB 侧是未封装的 groups
+        const pathname = github
+          ? `/users/${encodeURIComponent(config.username)}/orgs`
+          : `/users/${encodeURIComponent(config.username)}/groups`
+        items = toList(await api.request(pathname, { query: { per_page: PAGE_SIZE, page_size: PAGE_SIZE } }))
+      } catch {
+        // 端点不存在 / 无权限都走这里：退化成计数，不拖垮整张卡片
+        items = []
       }
-    }).filter(row => row.name)
+
+      rows = items.map(item => {
+        const group = (item ?? {}) as Record<string, unknown>
+        return {
+          // GitHub orgs 只有 login；CNB 可能给 name / nickname / slug / path
+          name: String(group.name ?? group.nickname ?? group.login ?? group.slug ?? group.path ?? ""),
+          slug: String(group.slug ?? group.path ?? group.login ?? ""),
+          repos: String(group.repo_count ?? ""),
+        }
+      }).filter(row => row.name)
+    }
 
     const shown = limit > 0 ? rows.slice(0, limit) : rows
     const body = shown.length ? shown.length * (ROW_HEIGHT + ROW_GAP) : EMPTY_ROW

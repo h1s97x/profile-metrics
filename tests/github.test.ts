@@ -161,6 +161,42 @@ describe("createGithubApi · 用户", () => {
     assert.equal("contributed_repo_count" in user, false)
   })
 
+  test("团队列表随用户查询一次带回，nodes 为空时不写字段", async t => {
+    const { calls, restore } = router(() => ({
+      data: {
+        user: userNode({
+          organizations: {
+            totalCount: 2,
+            nodes: [{ login: "octo-org", name: "Octo Org" }, { login: "acme", name: null }],
+          },
+        }),
+      },
+    }))
+    t.after(restore)
+
+    const user = await createGithubApi({ token: "t0ken" }).user("octo")
+
+    // 列表随用户查询一起回来，不额外发请求；带自己令牌时能看到私有成员身份
+    assert.equal(calls.length, 1)
+    assert.match(String(calls[0].body.query), /organizations\(first: 20\)/)
+    assert.deepEqual(user.group_list, [
+      { name: "Octo Org", slug: "octo-org" },
+      { name: "acme", slug: "acme" },
+    ])
+    assert.equal(user.group_count, 2)
+  })
+
+  test("organizations.nodes 为空时不写 group_list，插件退回列表端点", async t => {
+    const { restore } = router(() => ({
+      data: { user: userNode({ organizations: { totalCount: 3, nodes: [] } }) },
+    }))
+    t.after(restore)
+
+    const user = await createGithubApi().user("octo")
+    assert.equal("group_list" in user, false)
+    assert.equal(user.group_count, 3)
+  })
+
   test("用户不存在时报出用户名", async t => {
     const { restore } = router(() => ({ data: { user: null } }))
     t.after(restore)

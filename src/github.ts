@@ -62,7 +62,7 @@ const USER_QUERY = /* GraphQL */ `
       following { totalCount }
       repositories(privacy: PUBLIC, ownerAffiliations: OWNER) { totalCount }
       starredRepositories { totalCount }
-      organizations { totalCount }
+      organizations(first: 20) { totalCount nodes { login name } }
       # 身份区元信息：上游 base 也有这三项，CNB 接口没有对应字段
       isHireable
       twitterUsername
@@ -381,6 +381,18 @@ export function createGithubApi({
     if (raw.twitterUsername) mapped.twitter = String(raw.twitterUsername)
     const contributed = Number(raw.repositoriesContributedTo?.totalCount)
     if (Number.isFinite(contributed) && contributed > 0) mapped.contributed_repo_count = contributed
+
+    // 团队列表：随用户查询一次带回。公开的 `/users/{u}/orgs` 看不到私有成员身份，
+    // 带自己令牌的 GraphQL `organizations` 能看到 —— 给字段就写，nodes 为空则不写，
+    // groups 插件退回列表端点（与 CNB 侧同一条降级路径）
+    const orgNodes = Array.isArray(raw.organizations?.nodes) ? raw.organizations.nodes : []
+    const groups = orgNodes
+      .map((org: any) => ({
+        name: String(org?.name || org?.login || ""),
+        slug: String(org?.login || org?.name || ""),
+      }))
+      .filter((group: { name: string }) => group.name)
+    if (groups.length) mapped.group_list = groups
 
     return mapped
   }
