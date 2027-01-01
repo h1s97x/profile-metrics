@@ -30,6 +30,7 @@
 | --- | --- | --- | --- | --- |
 | `limit` | `PLUGIN_REPOSITORIES_LIMIT` | number | `5` | 展示的仓库数量，0 表示全部<br>≥ 0，≤ 20 |
 | `sort` | `PLUGIN_REPOSITORIES_SORT` | string | "recent" | 排序方式<br>可选：`recent` / `stars` |
+| `description` | `PLUGIN_REPOSITORIES_DESCRIPTION` | boolean | `true` | 是否显示仓库描述（关闭后行高更小） |
 
 <!--/options-->
 
@@ -54,10 +55,12 @@ settings:
 ## 高度
 
 ```
-插件内边距(8×2) + 标题(24) + 行数 × (行高 22 + 间距 2)
+插件内边距(8×2) + 标题(24) + Σ(行高 + 间距 6)
 ```
 
-无仓库时为 `8×2 + 24 + 提示行 20`（60）。
+行高：有描述 56 / 无描述 40（名称行 20 + 描述行 18 + 计数行 18，见 `src/plugins/repo-row.ts`）。
+
+无仓库时为 `8×2 + 24 + 提示行 24`（64）。
 
 ## 相关
 

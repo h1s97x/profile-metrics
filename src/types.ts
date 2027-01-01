@@ -122,3 +122,41 @@ export interface Section<TData = any> {
   name?: string
   data?: TData
 }
+
+/**
+ * 仓库行：repositories / stars / activity / pinned 四个插件共用的行结构。
+ *
+ * 上游 lowlighter/metrics 里这四块用的是同一个 `.repository` 片段
+ * （图标 + 名称 + 日期 / 描述行 / 计数行），差别只在「标题行右侧写什么日期」。
+ * 因此行结构收敛到一处：插件只决定「取哪一行、日期写什么」，
+ * 版式由模板统一处理，四个插件不再各写一份而逐渐漂移。
+ *
+ * 放在 types.ts 而非某个插件里：渲染层的 `src/svg.ts` 也要用它画行，
+ * 而渲染层不允许依赖具体插件。
+ */
+export interface RepoRow {
+  /** 展示名：自己的仓库用 name，Star 的仓库用 owner/name */
+  label: string
+  /** 仓库描述；空串表示不渲染描述行（行高随之变小） */
+  description: string
+  language: string
+  /** 语言色（已过白名单，非法值回退中性灰） */
+  color: string
+  license: string
+  /** Star 数（已格式化） */
+  stars: string
+  /** fork 数（已格式化） */
+  forks: string
+  /** 开放 issue 数（已格式化）；`undefined` = 数据源给不出精确值，不展示 */
+  issues?: string
+  /** 开放 PR 数（已格式化）；`undefined` = 数据源给不出，不展示 */
+  pulls?: string
+  /** 是否为 fork：只有 GitHub GraphQL 给得出，CNB 无此字段时恒为 false */
+  fork: boolean
+  /** 标题行右侧的日期（已格式化）；空串表示没有 */
+  date: string
+  /** 日期前缀：updated / created / starred */
+  dateLabel: string
+  /** 该行占用的高度（设计单位）：有描述 56，无描述 40 */
+  height: number
+}

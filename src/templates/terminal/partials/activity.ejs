@@ -3,12 +3,22 @@
     <span class="term-prompt">$</span> activity <span class="term-comment"># <%= data.commits %> commits <%= data.pullRequests %> pr <%= data.codeReviews %> cr</span>
   </div>
   <% if (data.repos.length) { %>
-    <ul class="term-activity-list">
+    <ul class="term-repo-list">
       <% for (const repo of data.repos) { %>
-        <li class="term-activity-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
-          <span class="term-activity-name"><%= repo.name %></span>
-          <% if (repo.language) { %><span class="term-activity-lang"><%= repo.language %></span><% } %>
-          <span class="term-activity-stats"><%= repo.created %></span>
+        <li class="term-repo-row" style="height:<%= repo.height %>px;margin-bottom:<%= 6 %>px">
+          <div class="term-repo-line">
+            <span class="term-repo-name"><%= repo.label %></span>
+            <% if (repo.date) { %><span class="term-repo-date"><%= repo.dateLabel %> <%= repo.date %></span><% } %>
+          </div>
+          <% if (repo.description) { %><div class="term-repo-desc"><%= repo.description %></div><% } %>
+          <div class="term-repo-infos">
+            <% if (repo.language) { %><span><span style="color:<%= repo.color %>">●</span> <%= repo.language %></span><% } %>
+            <% if (repo.license) { %><span><%= repo.license %></span><% } %>
+            <span>★<%= repo.stars %></span>
+            <span>⑂<%= repo.forks %></span>
+            <% if (repo.issues !== undefined) { %><span>issues <%= repo.issues %></span><% } %>
+            <% if (repo.pulls !== undefined) { %><span>pr <%= repo.pulls %></span><% } %>
+          </div>
         </li>
       <% } %>
     </ul>

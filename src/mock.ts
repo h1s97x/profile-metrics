@@ -107,6 +107,9 @@ interface MockRepoOptions {
   secondColor?: string
   stars?: number
   forks?: number
+  issues?: number
+  pulls?: number
+  description?: string
   pinned?: boolean
   stared?: boolean
   access?: string
@@ -123,7 +126,7 @@ interface MockRepoOptions {
  * 语言在 `languages` / `second_languages` 对象里（而非 swagger 声明的 `language` 字段），
  * 且可能为空字符串 —— stacks 插件依赖这点做过滤。
  */
-function mockRepo(username: string, { index = 1, name, language = "", color = "", second = "", secondColor = "", stars = 0, forks = 0, pinned = false, stared = false, access = "Owner", starTime = "" }: MockRepoOptions): Repo {
+function mockRepo(username: string, { index = 1, name, language = "", color = "", second = "", secondColor = "", stars = 0, forks = 0, issues = 0, pulls = 0, description = "", pinned = false, stared = false, access = "Owner", starTime = "" }: MockRepoOptions): Repo {
   const path = `${username}/${name}`
   const touched = new Date(Date.now() - index * DAY).toISOString()
 
@@ -136,7 +139,7 @@ function mockRepo(username: string, { index = 1, name, language = "", color = ""
     flags: "Unknown",
     created_at: new Date(Date.now() - 200 * DAY).toISOString(),
     updated_at: touched,
-    description: "",
+    description,
     site: "",
     topics: "",
     license: "MIT",
@@ -151,8 +154,8 @@ function mockRepo(username: string, { index = 1, name, language = "", color = ""
     web_url: `https://cnb.cool/${path}`,
     path,
     tags: null,
-    open_issue_count: 0,
-    open_pull_request_count: 0,
+    open_issue_count: issues,
+    open_pull_request_count: pulls,
     languages: { language, color },
     second_languages: { language: second, color: secondColor },
     last_update_username: username,
@@ -179,9 +182,29 @@ const REPO_SPECS: Array<[string, string, string, string, number]> = [
   ["", "", "", "", 0],
 ]
 
+/**
+ * 每个仓库的描述与开放计数。
+ *
+ * 仓库行要同时覆盖「有描述 / 无描述」与「计数为 0 / 非 0」两种形态：
+ * 计数为 0 也要画出来（与上游一致），所以这里刻意留了 0 值；
+ * 描述留空则让行高走「无描述行」那条分支。
+ */
+const REPO_NOTES: Array<{ description: string; issues: number; pulls: number; forks: number }> = [
+  { description: "Profile metrics cards for GitHub and CNB — pure SVG, no Puppeteer.", issues: 12, pulls: 3, forks: 4 },
+  { description: "Command line toolkit for CNB pipelines.", issues: 3, pulls: 1, forks: 1 },
+  { description: "Tiny Go helpers for badge generation.", issues: 0, pulls: 0, forks: 2 },
+  { description: "", issues: 1, pulls: 0, forks: 0 },
+  { description: "Docs site built with a static generator.", issues: 5, pulls: 2, forks: 1 },
+  { description: "", issues: 0, pulls: 1, forks: 0 },
+  { description: "Shell snippets for CI bootstrapping.", issues: 2, pulls: 0, forks: 3 },
+  { description: "Docker images for reproducible builds.", issues: 0, pulls: 0, forks: 0 },
+  { description: "", issues: 4, pulls: 1, forks: 0 },
+  { description: "", issues: 0, pulls: 0, forks: 0 },
+]
+
 const fromSpec = (username: string, prefix: string, extra: { pinned?: boolean; stared?: boolean } = {}): Repo[] =>
   REPO_SPECS.map(([language, color, second, secondColor, stars], index) =>
-    mockRepo(username, { index: index + 1, name: `${prefix}-${index + 1}`, language, color, second, secondColor, stars, ...extra }))
+    mockRepo(username, { index: index + 1, name: `${prefix}-${index + 1}`, language, color, second, secondColor, stars, ...REPO_NOTES[index], ...extra }))
 
 /** 用户自己的仓库列表 */
 function mockRepos(username: string): Repo[] {
@@ -206,6 +229,7 @@ function mockStarredRepos(username: string): Repo[] {
       name: `starred-${index + 1}`,
       language, color, second, secondColor,
       stars: stars * 10,
+      ...REPO_NOTES[index],
       access: "Unknown",
       stared: true,
       // 刻意让返回顺序与 Star 时间相反：真实接口同样不保证二者一致，
@@ -239,7 +263,7 @@ function mockPeople(prefix: string, count: number): Person[] {
 function mockActivities(username: string): Activities {
   const detail = (index: number): ActivityRepoDetail => {
     const [language, color] = REPO_SPECS[index]
-    const repo = mockRepo(username, { index: index + 1, name: `repo-${index + 1}`, language, color, stars: index })
+    const repo = mockRepo(username, { index: index + 1, name: `repo-${index + 1}`, language, color, stars: index, ...REPO_NOTES[index] })
     // 与真实接口一致：activities 里的仓库详情不含 web_url 与 access
     delete repo.web_url
     delete repo.access

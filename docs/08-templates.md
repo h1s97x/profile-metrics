@@ -168,11 +168,11 @@ classic 片段里超长文本用 `h.fitText(text, maxWidth, size)` 截断加 `�
 
 ## 高度由插件决定，模板改不了
 
-两个模板对**同一份数据**渲染出**完全相同的高度**（设计高度 936；默认输出宽度 480 时输出高度 = `ceil(936 × 480/390)` = 1152）：
+两个模板对**同一份数据**渲染出**完全相同的高度**（设计高度 924；默认输出宽度 480 时输出高度 = `ceil(924 × 480/390)` = 1138）：
 
 ```
-classic   -> 480x1152
-terminal  -> 480x1152
+classic   -> 480x1138
+terminal  -> 480x1138
 ```
 
 因为 `height(data)` 是插件声明的，模板只是渲染方。
@@ -247,11 +247,12 @@ terminal 的 class 名带 `term-` 前缀，与 classic 的样式互不干扰。
 | 插件 | classic | terminal |
 | --- | --- | --- |
 | `base` | 头像 + 昵称 + 图标元信息行 + 统计条 | `$ whoami` + 文本行 + 统计短语 |
-| `pinned` | 仓库图标 + 名称 + 描述 + 元数据行（★ / fork / issue / 语言色点 / license） | `$ ls ~/pinned` + 单行条目 |
+| `pinned` | 仓库行：图标 + 名称 + 标题行日期（created）+ 描述行 + 计数行（语言色点 / license / ★ / fork / issue / PR） | `$ ls ~/pinned` + 三段式条目（名称 / 描述 / 计数） |
 | `calendar` | 色块热力图 + 月份标签 | `$ activity --metric=x` + 色块 + 图例 |
 | `stacks` | 整体占比条 + 圆点明细行 | `███░░░` 字符条 |
-| `repositories` | 仓库行（图标 + 名称 + 标题行日期）+ ★ / fork / 语言色点 | `$ ls ~/repos` + 单行条目 |
-| `activity` | 计数副标题 + 仓库行（图标 + 名称 + 标题行创建日期） | `$ activity` + 单行条目 |
+| `repositories` | 仓库行：同上，日期为 updated | `$ ls ~/repos` + 三段式条目 |
+| `stars` | 仓库行：名称用 owner/name，日期为 starred | `$ stars` + 三段式条目 |
+| `activity` | 计数副标题 + 仓库行（日期为 created） | `$ activity` + 三段式条目 |
 | `achievements` | 4 列成就环（进度环 + 图标 + 名称 + 计数胶囊） | 两列文本 + `✓` / `·` 标记 |
 | `streaks` | 三个大数字横排 | 单行 `current 12d · longest 45d` |
 | `score` | 12 根月度柱子 | `▁▃▇…` 字符柱 |
@@ -260,6 +261,11 @@ terminal 的 class 名带 `term-` 前缀，与 classic 的样式互不干扰。
 | `steam` | 玩家信息行 + 每款游戏一块（图标/类型/时长/成就） | `$ steam` + 文本行 |
 | `contributions` | 圆点 + 名称 + 进度条 + 数值 | `$ contributions --year=…` + 字符条行 |
 | `people` | 粉丝 / 关注 / 互关名单 | `$ people` + 文本行 |
+
+四个仓库行插件的 classic 片段共用 `h.repoRow(row, { top, width: innerWidth, scale })`：
+标题行 20 + 描述行 18 + 计数行 18（有描述 56，无描述 40），行距 6，全部按设计单位；
+计数行与日期按上游 480px 的绝对像素排（`h.px(值, scale)`），一行放不下时先逐级收紧项间距
+（16 → 12 → 8 → 6 → 4），仍放不下才从尾部丢项，保证不越出卡片右边界。
 
 高度由插件声明，因此上表每一行在两个模板下**高度相同**、呈现不同 ——
 `achievements` 尤其明显：classic 排 4 列，terminal 必须排 2 列才装得下同一个高度。

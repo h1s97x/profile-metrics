@@ -19,6 +19,9 @@ const INDIRECT = [
   "git-commit", "git-pull-request", "eye", "alert-circle", "zap",
   "package", "star", "users", "calendar", "user",
   "code", "organization", "location", "link", "clock", "gamepad", "steam",
+  // 仓库行（repositories / stars / activity / pinned）的图标收在 src/svg.ts 的 repoRow() 里，
+  // 不在扫描范围内，因此在这里显式登记
+  "repo", "fork", "dot", "law", "issue",
 ]
 
 /** 自绘的实心图标（Octicons 没有）：允许 24 viewBox */

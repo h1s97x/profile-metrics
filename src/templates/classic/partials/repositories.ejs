@@ -1,38 +1,19 @@
 <%
-  /* 最近更新仓库：每行对齐上游 lowlighter/metrics 的 .repository ——
-     标题行 = 16px 仓库图标 + 主色名称（14px 常规字重，与上游 .name 一致）+ 右对齐 10px 灰日期（updated <date>），
-     元数据行缩进到名称正下方：★ 计数 + fork 计数 + 语言色点（用接口给的真实语言色）+ 语言名。
-     计数为 0 的项省略。行距与声明高度不变。 */
-  const L = 8
+  /* 最近更新仓库：版式对齐上游 lowlighter/metrics 的 .repository ——
+     标题行（16px 图标 + 主色名称 + 右对齐日期）、可选描述行、计数行（语言 / license / ★ / fork / issue / PR）。
+     行结构与 stars / activity / pinned 共用 h.repoRow()，行高由数据给出（有描述 56 / 无描述 40），
+     因此这里只做累加定位，不写死行距。 */
   const R = innerWidth - 8
-  const W = R - L
-  const PITCH = 44
-  const ICON = 16
-  const NAME_X = L + ICON + 8
-  const NAME_W = W - (NAME_X - L)
 %>
 <g class="plugin-repositories" data-height="<%= height %>">
   <%- h.head({ icon: "package", title: "Repositories", metric: `${h.compact(data.total)} repositories`, right: R }) %>
   <% if (data.repos && data.repos.length) { %>
-    <% data.repos.forEach((repo, index) => {
-      const top = 32 + index * PITCH
-      const metaTop = top + 20
-      const date = repo.updated ? `updated ${repo.updated}` : ""
-      const dateW = date ? h.textWidth(date, 10) + 8 : 0
-      const items = []
-      if (String(repo.stars) !== "0") items.push({ icon: "star", text: String(repo.stars) })
-      if (String(repo.forks) !== "0") items.push({ icon: "fork", text: String(repo.forks) })
-      if (repo.language) items.push({ icon: "dot", iconTone: repo.color, text: repo.language })
-      const meta = h.metaRun(items, { x: NAME_X, y: metaTop })
-    %>
-      <%- h.icon("repo", { x: L, y: top + 2, size: ICON, tone: "icon" }) %>
-      <%- h.text(h.fitText(repo.name, NAME_W - dateW, 14), { x: NAME_X, y: top + 15, size: 14, tone: "accent" }) %>
-      <% if (date) { %>
-        <%- h.text(date, { x: R, y: h.mid(top, 20, 10), size: 10, tone: "muted", anchor: "end" }) %>
-      <% } %>
-      <g class="repo-meta"><%- meta.svg %></g>
+    <% let top = 32 %>
+    <% data.repos.forEach(repo => { %>
+      <%- h.repoRow(repo, { top, width: innerWidth, scale }) %>
+      <% top += repo.height + 6 %>
     <% }) %>
   <% } else { %>
-    <%- h.text("No repositories", { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
+    <%- h.text("No repositories", { x: 8, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
   <% } %>
 </g>

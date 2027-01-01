@@ -6,37 +6,27 @@
  * 为什么不拿 commits[] 做时间线：实测 `commits[].detail` **只有 `path`**
  * （不是完整 commit 对象），`time` 是数字而非时间戳，语义未定 ——
  * 拿它排出来的「最近动态」顺序没有依据，所以只展示顶层计数与 `repos[]`。
+ *
+ * 行结构与 repositories / stars / pinned 共用 `plugins/repo-row.ts`。
  */
 
+import { enrichRepos, repoRow, rowsHeight } from "../repo-row.ts"
 import type { Repo } from "../../api.ts"
-import type { Plugin } from "../../types.ts"
-
-const TITLE_HEIGHT = 24
-const ROW_HEIGHT = 40
-const ROW_GAP = 4
-const PADDING = 8
-const EMPTY_ROW = 24
-const OTHER_COLOR = "#8b949e"
-
-export interface ActivityRepoRow {
-  name: string
-  language: string
-  color: string
-  stars: string
-  created: string
-}
+import type { Plugin, RepoRow } from "../../types.ts"
 
 export interface ActivityData {
-  repos: ActivityRepoRow[]
+  repos: RepoRow[]
   commits: number
   pullRequests: number
   codeReviews: number
   issues: number
+  description: boolean
   height: number
 }
 
 interface ActivityOptions {
   limit: number
+  description: boolean
 }
 
 const activity: Plugin<ActivityData> = {
@@ -50,12 +40,17 @@ const activity: Plugin<ActivityData> = {
       max: 20,
       description: "展示的仓库数量，0 表示全部",
     },
+    description: {
+      type: "boolean",
+      default: true,
+      description: "是否显示仓库描述（关闭后行高更小）",
+    },
   },
 
   height: data => data.height,
 
   async prepare({ api, config, utils, options }): Promise<ActivityData> {
-    const { limit } = options as ActivityOptions
+    const { limit, description } = options as ActivityOptions
     const data = (await api.activities(config.username)) ?? {}
 
     const entries = Array.isArray(data.repos) ? data.repos : []
@@ -64,27 +59,25 @@ const activity: Plugin<ActivityData> = {
       new Date(b.create_at ?? 0).getTime() - new Date(a.create_at ?? 0).getTime())
     const shown = limit > 0 ? ordered.slice(0, limit) : ordered
 
-    const rows: ActivityRepoRow[] = shown.map(entry => {
-      // ActivityRepoDetail 只剩索引签名（Omit 遇到索引签名会退化），
-      // 取不到具名字段的类型，因此这里按 Partial<Repo> 读
-      const repo = (entry?.detail ?? {}) as Partial<Repo>
-      return {
-        name: repo.name ?? "",
-        language: repo.languages?.language ?? "",
-        color: utils.safeColor(repo.languages?.color, OTHER_COLOR),
-        stars: utils.formatNumber(repo.star_count ?? 0),
-        created: utils.formatDate(entry?.create_at),
-      }
-    })
+    // ActivityRepoDetail 只剩索引签名（Omit 遇到索引签名会退化），
+    // 取不到具名字段的类型，因此这里按 Repo 读
+    const details = shown.map(entry => (entry?.detail ?? {}) as Repo)
+    const enriched = await enrichRepos(api, details)
+    const rows = enriched.map((repo, index) => repoRow(repo, utils, {
+      label: repo.name ?? "",
+      dateLabel: "created",
+      date: utils.formatDate(shown[index]?.create_at),
+      showDescription: description,
+    }))
 
-    const body = rows.length ? rows.length * (ROW_HEIGHT + ROW_GAP) : EMPTY_ROW
     return {
       repos: rows,
       commits: Number(data.commit_count) || 0,
       pullRequests: Number(data.pull_request_count) || 0,
       codeReviews: Number(data.code_review_count) || 0,
       issues: Number(data.issues_count) || 0,
-      height: PADDING * 2 + TITLE_HEIGHT + body,
+      description,
+      height: rowsHeight(rows),
     }
   },
 }

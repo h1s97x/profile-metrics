@@ -34,6 +34,23 @@ export interface Repo {
   star_count?: number
   fork_count?: number
   open_issue_count?: number
+  /**
+   * 开放 PR 数。
+   * CNB 的仓库对象直接带；GitHub 的 REST 列表没有，需要 `enrichRepos` 走 GraphQL 补齐。
+   */
+  open_pull_request_count?: number
+  /**
+   * 是否为 fork。
+   * 只有 GitHub GraphQL 的 `isFork` 给得出；CNB 的仓库对象无此字段，插件按 false 处理。
+   */
+  is_fork?: boolean
+  /**
+   * GitHub REST 列表的 `open_issues_count` 把 PR 也算在内。
+   * 为 true 时插件不把该字段当 issue 数展示；`enrichRepos` 补齐精确值后清除。
+   */
+  issue_count_includes_prs?: boolean
+  /** GitHub 全局节点 ID（`nodes(ids:)` 补齐计数时定位仓库用） */
+  node_id?: string
   created_at?: string
   updated_at?: string
   last_updated_at?: string
@@ -169,6 +186,14 @@ export interface Api {
   capabilities?: ApiCapabilities
   /** 按类型的贡献总计（仅 GitHub 实现） */
   contributions?(username: string, year?: number): Promise<ContributionTotals>
+  /**
+   * 为**已经决定要展示的那几行**补齐列表接口拿不到的字段（可选：仅 GitHub 实现）。
+   *
+   * GitHub 的 REST 仓库列表只给 `open_issues_count`（含 PR），issue / PR 的精确值与
+   * `isFork` 只能走 GraphQL。实现方只补传进来的这几行，不为整份列表发请求。
+   * 未实现时插件直接用列表接口的原样字段。
+   */
+  enrichRepos?(repos: Repo[]): Promise<Repo[]>
 }
 
 export function createApi({ endpoint, token, timeout = 15000 }: { endpoint: string; token?: string; timeout?: number }): Api {

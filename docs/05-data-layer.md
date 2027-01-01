@@ -187,7 +187,10 @@ config.mock ── true ──> createMockApi()        （离线，不发起任�
 | `second_languages` | REST 只给主语言名，不给字节与次语言，字段缺省 |
 | 语言色 | REST 不给颜色，查 `src/github-colors.ts` 的 linguist 色表（`languageColor()`）；未知语言留空由插件兜底 |
 | `last_updated_at` | 取 `pushed_at`（`updated_at` 改个设置也会变，口径不符） |
-| `open_issue_count` | REST 列表的 `open_issues_count` 把 PR 也算在内，比 CNB 口径大；置顶仓库走 GraphQL `issues(states: OPEN)`，只数 issue（`Repository` 上**没有** `openIssues` 字段，用它会让整个查询报错） |
+| `open_issue_count` | REST 列表的 `open_issues_count` 把 PR 也算在内，比 CNB 口径大；置顶仓库走 GraphQL `issues(states: OPEN)`，只数 issue（`Repository` 上**没有** `openIssues` 字段，用它会让整个查询报错）。列表接口拿到的值带 `issue_count_includes_prs: true` 标记，插件据此**不展示** issue 数，直到 `enrichRepos` 补齐精确值 |
+| `open_pull_request_count` | REST 列表接口不给；`enrichRepos` 用一次批量 GraphQL（`nodes(ids: $ids)` + `pullRequests(states: OPEN)`）按 `node_id` 补齐。补齐失败只告警、不抛错，此时插件不展示 PR 数 |
+| `is_fork` | 只有 GraphQL 的 `isFork` 给得出；CNB 仓库对象没有该字段 → 恒 `false`，标题行不换 fork 图标 |
+| `enrichRepos` | 可选能力（`Api.enrichRepos?`）：只有 GitHub 实现，CNB 侧不实现，插件检测不到就跳过 |
 | license | `spdx_id` 为 `NOASSERTION` 时回落 `name` |
 | `Person.is_following` | 恒 `false`（CNB 语义不对称，`people` 插件一律用交集判定） |
 | 仓库排序 | REST 只支持 `created` / `updated` / `pushed`，没有按 star 数排序 |

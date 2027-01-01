@@ -90,19 +90,35 @@ export async function loadAll(): Promise<Array<{ name: string; plugin: Plugin }>
 | --- | --- | --- | --- |
 | [`base`](#base) | `GET /users/{username}` | `16 + 身份区 + (showStats ? 60 : 0)` | 180 |
 | `achievements` | `/users/{username}` + `/calendar` + `/activities` | `16 + 24 + 行数 × 80 + (行数 - 1) × 8`，每行 4 列 | 208（8 枚，两行） |
-| `activity` | `GET /users/{username}/activities` | `16 + 24 + 行数 × 24` | 136（5 条） |
+| `activity` | `GET /users/{username}/activities` | `16 + 24 + Σ(行高 + 6)`，行高 56 / 40 | 226（mock 3 条） |
 | [`calendar`](#calendar) | `GET /users/{username}/calendar` | `16 + 12 + gridHeight + 14` | 90（53 列） |
 | [`contributions`](#contributions) | `GET /users/{username}/calendar` | `16 + 24 + 行数 × 24` | 136（4 项） |
 | `groups` | `/users/{username}` + `/users/{username}/groups` | `16 + 24 + 行数 × 24` | 60（拿不到列表时） |
 | `habits` | `GET /users/{username}/calendar` | `16 + 24 + 图表 56` | 96 |
 | [`people`](#people) | `GET /users/{username}/followers`、`/following` | `16 + 24 + 行数 × 24` | 136（5 人） |
-| [`pinned`](#pinned) | `GET /users/{username}/pinned-repos` | `16 + 24 + Σ(行高 + 6)` | 160（3 条带描述） |
-| `repositories` | `GET /users/{username}/repos` | `16 + 24 + 行数 × 24` | 136（5 条） |
+| [`pinned`](#pinned) | `GET /users/{username}/pinned-repos` | `16 + 24 + Σ(行高 + 6)`，行高 56 / 40 | 226（mock 3 条带描述） |
+| `repositories` | `GET /users/{username}/repos` | `16 + 24 + Σ(行高 + 6)`，行高 56 / 40 | 334（mock 5 条） |
 | `score` | `GET /users/{username}/calendar` | `16 + 24 + 图表 56` | 96 |
 | [`stacks`](#stacks) | `GET /users/{username}/repos` | `16 + 24 + 占比条 18 + 行数 × 26` | 292（8 项 + Other） |
-| [`stars`](#stars) | `GET /users/{username}/stared-repos` | `16 + 24 + 行数 × 24` | 136（5 个） |
+| [`stars`](#stars) | `GET /users/{username}/stared-repos` | `16 + 24 + Σ(行高 + 6)`，行高 56 / 40 | 272（mock 4 个） |
 | `steam` | Steam Web API | `16 + 24 + Σ(区块 + 10)`；游戏块 = max(32, 16 + 14×行数 + 成就明细) | 318（player + 1 + 1） |
 | `streaks` | `GET /users/{username}/calendar` | `16 + 24 + 数字区 48` | 88 |
+
+---
+
+## 仓库行共用实现（`src/plugins/repo-row.ts`）
+
+`pinned` / `repositories` / `stars` / `activity` 展示的是同一种行：字段与行高收敛在
+`src/plugins/repo-row.ts`，classic 片段共用 `src/svg.ts` 的 `repoRow()`，terminal 共用 `.term-repo-*`。
+
+| 项 | 口径 |
+| --- | --- |
+| 行结构 | 标题行（16px 图标 + 主色名称 + 右对齐日期）→ 描述行（单行，超宽截断）→ 计数行 |
+| 行高 | 有描述 56 / 无描述 40（设计单位），行距 6；空列表给一行 24px 提示 |
+| 计数行顺序 | 语言色点 + 语言名 → license → ★ → fork → issue → PR（与上游 `.infos` 一致） |
+| 计数行字号 | 13px 文字 / 16px 图标 / 16px 项间距 —— 上游 480px 下的原值，片段用 `px(值, scale)` 换算回设计坐标 |
+| 不造数据 | ★ / fork 恒显示（0 也画）；issue / PR 只有拿到**精确值**才画；fork 标记只有 GitHub GraphQL 给得出 |
+| 补齐 | `enrichRepos(api, repos)`：可选能力，失败只告警并回退列表接口字段，插件不会变成告警块 |
 
 ---
 
@@ -372,9 +388,9 @@ export interface PeopleData {
 ### 高度
 
 ```
-height = 8×2(内边距) + 24(标题) + 行数 × (行高 + 6)
-行高   = description ? 34 : 18
-无仓库时：8×2 + 24 + 20(提示行)
+height = 8×2(内边距) + 24(标题) + Σ(行高 + 6)
+行高   = 有描述 56 / 无描述 40
+无仓库时：8×2 + 24 + 24(提示行) = 64
 ```
 
 ### 要点
@@ -382,18 +398,18 @@ height = 8×2(内边距) + 24(标题) + 行数 × (行高 + 6)
 - **不做重排**：置顶顺序是用户手动安排的意图，按 star 数重排会覆盖掉它
 - 默认 `limit` 只有 3（实测置顶数量通常很少）
 - 描述可能很长（实测 100+ 字），渲染时按单行截断 —— 高度契约要求行高固定，不能让内容撑高
+- 计数行六项（语言色点 / license / ★ / fork / issue / PR）按上游 `.infos` 顺序排；issue / PR 只在拿到精确值时画
 - 语言色经 `utils.safeColor` 白名单校验后才传给模板
 
 ### 数据结构（`PinnedData`）
 
 ```typescript
-36:43:src/plugins/pinned/index.ts
+24:30:src/plugins/pinned/index.ts
 export interface PinnedData {
-  repos: PinnedRow[]   // { name, description, language, color, license, stars, forks, issues }
+  repos: RepoRow[]   // 仓库行共用结构，见 src/plugins/repo-row.ts
   total: number
   shown: number
   description: boolean
-  rowHeight: number
   height: number
 }
 ```
@@ -480,11 +496,12 @@ export interface StacksData {
 ### 数据结构（`StarsData`）
 
 ```typescript
-31:36:src/plugins/stars/index.ts
+20:26:src/plugins/stars/index.ts
 export interface StarsData {
-  repos: StarsRow[]  // { path, language, color, stars }
+  repos: RepoRow[]  // label 用 path（owner/name），与 pinned 的 name 区分
   total: number
   shown: number
+  description: boolean
   height: number
 }
 ```

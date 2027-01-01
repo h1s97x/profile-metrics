@@ -1,39 +1,18 @@
 <%
-  /* 置顶仓库：16px 仓库图标 + 主色名称（14px 常规字重）+ 可选 12px 描述 + 一行元数据
-     （★ 计数、fork 图标计数、issue 图标计数、语言色点 + 语言名、law 图标 + license），
-     全部缩进到名称正下方 —— 与上游 lowlighter/metrics 的 .repository 同一套版式。 */
-  const L = 8
+  /* 置顶仓库：版式对齐上游 lowlighter/metrics 的 .repository ——
+     标题行（16px 图标 + 主色名称 + 右对齐 created 日期）、可选描述行、计数行
+     （语言 / license / ★ / fork / issue / PR）。行结构与 repositories / stars / activity 共用 h.repoRow()。 */
   const R = innerWidth - 8
-  const W = R - L
-  const rowH = Number(data.rowHeight) || 38
-  const withDesc = !!data.description
-  const PITCH = rowH + 6
-  const ICON = 16
-  const NAME_X = L + ICON + 8
-  const NAME_W = W - (NAME_X - L)
 %>
 <g class="plugin-pinned" data-height="<%= height %>">
   <%- h.head({ icon: "bookmark", title: "Pinned", metric: `${h.compact(data.total)} repositories`, right: R }) %>
   <% if (data.repos && data.repos.length) { %>
-    <% data.repos.forEach((repo, index) => {
-      const top = 32 + index * PITCH
-      const metaTop = withDesc ? top + 38 : top + 20
-      const items = []
-      if (String(repo.stars) !== "0") items.push({ icon: "star", text: String(repo.stars) })
-      if (String(repo.forks) !== "0") items.push({ icon: "fork", text: String(repo.forks) })
-      if (Number(repo.issues) > 0) items.push({ icon: "issue", text: h.compact(repo.issues) })
-      if (repo.language) items.push({ icon: "dot", iconTone: repo.color, text: repo.language })
-      if (repo.license) items.push({ icon: "law", text: repo.license })
-      const meta = h.metaRun(items, { x: NAME_X, y: metaTop })
-    %>
-      <%- h.icon("repo", { x: L, y: top + 2, size: ICON, tone: "icon" }) %>
-      <%- h.text(h.fitText(repo.name, NAME_W, 14), { x: NAME_X, y: top + 15, size: 14, tone: "accent" }) %>
-      <% if (withDesc && repo.description) { %>
-        <%- h.text(h.fitText(repo.description, NAME_W, 12), { x: NAME_X, y: top + 31, size: 12, tone: "muted" }) %>
-      <% } %>
-      <g class="pinned-meta"><%- meta.svg %></g>
+    <% let top = 32 %>
+    <% data.repos.forEach(repo => { %>
+      <%- h.repoRow(repo, { top, width: innerWidth, scale }) %>
+      <% top += repo.height + 6 %>
     <% }) %>
   <% } else { %>
-    <%- h.text("No pinned repositories", { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
+    <%- h.text("No pinned repositories", { x: 8, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
   <% } %>
 </g>

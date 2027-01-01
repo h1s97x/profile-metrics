@@ -6,36 +6,28 @@
  * 与 `pinned` / `stars` 的区别：那两个是「用户挑出来的」，
  * 这个按更新时间（或 Star 数）展现用户实际在维护什么，
  * 回答的是「我最近在做什么」。
+ *
+ * 行结构与 stars / activity / pinned 共用 `plugins/repo-row.ts`，
+ * 与上游 lowlighter/metrics 的 `.repository` 片段同一套版式。
  */
 
-import type { Plugin } from "../../types.ts"
+import { enrichRepos, repoRow, rowsHeight } from "../repo-row.ts"
+import type { Plugin, RepoRow } from "../../types.ts"
 
-const TITLE_HEIGHT = 24
-const ROW_HEIGHT = 40
-const ROW_GAP = 4
-const PADDING = 8
-const EMPTY_ROW = 24
 const SCAN_LIMIT = 100
-const OTHER_COLOR = "#8b949e"
-
-export interface RepositoryRow {
-  name: string
-  language: string
-  color: string
-  stars: string
-  forks: string
-  updated: string
-}
 
 export interface RepositoriesData {
-  repos: RepositoryRow[]
+  repos: RepoRow[]
   total: number
+  /** 是否渲染描述行（与插件参数同名，模板据此决定要不要留描述行位置） */
+  description: boolean
   height: number
 }
 
 interface RepositoriesOptions {
   limit: number
   sort: string
+  description: boolean
 }
 
 const repositories: Plugin<RepositoriesData> = {
@@ -55,12 +47,17 @@ const repositories: Plugin<RepositoriesData> = {
       values: ["recent", "stars"],
       description: "排序方式",
     },
+    description: {
+      type: "boolean",
+      default: true,
+      description: "是否显示仓库描述（关闭后行高更小）",
+    },
   },
 
   height: data => data.height,
 
   async prepare({ api, config, utils, options }): Promise<RepositoriesData> {
-    const { limit, sort } = options as RepositoriesOptions
+    const { limit, sort, description } = options as RepositoriesOptions
     const repos = (await api.repos(config.username, { limit: SCAN_LIMIT })) ?? []
 
     // 接口已按 last_updated_at 倒序返回，recent 时保持原序，不再二次排序
@@ -69,21 +66,20 @@ const repositories: Plugin<RepositoriesData> = {
       : repos
     const shown = limit > 0 ? ordered.slice(0, limit) : ordered
 
-    const rows: RepositoryRow[] = shown.map(repo => ({
-      name: repo.name,
-      language: repo.languages?.language ?? "",
-      // 颜色会插进 style 属性，必须过白名单
-      color: utils.safeColor(repo.languages?.color, OTHER_COLOR),
-      stars: utils.formatNumber(repo.star_count ?? 0),
-      forks: utils.formatNumber(repo.fork_count ?? 0),
-      updated: utils.formatDate(repo.last_updated_at ?? repo.updated_at),
+    // 只为要展示的这几行补精确计数（GitHub 侧），不为整份列表发请求
+    const enriched = await enrichRepos(api, shown)
+    const rows = enriched.map(repo => repoRow(repo, utils, {
+      label: repo.name ?? "",
+      dateLabel: "updated",
+      date: utils.formatDate(repo.last_updated_at ?? repo.updated_at),
+      showDescription: description,
     }))
 
-    const body = rows.length ? rows.length * (ROW_HEIGHT + ROW_GAP) : EMPTY_ROW
     return {
       repos: rows,
       total: repos.length,
-      height: PADDING * 2 + TITLE_HEIGHT + body,
+      description,
+      height: rowsHeight(rows),
     }
   },
 }

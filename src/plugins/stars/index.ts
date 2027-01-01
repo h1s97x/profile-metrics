@@ -9,35 +9,26 @@
  *   否则满屏同名仓库看不出归属 —— 这也是 mock 里刻意把 owner 设成 upstream-N 的原因
  * - sort 默认是 recent：按 star_time 倒序，但接口不保证该字段存在，
  *   缺字段时退化为保持接口原有顺序（通常是最近 star 在前）
+ *
+ * 行结构与 repositories / activity / pinned 共用 `plugins/repo-row.ts`。
  */
 
+import { enrichRepos, repoRow, rowsHeight } from "../repo-row.ts"
 import type { Repo } from "../../api.ts"
-import type { Plugin } from "../../types.ts"
-
-const PADDING = 8
-const TITLE_HEIGHT = 24
-const ROW_HEIGHT = 40
-const ROW_GAP = 4
-const EMPTY_HEIGHT = 24
-const OTHER_COLOR = "#8b949e"
-
-export interface StarsRow {
-  path: string
-  language: string
-  color: string
-  stars: string
-}
+import type { Plugin, RepoRow } from "../../types.ts"
 
 export interface StarsData {
-  repos: StarsRow[]
+  repos: RepoRow[]
   total: number
   shown: number
+  description: boolean
   height: number
 }
 
 interface StarsOptions {
   limit: number
   sort: string
+  description: boolean
 }
 
 const asList = (value: unknown): Repo[] => (Array.isArray(value) ? value as Repo[] : [])
@@ -59,12 +50,17 @@ const stars: Plugin<StarsData> = {
       values: ["recent", "stars"],
       description: "排序方式：recent 按 Star 时间倒序，stars 按 Star 数倒序",
     },
+    description: {
+      type: "boolean",
+      default: true,
+      description: "是否显示仓库描述（关闭后行高更小）",
+    },
   },
 
   height: data => data.height,
 
   async prepare({ api, config, utils, options }): Promise<StarsData> {
-    const { limit, sort } = options as StarsOptions
+    const { limit, sort, description } = options as StarsOptions
     const repos = asList(await api.starredRepos(config.username))
 
     const sorted = [...repos]
@@ -76,21 +72,20 @@ const stars: Plugin<StarsData> = {
     }
 
     const visible = limit > 0 ? sorted.slice(0, limit) : []
-    const rows: StarsRow[] = visible.map(repo => ({
-      path: repo.path || repo.name || "",
-      language: repo.languages?.language ?? "",
-      // 颜色会插进 style 属性，必须过白名单
-      color: utils.safeColor(repo.languages?.color, OTHER_COLOR),
-      stars: utils.formatNumber(repo.star_count ?? 0),
+    const enriched = await enrichRepos(api, visible)
+    const rows = enriched.map(repo => repoRow(repo, utils, {
+      label: repo.path || repo.name || "",
+      dateLabel: "starred",
+      date: utils.formatDate(repo.star_time),
+      showDescription: description,
     }))
-
-    const body = rows.length ? rows.length * (ROW_HEIGHT + ROW_GAP) : EMPTY_HEIGHT
 
     return {
       repos: rows,
       total: repos.length,
       shown: rows.length,
-      height: PADDING * 2 + TITLE_HEIGHT + body,
+      description,
+      height: rowsHeight(rows),
     }
   },
 }

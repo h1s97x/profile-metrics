@@ -1,30 +1,18 @@
 <%
-  /* 收藏仓库：16px 仓库图标 + 主色名称（owner/name，14px 常规字重）+ 一行元数据（★ 计数、语言色点 + 语言名），
-     元数据缩进到名称正下方 —— 与上游 lowlighter/metrics 的 .repository 同一套版式。★0 省略。 */
-  const L = 8
+  /* 我 Star 的仓库：版式对齐上游 lowlighter/metrics 的 .repository ——
+     标题行（16px 图标 + 主色 owner/name + 右对齐 starred 日期）、可选描述行、计数行。
+     行结构与 repositories / activity / pinned 共用 h.repoRow()。 */
   const R = innerWidth - 8
-  const W = R - L
-  const PITCH = 44
-  const ICON = 16
-  const NAME_X = L + ICON + 8
-  const NAME_W = W - (NAME_X - L)
 %>
 <g class="plugin-stars" data-height="<%= height %>">
   <%- h.head({ icon: "star", title: "Stars", metric: `${h.compact(data.total)} starred`, right: R }) %>
   <% if (data.repos && data.repos.length) { %>
-    <% data.repos.forEach((repo, index) => {
-      const top = 32 + index * PITCH
-      const metaTop = top + 20
-      const items = []
-      if (String(repo.stars) !== "0") items.push({ icon: "star", text: String(repo.stars) })
-      if (repo.language) items.push({ icon: "dot", iconTone: repo.color, text: repo.language })
-      const meta = h.metaRun(items, { x: NAME_X, y: metaTop })
-    %>
-      <%- h.icon("repo", { x: L, y: top + 2, size: ICON, tone: "icon" }) %>
-      <%- h.text(h.fitText(repo.path || repo.name, NAME_W, 14), { x: NAME_X, y: top + 15, size: 14, tone: "accent" }) %>
-      <g class="stars-meta"><%- meta.svg %></g>
+    <% let top = 32 %>
+    <% data.repos.forEach(repo => { %>
+      <%- h.repoRow(repo, { top, width: innerWidth, scale }) %>
+      <% top += repo.height + 6 %>
     <% }) %>
   <% } else { %>
-    <%- h.text("No starred repositories", { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
+    <%- h.text("No starred repositories", { x: 8, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
   <% } %>
 </g>

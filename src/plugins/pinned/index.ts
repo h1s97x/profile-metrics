@@ -9,37 +9,23 @@
  * - 数量通常很少（实测某账号仅 1 个），故默认 limit 较小
  * - 描述可能很长（实测有 100+ 字的），渲染时按单行截断
  * - swagger 声明的 language 字段不存在，真实结构仍是 languages 对象
+ *
+ * 与另外三个仓库类插件的区别：这里的计数已经是**精确值**
+ * （CNB 原生带 `open_issue_count` / `open_pull_request_count`，
+ * GitHub 走 GraphQL 的 `issues(states: OPEN)` / `pullRequests(states: OPEN)`），
+ * 因此不需要 `enrichRepos` 再补一次。
+ *
+ * 行结构与 repositories / stars / activity 共用 `plugins/repo-row.ts`。
  */
 
-import type { Plugin } from "../../types.ts"
-
-const PADDING = 8
-const TITLE_HEIGHT = 24
-const ROW_GAP = 6
-// 行高取决于是否显示描述，在 prepare 中定好后由 height(data) 回读
-// 两行结构：14px 蓝色链接标题 + 可选 12px 描述 + 一行 16px 灰图标元数据
-const ROW_HEIGHT_WITH_DESC = 56
-const ROW_HEIGHT_NO_DESC = 38
-const OTHER_COLOR = "#8b949e"
-const EMPTY_HEIGHT = 24
-
-export interface PinnedRow {
-  name: string
-  description: string
-  language: string
-  color: string
-  license: string
-  stars: string
-  forks: string
-  issues: number
-}
+import { repoRow, rowsHeight } from "../repo-row.ts"
+import type { Plugin, RepoRow } from "../../types.ts"
 
 export interface PinnedData {
-  repos: PinnedRow[]
+  repos: RepoRow[]
   total: number
   shown: number
   description: boolean
-  rowHeight: number
   height: number
 }
 
@@ -74,31 +60,19 @@ const pinned: Plugin<PinnedData> = {
 
     // 不做重排：置顶顺序是用户手动安排的，按 star 数重排会覆盖掉这个意图
     const visible = limit > 0 ? repos.slice(0, limit) : repos
-
-    const rows: PinnedRow[] = visible.map(repo => ({
-      name: repo.name ?? "",
-      description: repo.description ?? "",
-      language: repo.languages?.language ?? "",
-      // 颜色会插进 style 属性，必须过白名单
-      color: utils.safeColor(repo.languages?.color, OTHER_COLOR),
-      license: repo.license ?? "",
-      stars: utils.formatNumber(repo.star_count ?? 0),
-      forks: utils.formatNumber(repo.fork_count ?? 0),
-      issues: repo.open_issue_count ?? 0,
+    const rows = visible.map(repo => repoRow(repo, utils, {
+      label: repo.name ?? "",
+      dateLabel: "created",
+      date: utils.formatDate(repo.created_at),
+      showDescription: description,
     }))
-
-    const rowHeight = description ? ROW_HEIGHT_WITH_DESC : ROW_HEIGHT_NO_DESC
-    const bodyHeight = rows.length
-      ? rows.length * (rowHeight + ROW_GAP)
-      : EMPTY_HEIGHT
 
     return {
       repos: rows,
       total: repos.length,
       shown: rows.length,
       description,
-      rowHeight,
-      height: PADDING * 2 + TITLE_HEIGHT + bodyHeight,
+      height: rowsHeight(rows),
     }
   },
 }

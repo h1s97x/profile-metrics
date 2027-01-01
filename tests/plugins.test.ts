@@ -110,7 +110,7 @@ describe("people 插件", () => {
 
 describe("pinned 插件", () => {
   const pinned = registry.pinned
-  const repo = (name: string, { stars = 0, forks = 0, issues = 0, language = "", color = "", license = "MIT", description = "" }: { stars?: number; forks?: number; issues?: number; language?: string; color?: string; license?: string; description?: string } = {}): Repo => ({
+  const repo = (name: string, { stars = 0, forks = 0, issues = 0, pulls = 0, language = "", color = "", license = "MIT", description = "", fork = false, created = "" }: { stars?: number; forks?: number; issues?: number; pulls?: number; language?: string; color?: string; license?: string; description?: string; fork?: boolean; created?: string } = {}): Repo => ({
     name,
     path: `u/${name}`,
     description,
@@ -120,6 +120,9 @@ describe("pinned 插件", () => {
     star_count: stars,
     fork_count: forks,
     open_issue_count: issues,
+    open_pull_request_count: pulls,
+    is_fork: fork,
+    created_at: created,
     web_url: "https://cnb.cool",
   })
 
@@ -127,22 +130,27 @@ describe("pinned 插件", () => {
     // 置顶顺序是用户手动安排的意图，按 star 数重排会覆盖掉它
     const repos = [repo("first", { stars: 1 }), repo("second", { stars: 99 })]
     const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
-    assert.deepEqual(data.repos.map((item: { name: string }) => item.name), ["first", "second"])
+    assert.deepEqual(data.repos.map((item: { label: string }) => item.label), ["first", "second"])
     assert.equal(data.total, 2)
   })
 
   test("整理仓库字段，数字已格式化", async () => {
-    const repos = [repo("metrics", { stars: 1234, forks: 5, language: "JavaScript", color: "#f1e05a", license: "MIT", description: "a card" })]
+    const repos = [repo("metrics", { stars: 1234, forks: 5, issues: 7, pulls: 2, language: "JavaScript", color: "#f1e05a", license: "MIT", description: "a card", created: "2026-01-02" })]
     const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
     assert.deepEqual(data.repos[0], {
-      name: "metrics",
+      label: "metrics",
       description: "a card",
       language: "JavaScript",
       color: "#f1e05a",
       license: "MIT",
       stars: "1.23k",
       forks: "5",
-      issues: 0,
+      issues: "7",
+      pulls: "2",
+      fork: false,
+      date: "2 Jan 2026",
+      dateLabel: "created",
+      height: 56,
     })
   })
 
@@ -155,14 +163,20 @@ describe("pinned 插件", () => {
   })
 
   test("description 关闭后行高变小，卡片更紧凑", async () => {
-    const api = makeApi({ pinnedRepos: async () => [repo("a"), repo("b")] })
+    const api = makeApi({ pinnedRepos: async () => [repo("a", { description: "x" }), repo("b", { description: "y" })] })
     const withDesc = await prepare(pinned, { api })
     const noDesc = await prepare(pinned, { api, options: { description: false } })
 
-    assert.equal(withDesc.rowHeight, 56)
-    assert.equal(noDesc.rowHeight, 38)
-    // 每行差 18（56-38），2 行共差 36
-    assert.equal(pinned.height(withDesc) - pinned.height(noDesc), 36)
+    assert.equal(withDesc.repos[0].height, 56)
+    assert.equal(noDesc.repos[0].height, 40)
+    // 每行差 16（56-40），2 行共差 32
+    assert.equal(pinned.height(withDesc) - pinned.height(noDesc), 32)
+  })
+
+  test("仓库没有描述时走无描述分支，不留空行", async () => {
+    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => [repo("a")] }) })
+    assert.equal(data.repos[0].description, "")
+    assert.equal(data.repos[0].height, 40)
   })
 
   test("无置顶仓库时展示提示行，高度不为 0", async () => {
@@ -202,22 +216,41 @@ describe("pinned 插件", () => {
     assert.ok(html.includes("MIT"))
   })
 
-  test("元数据行带上游 .infos 的计数：★ / fork / issue，issue 走同一套数字格式化", async () => {
-    const repos = [repo("metrics", { stars: 12, forks: 3, issues: 1234 })]
+  test("计数行带上游 .infos 的六项：语言 / license / ★ / fork / issue / PR，数字走同一套格式化", async () => {
+    const repos = [repo("metrics", { stars: 12, forks: 3, issues: 1234, pulls: 2, language: "JavaScript", color: "#f1e05a", license: "MIT" })]
     const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
     const { html } = await renderPartial({ template: "classic", plugin: pinned, data })
 
     assert.match(html, /<text[^>]*>12<\/text>/)
     assert.match(html, /<text[^>]*>3<\/text>/)
     assert.match(html, /<text[^>]*>1\.23k<\/text>/)
+    assert.match(html, /<text[^>]*>2<\/text>/)
   })
 
-  test("issue 为 0 时不占位（上游四项计数我们只有非零的才画）", async () => {
-    const repos = [repo("metrics", { stars: 12, forks: 3 })]
-    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
+  test("计数为 0 也照画（上游四项计数不做零值省略）", async () => {
+    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => [repo("metrics")] }) })
     const { html } = await renderPartial({ template: "classic", plugin: pinned, data })
 
-    assert.ok(!/<text[^>]*>0<\/text>/.test(html), html)
+    assert.match(html, /<text[^>]*>0<\/text>/)
+  })
+
+  test("拿不到精确值的计数不画：GitHub REST 的 open_issues_count 含 PR，补齐前不当 issue 数", async () => {
+    const repos = [{ ...repo("metrics"), open_issue_count: 9, open_pull_request_count: undefined, issue_count_includes_prs: true }]
+    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
+    assert.equal(data.repos[0].issues, undefined)
+    assert.equal(data.repos[0].pulls, undefined)
+
+    const { html } = await renderPartial({ template: "classic", plugin: pinned, data })
+    assert.ok(!/<text[^>]*>9<\/text>/.test(html), html)
+  })
+
+  test("fork 仓库的标题行换用 fork 图标（is_fork 只有 GitHub GraphQL 给得出）", async () => {
+    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => [repo("metrics", { fork: true })] }) })
+    assert.equal(data.repos[0].fork, true)
+
+    const { html } = await renderPartial({ template: "classic", plugin: pinned, data })
+    // repo 字形的路径特征串：fork 行不应再出现
+    assert.ok(!html.includes("M2 2.5A2.5 0 0 1 4.5 0h8.75"), html)
   })
 })
 
@@ -533,20 +566,28 @@ describe("stars 插件", () => {
     languages: { language: "Go", color: "#00ADD8" },
     ...over,
   })
-  const paths = (data: { repos: Array<{ path: string }> }): string[] => data.repos.map(item => item.path)
+  const labels = (data: { repos: Array<{ label: string }> }): string[] => data.repos.map(item => item.label)
 
   test("展示 path 而非 name，因为 owner 通常是别人", async () => {
     const api = makeApi({ starredRepos: async () => [repo({ name: "ignored", path: "other/repo" })] })
     const data = await prepare(stars, { api })
 
-    assert.equal(data.repos[0].path, "other/repo")
+    assert.equal(data.repos[0].label, "other/repo")
   })
 
   test("path 缺失时回退 name", async () => {
     const api = makeApi({ starredRepos: async () => [repo({ path: "" })] })
     const data = await prepare(stars, { api })
 
-    assert.equal(data.repos[0].path, "starred")
+    assert.equal(data.repos[0].label, "starred")
+  })
+
+  test("标题行右侧是 starred 日期", async () => {
+    const api = makeApi({ starredRepos: async () => [repo({ star_time: "2026-01-02T00:00:00Z" })] })
+    const data = await prepare(stars, { api })
+
+    assert.equal(data.repos[0].dateLabel, "starred")
+    assert.equal(data.repos[0].date, "2 Jan 2026")
   })
 
   test("recent 按 star_time 倒序，缺该字段的排在最后", async () => {
@@ -559,7 +600,7 @@ describe("stars 插件", () => {
     })
     const data = await prepare(stars, { api })
 
-    assert.deepEqual(paths(data), ["c/3", "a/1", "b/2"])
+    assert.deepEqual(labels(data), ["c/3", "a/1", "b/2"])
   })
 
   test("sort 为 stars 时按 star 数倒序", async () => {
@@ -572,7 +613,7 @@ describe("stars 插件", () => {
     })
     const data = await prepare(stars, { api, options: { sort: "stars" } })
 
-    assert.deepEqual(paths(data), ["b/2", "c/3", "a/1"])
+    assert.deepEqual(labels(data), ["b/2", "c/3", "a/1"])
     assert.equal(data.repos[0].stars, utils.formatNumber(1200))
   })
 
@@ -582,8 +623,8 @@ describe("stars 插件", () => {
 
     assert.equal(data.shown, 2)
     assert.equal(data.total, 3)
-    // 内边距 8*2 + 标题 24 + 两行 × (40 + 4)
-    assert.equal(stars.height(data), 128)
+    // 内边距 8*2 + 标题 24 + 两行 × (无描述 40 + 行距 6)
+    assert.equal(stars.height(data), 132)
   })
 
   test("语言颜色过白名单，非法值回退", async () => {
@@ -720,14 +761,16 @@ const activityRepo = (name: string, createAt: string): ActivityRepoEntry => ({
 
 describe("repositories 插件", () => {
   const repositories = registry.repositories
-  const repo = (name: string, { stars = 0, forks = 0, language = "", color = "", updated = "" }: { stars?: number; forks?: number; language?: string; color?: string; updated?: string } = {}): Repo => ({
+  const repo = (name: string, { stars = 0, forks = 0, issues = 0, pulls = 0, language = "", color = "", description = "", updated = "" }: { stars?: number; forks?: number; issues?: number; pulls?: number; language?: string; color?: string; description?: string; updated?: string } = {}): Repo => ({
     name,
     path: `u/${name}`,
-    description: "",
+    description,
     languages: { language, color },
     second_languages: { language: "", color: "" },
     star_count: stars,
     fork_count: forks,
+    open_issue_count: issues,
+    open_pull_request_count: pulls,
     web_url: "https://cnb.cool",
     last_updated_at: updated,
   })
@@ -735,7 +778,7 @@ describe("repositories 插件", () => {
   test("sort=recent 时保持接口返回顺序，不做二次排序", async () => {
     const repos = [repo("newest", { updated: "2026-01-02" }), repo("older", { updated: "2026-01-01" })]
     const data = await prepare(repositories, { api: makeApi({ repos: async () => repos }) })
-    assert.deepEqual(data.repos.map((item: { name: string }) => item.name), ["newest", "older"])
+    assert.deepEqual(data.repos.map((item: { label: string }) => item.label), ["newest", "older"])
   })
 
   test("sort=stars 按 Star 数倒序", async () => {
@@ -744,7 +787,7 @@ describe("repositories 插件", () => {
       api: makeApi({ repos: async () => repos }),
       options: { sort: "stars" },
     })
-    assert.deepEqual(data.repos.map((item: { name: string }) => item.name), ["many", "few"])
+    assert.deepEqual(data.repos.map((item: { label: string }) => item.label), ["many", "few"])
   })
 
   test("limit 截断，0 表示全部", async () => {
@@ -794,12 +837,54 @@ describe("repositories 插件", () => {
     assert.match(html, /<text[^>]*>1\.92k<\/text>/)
   })
 
-  test("fork 为 0 时不占位", async () => {
+  test("计数为 0 也照画（与上游一致，不做零值省略）", async () => {
     const api = makeApi({ repos: async () => [repo("metrics", { stars: 12, language: "Go", color: "#00ADD8" })] })
     const data = await prepare(repositories, { api })
     const { html } = await renderPartial({ template: "classic", plugin: repositories, data })
 
-    assert.ok(!/<text[^>]*>0<\/text>/.test(html), html)
+    assert.match(html, /<text[^>]*>0<\/text>/)
+  })
+
+  test("描述行按仓库实际描述渲染，行高随之变化", async () => {
+    const api = makeApi({ repos: async () => [repo("with", { description: "a card" }), repo("without")] })
+    const data = await prepare(repositories, { api })
+
+    assert.equal(data.repos[0].height, 56)
+    assert.equal(data.repos[1].height, 40)
+    const { html } = await renderPartial({ template: "classic", plugin: repositories, data })
+    assert.ok(html.includes("a card"))
+  })
+
+  test("enrichRepos 补齐精确计数后才画 issue / PR / fork 标记", async () => {
+    const api = makeApi({
+      repos: async () => [{ ...repo("metrics"), issue_count_includes_prs: true }],
+      enrichRepos: async (repos: Repo[]) => repos.map(item => ({
+        ...item,
+        open_issue_count: 3,
+        open_pull_request_count: 1,
+        is_fork: true,
+        issue_count_includes_prs: false,
+      })),
+    })
+    const data = await prepare(repositories, { api })
+
+    assert.equal(data.repos[0].issues, "3")
+    assert.equal(data.repos[0].pulls, "1")
+    assert.equal(data.repos[0].fork, true)
+  })
+
+  test("enrichRepos 抛错时回退列表接口字段并告警，插件不变成告警块", async () => {
+    const api = makeApi({
+      repos: async () => [{ ...repo("metrics"), issue_count_includes_prs: true }],
+      enrichRepos: async () => {
+        throw new Error("boom")
+      },
+    })
+    const { output, result } = await captureConsole(["warn"], () => prepare(repositories, { api }))
+
+    assert.equal(result.repos.length, 1)
+    assert.equal(result.repos[0].issues, undefined)
+    assert.ok(output.join("\n").includes("仓库计数补齐失败"), output.join("\n"))
   })
 })
 
@@ -827,7 +912,8 @@ describe("activity 插件", () => {
       }),
     })
     const data = await prepare(activity, { api })
-    assert.deepEqual(data.repos.map((item: { name: string }) => item.name), ["new", "old", "nodate"])
+    assert.deepEqual(data.repos.map((item: { label: string }) => item.label), ["new", "old", "nodate"])
+    assert.equal(data.repos[0].dateLabel, "created")
   })
 
   test("接口返回 null 时不抛错，退化成提示行", async () => {

@@ -5,15 +5,26 @@
   </div>
 
   <% if (data.repos.length) { %>
-    <ul class="term-stars-list">
+    <ul class="term-repo-list">
       <% for (const repo of data.repos) { %>
-        <li class="term-stars-row" style="height:<%= 22 %>px;margin-bottom:<%= 2 %>px">
-          <span class="term-stars-path"><%= repo.path %></span>
-          <span class="term-stars-count">★ <%= repo.stars %></span>
+        <li class="term-repo-row" style="height:<%= repo.height %>px;margin-bottom:<%= 6 %>px">
+          <div class="term-repo-line">
+            <span class="term-repo-name"><%= repo.label %></span>
+            <% if (repo.date) { %><span class="term-repo-date"><%= repo.dateLabel %> <%= repo.date %></span><% } %>
+          </div>
+          <% if (repo.description) { %><div class="term-repo-desc"><%= repo.description %></div><% } %>
+          <div class="term-repo-infos">
+            <% if (repo.language) { %><span><span style="color:<%= repo.color %>">●</span> <%= repo.language %></span><% } %>
+            <% if (repo.license) { %><span><%= repo.license %></span><% } %>
+            <span>★<%= repo.stars %></span>
+            <span>⑂<%= repo.forks %></span>
+            <% if (repo.issues !== undefined) { %><span>issues <%= repo.issues %></span><% } %>
+            <% if (repo.pulls !== undefined) { %><span>pr <%= repo.pulls %></span><% } %>
+          </div>
         </li>
       <% } %>
     </ul>
   <% } else { %>
-    <div class="term-stars-empty" style="height:<%= 20 %>px">no starred repositories</div>
+    <div class="term-empty" style="height:<%= 20 %>px">no starred repositories</div>
   <% } %>
 </section>

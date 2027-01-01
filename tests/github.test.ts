@@ -282,6 +282,8 @@ describe("createGithubApi · 置顶仓库", () => {
                   stargazerCount: 9,
                   forkCount: 2,
                   issues: { totalCount: 5 },
+                  pullRequests: { totalCount: 3 },
+                  isFork: false,
                   isPrivate: false,
                   primaryLanguage: { name: "TypeScript", color: "#3178c6" },
                   licenseInfo: { name: "MIT License", spdxId: "MIT" },
@@ -297,6 +299,8 @@ describe("createGithubApi · 置顶仓库", () => {
                   stargazerCount: 0,
                   forkCount: 0,
                   issues: { totalCount: 0 },
+                  pullRequests: { totalCount: 1 },
+                  isFork: true,
                   isPrivate: true,
                   primaryLanguage: { name: "Rust", color: null },
                   licenseInfo: { name: "Other", spdxId: "NOASSERTION" },
@@ -321,12 +325,20 @@ describe("createGithubApi · 置顶仓库", () => {
     const sentQuery = String(calls[0].body.query)
     assert.match(sentQuery, /issues\(states:\s*OPEN\)\s*\{\s*totalCount\s*\}/)
     assert.doesNotMatch(sentQuery, /openIssues\s*\{/)
+    // 同理没有 openPullRequests；PR 计数与 isFork 一并取回，置顶行不需要再补齐
+    assert.match(sentQuery, /pullRequests\(states:\s*OPEN\)\s*\{\s*totalCount\s*\}/)
+    assert.match(sentQuery, /isFork/)
 
     assert.equal(repos[0].name, "repo-a")
     assert.equal(repos[0].path, "octo/repo-a")
     assert.equal(repos[0].star_count, 9)
     assert.equal(repos[0].fork_count, 2)
     assert.equal(repos[0].open_issue_count, 5)
+    assert.equal(repos[0].open_pull_request_count, 3)
+    assert.equal(repos[0].is_fork, false)
+    // GraphQL 给的是精确 issue 数，不带「含 PR」标记
+    assert.equal(repos[0].issue_count_includes_prs, false)
+    assert.equal(repos[1].is_fork, true)
     assert.equal(repos[0].license, "MIT")
     assert.equal(repos[0].web_url, "https://github.com/octo/repo-a")
     assert.equal(repos[0].visibility_level, "public")
@@ -611,5 +623,86 @@ describe("createGithubApi · 能力、缓存与请求头", () => {
 
     assert.deepEqual(list, [{ login: "octo-org" }])
     assert.equal(calls[0].url, "https://api.github.com/users/octo/orgs?per_page=100&page=1")
+  })
+})
+
+describe("createGithubApi · enrichRepos", () => {
+  const restRepo = (overrides: Record<string, unknown> = {}) => ({
+    id: 7,
+    node_id: "R_1",
+    name: "r",
+    full_name: "octo/r",
+    description: "desc",
+    html_url: "https://github.com/octo/r",
+    stargazers_count: 4,
+    forks_count: 1,
+    open_issues_count: 9,
+    created_at: "2020-01-01T00:00:00Z",
+    updated_at: "2024-01-01T00:00:00Z",
+    pushed_at: "2024-02-01T00:00:00Z",
+    visibility: "public",
+    language: "TypeScript",
+    ...overrides,
+  })
+
+  test("按 node_id 批量补齐 issue / PR / isFork，并撤销「含 PR」标记", async t => {
+    const { calls, restore } = router(call => (isGraphql(call)
+      ? {
+        data: {
+          nodes: [
+            { nameWithOwner: "octo/r", isFork: true, issues: { totalCount: 2 }, pullRequests: { totalCount: 7 } },
+          ],
+        },
+      }
+      : [restRepo()]))
+    t.after(restore)
+
+    const api = createGithubApi()
+    const repos = await api.repos("octo", { limit: 1 })
+    // REST 列表的 open_issues_count 把 PR 也算在内：未补齐前插件不能把它当 issue 数
+    assert.equal(repos[0].issue_count_includes_prs, true)
+    assert.equal(repos[0].node_id, "R_1")
+
+    const enriched = await api.enrichRepos!(repos)
+    assert.equal(enriched[0].open_issue_count, 2)
+    assert.equal(enriched[0].open_pull_request_count, 7)
+    assert.equal(enriched[0].is_fork, true)
+    assert.equal(enriched[0].issue_count_includes_prs, false)
+
+    const enrichCall = calls.find(call => isGraphql(call))
+    assert.equal(operation(enrichCall as Call), "enrich")
+    assert.deepEqual(enrichCall?.body.variables.ids, ["R_1"])
+    assert.match(String(enrichCall?.body.query), /nodes\(ids: \$ids\)/)
+  })
+
+  test("匹配不到节点（仓库被删 / 无权限）时保留原字段，不靠位置猜", async t => {
+    const { restore } = router(call => (isGraphql(call)
+      ? { data: { nodes: [null] } }
+      : [restRepo(), restRepo({ id: 8, node_id: "R_2", name: "r2", full_name: "octo/r2" })]))
+    t.after(restore)
+
+    const api = createGithubApi()
+    const repos = await api.repos("octo", { limit: 2 })
+    const enriched = await api.enrichRepos!(repos)
+
+    assert.equal(enriched[0].issue_count_includes_prs, true)
+    assert.equal(enriched[0].open_pull_request_count, undefined)
+    assert.equal(enriched[1].issue_count_includes_prs, true)
+    assert.equal(enriched[1].open_pull_request_count, undefined)
+  })
+
+  test("没有 node_id 的对象原样返回，不发请求", async t => {
+    const { calls, restore } = router(call => (isGraphql(call)
+      ? { data: { nodes: [] } }
+      : [restRepo({ node_id: undefined })]))
+    t.after(restore)
+
+    const api = createGithubApi()
+    const repos = await api.repos("octo", { limit: 1 })
+    const before = calls.length
+    const out = await api.enrichRepos!(repos)
+
+    assert.equal(out, repos)
+    assert.equal(calls.length, before, "没有 node_id 时不应再发 GraphQL")
   })
 })

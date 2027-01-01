@@ -14,6 +14,7 @@
  */
 
 import { ICONS } from "./icons.ts"
+import type { RepoRow } from "./types.ts"
 import { formatNumber, formatPercent } from "./utils.ts"
 
 export { PLACEHOLDER as PLACEHOLDER_AVATAR } from "./utils.ts"
@@ -564,6 +565,12 @@ export interface MetaRunOptions {
   gap?: number
   /** 图标与文字间距，默认 4 */
   iconGap?: number
+  /**
+   * 可用宽度上限：超出时**从尾部丢项**（至少留一项），
+   * 只剩一项仍超宽时把该项文字截断到放得下。
+   * 仓库计数行靠它保证不越出卡片右边界。
+   */
+  maxWidth?: number
 }
 
 /**
@@ -583,12 +590,29 @@ export function metaRun(
   const iconSize = o.iconSize ?? 16
   const gap = o.gap ?? 12
   const iconGap = o.iconGap ?? 4
-  const widths = list.map(item => (item.icon ? iconSize + iconGap : 0) + textWidth(item.text, size))
-  const total = widths.reduce((sum, w) => sum + w, 0) + gap * (list.length - 1)
+
+  const iconWidth = (item: MetaEntry): number => (item.icon ? iconSize + iconGap : 0)
+  const itemWidth = (item: MetaEntry): number => iconWidth(item) + textWidth(item.text, size)
+  const kept = list.map(item => ({ ...item }))
+  const measure = (): number =>
+    kept.reduce((sum, item) => sum + itemWidth(item), 0) + gap * Math.max(0, kept.length - 1)
+
+  // 超宽时从尾部丢项：上游顺序里尾部是 PR / issue / fork，丢掉的正是最次要的信息
+  if (o.maxWidth !== undefined && o.maxWidth > 0) {
+    while (kept.length > 1 && measure() > o.maxWidth) kept.pop()
+    if (kept.length === 1 && measure() > o.maxWidth) {
+      const only = kept[0]
+      const fitted = fitText(only.text, o.maxWidth - iconWidth(only), size)
+      if (!fitted) return { svg: "", width: 0 }
+      kept[0] = { ...only, text: fitted }
+    }
+  }
+
+  const total = measure()
   let cursor = o.anchor === "end" ? o.x - total : o.x
   const baseline = o.y + iconSize / 2 + size * 0.36
   const parts: string[] = []
-  list.forEach((item, index) => {
+  kept.forEach(item => {
     if (item.icon) {
       parts.push(icon(item.icon, { x: cursor, y: o.y, size: iconSize, tone: item.iconTone ?? "icon" }))
       cursor += iconSize + iconGap
@@ -597,4 +621,77 @@ export function metaRun(
     cursor += textWidth(item.text, size) + gap
   })
   return { svg: parts.join(""), width: total }
+}
+
+export interface RepoRowDrawOptions {
+  /** 行顶（设计单位） */
+  top: number
+  /** 片段可用宽度（设计单位，即 innerWidth） */
+  width: number
+  /** 输出宽度 / 设计宽度：计数行与日期按上游 480px 的绝对像素排布 */
+  scale?: number
+  left?: number
+}
+
+/**
+ * 一行仓库 —— repositories / stars / activity / pinned 四个插件共用，
+ * 版式对齐上游 lowlighter/metrics 的 `.repository`：
+ *
+ * - 标题行：16px 图标（fork 仓库用 fork 图标）+ 主色名称 + 右对齐日期（同一基线）
+ * - 描述行（可选）：灰色单行，超宽截断
+ * - 计数行：语言色点 + 语言名 → license → ★ → fork → issue → PR，顺序与上游 `.infos` 一致
+ *
+ * 尺寸口径：名称、描述按设计坐标**同比放大**（480 宽时 14→17px、12→15px）；
+ * 计数行与日期用上游在 480px 下的原值（13px / 10px / 16px 图标 / 16px 项间距），
+ * 因此一行放得下六项。计数为 0 也照画（与上游一致），拿不到精确值的项不画。
+ */
+export function repoRow(row: RepoRow, o: RepoRowDrawOptions): string {
+  const left = o.left ?? 8
+  const right = o.width - 8
+  const scale = o.scale ?? 1
+  const ICON = 16
+  const NAME_X = left + ICON + 8
+  const NAME_BASELINE = o.top + 15
+  const nameSize = 14
+  const dateSize = px(10, scale)
+  const descSize = 12
+  const parts: string[] = []
+
+  const date = row.date ? `${row.dateLabel} ${row.date}`.trim() : ""
+  const dateW = date ? textWidth(date, dateSize) + 8 : 0
+
+  parts.push(icon(row.fork ? "fork" : "repo", { x: left, y: o.top + 2, size: ICON, tone: "icon" }))
+
+  const name = fitText(row.label, right - NAME_X - dateW, nameSize)
+  if (name) parts.push(text(name, { x: NAME_X, y: NAME_BASELINE, size: nameSize, tone: "accent" }))
+  if (date) parts.push(text(date, { x: right, y: NAME_BASELINE, size: dateSize, tone: "muted", anchor: "end" }))
+
+  if (row.description) {
+    const description = fitText(row.description, right - NAME_X, descSize)
+    if (description) parts.push(text(description, { x: NAME_X, y: o.top + 31, size: descSize, tone: "muted" }))
+  }
+
+  const items: MetaEntry[] = []
+  if (row.language) items.push({ icon: "dot", iconTone: row.color, text: row.language })
+  if (row.license) items.push({ icon: "law", text: row.license })
+  items.push({ icon: "star", text: row.stars })
+  items.push({ icon: "fork", text: row.forks })
+  if (row.issues !== undefined) items.push({ icon: "issue", text: row.issues })
+  if (row.pulls !== undefined) items.push({ icon: "git-pull-request", text: row.pulls })
+
+  // 计数行先按上游的 16px 项间距排；放不下就逐级收紧间距（12 / 8 / 6 / 4），
+  // 仍放不下才交给 metaRun 从尾部丢项 —— 宁可挤一点，也别把 PR / issue 计数悄悄丢掉。
+  const metaTop = o.top + (row.description ? 38 : 20)
+  const metaWidth = right - NAME_X
+  const base = { x: NAME_X, y: metaTop, size: px(13, scale), iconSize: px(16, scale), iconGap: px(4, scale) }
+  const gaps = [px(16, scale), px(12, scale), px(8, scale), px(6, scale), px(4, scale)]
+  let meta = metaRun(items, { ...base, gap: gaps[0] })
+  for (const gap of gaps.slice(1)) {
+    if (meta.width <= metaWidth) break
+    meta = metaRun(items, { ...base, gap })
+  }
+  if (meta.width > metaWidth) meta = metaRun(items, { ...base, gap: gaps[gaps.length - 1], maxWidth: metaWidth })
+  if (meta.svg) parts.push(`<g class="repo-meta">${meta.svg}</g>`)
+
+  return parts.join("")
 }

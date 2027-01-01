@@ -108,11 +108,34 @@ const PINNED_QUERY = /* GraphQL */ `
             forkCount
             # Repository 没有 openIssues 字段；用 issues(states: OPEN) 只数 issue（不含 PR）
             issues(states: OPEN) { totalCount }
+            # 同理没有 openPullRequests；pullRequests(states: OPEN) 只数 PR
+            pullRequests(states: OPEN) { totalCount }
+            isFork
             isPrivate
             primaryLanguage { name color }
             licenseInfo { name spdxId }
           }
         }
+      }
+    }
+  }
+`
+
+/**
+ * 为已筛出的仓库行补齐 REST 列表拿不到的精确计数。
+ *
+ * REST 的 `open_issues_count` 把 PR 也算在内，`isFork` 也没有；
+ * 这两项只能走 GraphQL。用 `nodes(ids:)` 一次取回多行（而不是每个仓库发一次请求），
+ * 并按 `nameWithOwner` 匹配回原对象 —— 不靠位置猜，避免节点缺失时串行错配。
+ */
+const ENRICH_QUERY = /* GraphQL */ `
+  query enrich($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on Repository {
+        nameWithOwner
+        isFork
+        issues(states: OPEN) { totalCount }
+        pullRequests(states: OPEN) { totalCount }
       }
     }
   }
@@ -196,12 +219,16 @@ function toRepo(raw: any, extra: Partial<Repo> = {}): Repo {
     name: raw?.name ?? "",
     path: raw?.full_name ?? "",
     id: raw?.id === undefined || raw?.id === null ? undefined : String(raw.id),
+    // GraphQL 补齐计数时用 nodes(ids:) 定位仓库
+    node_id: typeof raw?.node_id === "string" ? raw.node_id : undefined,
     description: raw?.description ?? "",
     license,
     star_count: Number(raw?.stargazers_count) || 0,
     fork_count: Number(raw?.forks_count) || 0,
     // GitHub 的 open_issues_count 把 PR 也算在内，比 CNB 的口径大
     open_issue_count: Number(raw?.open_issues_count) || 0,
+    // 标记口径：未补齐精确值前，插件不把上面的数字当 issue 数展示
+    issue_count_includes_prs: true,
     created_at: raw?.created_at ?? undefined,
     updated_at: raw?.updated_at ?? undefined,
     // last_updated_at 对应「最近一次推送」，比 updated_at（改个设置也会变）更贴近 CNB 口径
@@ -380,6 +407,10 @@ export function createGithubApi({
         // GraphQL 直接给官方语言色，优先于本地色表
         languages: { language, color: node.primaryLanguage?.color || languageColor(language) },
         pinned: true,
+        // 置顶仓库走 GraphQL：issues / pullRequests 都是 states: OPEN 的精确值（不含对方）
+        open_pull_request_count: Number(node.pullRequests?.totalCount) || 0,
+        is_fork: node.isFork === true,
+        issue_count_includes_prs: false,
       })
     })
   }
@@ -420,6 +451,42 @@ export function createGithubApi({
       const repo = item?.repo ?? item
       return toRepo(repo, { stared: true, star_time: item?.starred_at ?? "" })
     })
+  }
+
+  /**
+   * 为已筛出的仓库行补齐精确计数（issue / PR）与 isFork。
+   *
+   * 只处理传进来的这几行；没有 `node_id` 的对象（GraphQL 来源、非 GitHub 对象）原样返回。
+   * 按 `nameWithOwner` 匹配回原对象 —— 匹配不到（仓库被删 / 无权限）时保留原字段，
+   * 不靠位置猜，避免节点缺失时把 A 的计数写到 B 上。
+   */
+  async function enrichRepos(repos: Repo[]): Promise<Repo[]> {
+    const targets = repos
+      .map((repo, index) => ({ repo, index, id: typeof repo.node_id === "string" ? repo.node_id : "" }))
+      .filter(item => item.id)
+    if (!targets.length) return repos
+
+    const data = await graphql<{ nodes: Array<any> }>("enrich", ENRICH_QUERY, { ids: targets.map(item => item.id) })
+    const byName = new Map<string, any>()
+    for (const node of Array.isArray(data.nodes) ? data.nodes : []) {
+      const name = typeof node?.nameWithOwner === "string" ? node.nameWithOwner.toLowerCase() : ""
+      if (name) byName.set(name, node)
+    }
+
+    const out = [...repos]
+    for (const target of targets) {
+      const node = byName.get(String(target.repo.path ?? "").toLowerCase())
+      if (!node) continue
+      out[target.index] = {
+        ...target.repo,
+        open_issue_count: Number(node.issues?.totalCount) || 0,
+        open_pull_request_count: Number(node.pullRequests?.totalCount) || 0,
+        is_fork: node.isFork === true,
+        // 计数已换成精确值，撤销「含 PR」标记
+        issue_count_includes_prs: false,
+      }
+    }
+    return out
   }
 
   async function relations(kind: "followers" | "following", username?: string, page = 1, pageSize = 100): Promise<Person[]> {
@@ -484,6 +551,7 @@ export function createGithubApi({
     // 每日只有总贡献数：calendar 插件据此把 pr / issues / score 降级为 all
     capabilities: { dailyMetrics: ["commits", "all"], contributionTotals: true },
     contributions,
+    enrichRepos,
     user,
     calendar,
     activities,

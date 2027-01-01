@@ -290,97 +290,69 @@
   color: var(--muted);
 }
 
-/* ---- stars：同样用 path，语言在终端里省略（信息密度优先） ---- */
-.term-stars-list {
+/* ---- 仓库行：repositories / stars / activity / pinned 共用 ----
+   行高由数据给出（有描述 56 / 无描述 40），内部固定三段：名称行 20 + 描述行 18 + 计数行 18 */
+.term-repo-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.term-stars-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.term-stars-path {
-  flex: 1;
-  min-width: 0;
-  color: var(--fg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.term-stars-count {
-  flex: none;
-  color: var(--muted);
-}
-
-.term-stars-empty {
-  display: flex;
-  align-items: center;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-/* ---- pinned ---- */
-.term-pinned-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.term-pinned-row {
+.term-repo-row {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 2px;
   overflow: hidden;
 }
 
-.term-pinned-line {
+.term-repo-line {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  height: 16px;
-  line-height: 16px;
+  height: 20px;
+  line-height: 20px;
   white-space: nowrap;
   overflow: hidden;
 }
 
-.term-pinned-name {
+.term-repo-name {
+  min-width: 0;
   font-size: 12px;
-  font-weight: 600;
   color: var(--accent);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.term-pinned-lang,
-.term-pinned-license {
-  flex: none;
-  font-size: 10px;
-  color: var(--muted);
-}
-
-.term-pinned-stats {
+.term-repo-date {
   flex: none;
   margin-left: auto;
   font-size: 10px;
-  color: var(--muted);
+  color: var(--comment);
 }
 
-.term-pinned-desc {
-  height: 14px;
-  line-height: 14px;
+.term-repo-desc {
+  height: 18px;
+  line-height: 18px;
   font-size: 10px;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.term-repo-infos {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 18px;
+  line-height: 18px;
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.term-repo-infos > span {
+  flex: none;
 }
 
 .term-empty {
@@ -529,16 +501,12 @@
   text-overflow: ellipsis;
 }
 
-.term-repos-list,
-.term-activity-list,
 .term-groups-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.term-repos-row,
-.term-activity-row,
 .term-groups-row {
   display: flex;
   align-items: center;
@@ -546,21 +514,11 @@
   font-size: 11px;
 }
 
-.term-repos-name,
-.term-activity-name,
 .term-groups-name {
   flex: 1;
   min-width: 0;
 }
 
-.term-repos-lang,
-.term-activity-lang {
-  flex: none;
-  color: var(--comment);
-}
-
-.term-repos-stats,
-.term-activity-stats,
 .term-groups-slug {
   flex: none;
   color: var(--comment);

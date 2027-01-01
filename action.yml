@@ -77,6 +77,8 @@ inputs:
     description: "启用 activity 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
   plugin_activity_limit:
     description: "activity.limit：展示的仓库数量，0 表示全部；类型 number，默认 `5`；≥ 0，≤ 20"
+  plugin_activity_description:
+    description: "activity.description：是否显示仓库描述（关闭后行高更小）；类型 boolean，默认 `true`"
   plugin_calendar:
     description: "启用 calendar 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
   plugin_calendar_limit:
@@ -113,6 +115,8 @@ inputs:
     description: "repositories.limit：展示的仓库数量，0 表示全部；类型 number，默认 `5`；≥ 0，≤ 20"
   plugin_repositories_sort:
     description: "repositories.sort：排序方式；类型 string，默认 \"recent\"；可选：`recent` / `stars`"
+  plugin_repositories_description:
+    description: "repositories.description：是否显示仓库描述（关闭后行高更小）；类型 boolean，默认 `true`"
   plugin_score:
     description: "启用 score 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
   plugin_score_months:
@@ -129,6 +133,8 @@ inputs:
     description: "stars.limit：展示的仓库数，0 表示不展示列表；类型 number，默认 `5`；≥ 0，≤ 50"
   plugin_stars_sort:
     description: "stars.sort：排序方式：recent 按 Star 时间倒序，stars 按 Star 数倒序；类型 string，默认 \"recent\"；可选：`recent` / `stars`"
+  plugin_stars_description:
+    description: "stars.description：是否显示仓库描述（关闭后行高更小）；类型 boolean，默认 `true`"
   plugin_steam:
     description: "启用 steam 插件（yes / true 开启）；与 config_order 一起决定插件列表与顺序。"
   plugin_steam_user:
@@ -189,6 +195,7 @@ runs:
         INPUT_PLUGIN_ACHIEVEMENTS_LOCKED: ${{ inputs.plugin_achievements_locked }}
         INPUT_PLUGIN_ACTIVITY: ${{ inputs.plugin_activity }}
         INPUT_PLUGIN_ACTIVITY_LIMIT: ${{ inputs.plugin_activity_limit }}
+        INPUT_PLUGIN_ACTIVITY_DESCRIPTION: ${{ inputs.plugin_activity_description }}
         INPUT_PLUGIN_CALENDAR: ${{ inputs.plugin_calendar }}
         INPUT_PLUGIN_CALENDAR_LIMIT: ${{ inputs.plugin_calendar_limit }}
         INPUT_PLUGIN_CALENDAR_METRIC: ${{ inputs.plugin_calendar_metric }}
@@ -207,6 +214,7 @@ runs:
         INPUT_PLUGIN_REPOSITORIES: ${{ inputs.plugin_repositories }}
         INPUT_PLUGIN_REPOSITORIES_LIMIT: ${{ inputs.plugin_repositories_limit }}
         INPUT_PLUGIN_REPOSITORIES_SORT: ${{ inputs.plugin_repositories_sort }}
+        INPUT_PLUGIN_REPOSITORIES_DESCRIPTION: ${{ inputs.plugin_repositories_description }}
         INPUT_PLUGIN_SCORE: ${{ inputs.plugin_score }}
         INPUT_PLUGIN_SCORE_MONTHS: ${{ inputs.plugin_score_months }}
         INPUT_PLUGIN_STACKS: ${{ inputs.plugin_stacks }}
@@ -215,6 +223,7 @@ runs:
         INPUT_PLUGIN_STARS: ${{ inputs.plugin_stars }}
         INPUT_PLUGIN_STARS_LIMIT: ${{ inputs.plugin_stars_limit }}
         INPUT_PLUGIN_STARS_SORT: ${{ inputs.plugin_stars_sort }}
+        INPUT_PLUGIN_STARS_DESCRIPTION: ${{ inputs.plugin_stars_description }}
         INPUT_PLUGIN_STEAM: ${{ inputs.plugin_steam }}
         INPUT_PLUGIN_STEAM_USER: ${{ inputs.plugin_steam_user }}
         INPUT_PLUGIN_STEAM_TOKEN: ${{ inputs.plugin_steam_token }}

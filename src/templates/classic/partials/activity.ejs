@@ -1,37 +1,18 @@
 <%
-  /* 最近动态：每行对齐上游 lowlighter/metrics 的 .repository ——
-     标题行 = 16px 仓库图标 + 主色名称（14px 常规字重）+ 右对齐 10px 灰日期（created <date>），
-     元数据行缩进到名称正下方：★ 计数 + 语言色点（真实语言色）+ 语言名。
-     ★0 省略。行距与声明高度不变。 */
-  const L = 8
+  /* 最近动态：版式对齐上游 lowlighter/metrics 的 .repository ——
+     标题行（16px 图标 + 主色名称 + 右对齐 created 日期）、可选描述行、计数行。
+     行结构与 repositories / stars / pinned 共用 h.repoRow()。 */
   const R = innerWidth - 8
-  const W = R - L
-  const PITCH = 44
-  const ICON = 16
-  const NAME_X = L + ICON + 8
-  const NAME_W = W - (NAME_X - L)
 %>
 <g class="plugin-activity" data-height="<%= height %>">
   <%- h.head({ icon: "activity", title: "Activity", metric: `${h.compact(data.commits)} commits`, right: R }) %>
   <% if (data.repos && data.repos.length) { %>
-    <% data.repos.forEach((repo, index) => {
-      const top = 32 + index * PITCH
-      const metaTop = top + 20
-      const date = repo.created ? `created ${repo.created}` : ""
-      const dateW = date ? h.textWidth(date, 10) + 8 : 0
-      const items = []
-      if (String(repo.stars) !== "0") items.push({ icon: "star", text: String(repo.stars) })
-      if (repo.language) items.push({ icon: "dot", iconTone: repo.color, text: repo.language })
-      const meta = h.metaRun(items, { x: NAME_X, y: metaTop })
-    %>
-      <%- h.icon("repo", { x: L, y: top + 2, size: ICON, tone: "icon" }) %>
-      <%- h.text(h.fitText(repo.name, NAME_W - dateW, 14), { x: NAME_X, y: top + 15, size: 14, tone: "accent" }) %>
-      <% if (date) { %>
-        <%- h.text(date, { x: R, y: h.mid(top, 20, 10), size: 10, tone: "muted", anchor: "end" }) %>
-      <% } %>
-      <g class="activity-meta"><%- meta.svg %></g>
+    <% let top = 32 %>
+    <% data.repos.forEach(repo => { %>
+      <%- h.repoRow(repo, { top, width: innerWidth, scale }) %>
+      <% top += repo.height + 6 %>
     <% }) %>
   <% } else { %>
-    <%- h.text("No recent activity", { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
+    <%- h.text("No recent activity", { x: 8, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
   <% } %>
 </g>

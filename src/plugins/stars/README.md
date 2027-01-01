@@ -22,6 +22,7 @@
 | --- | --- | --- | --- | --- |
 | `limit` | `PLUGIN_STARS_LIMIT` | number | `5` | 展示的仓库数，0 表示不展示列表<br>≥ 0，≤ 50 |
 | `sort` | `PLUGIN_STARS_SORT` | string | "recent" | 排序方式：recent 按 Star 时间倒序，stars 按 Star 数倒序<br>可选：`recent` / `stars` |
+| `description` | `PLUGIN_STARS_DESCRIPTION` | boolean | `true` | 是否显示仓库描述（关闭后行高更小） |
 
 <!--/options-->
 
@@ -45,10 +46,12 @@ settings:
 ## 高度
 
 ```
-插件内边距(8×2) + 标题(24) + 行数 × (行高 22 + 间距 2)
+插件内边距(8×2) + 标题(24) + Σ(行高 + 间距 6)
 ```
 
-列表为空（`limit: 0` 或确实没 Star 任何仓库）时渲染一行提示，高度 `20`。
+行高：有描述 56 / 无描述 40（名称行 20 + 描述行 18 + 计数行 18，见 `src/plugins/repo-row.ts`）。
+
+列表为空（`limit: 0` 或确实没 Star 任何仓库）时渲染一行提示，高度 `24`（合计 64）。
 
 ## 相关
 
