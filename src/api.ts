@@ -2,7 +2,16 @@
  * CNB Open API 客户端。
  * 文档：https://api.cnb.cool  |  服务地址取自 CNB_API_ENDPOINT（流水线内置）
  * 鉴权：Authorization: Bearer ${CNB_TOKEN}
+ *
+ * 与 GitHub 适配器（github.ts）共用 http.ts 的请求层：
+ * 缓存、统计、报错格式只写一份，两个数据源不会各自漂移。
  */
+
+import { createJsonRequester } from "./http.ts"
+import type { ApiRequestOptions, ApiUsageEntry } from "./http.ts"
+
+// 请求层类型对外仍从本模块导出：插件与测试历史上都从 api.ts 引用
+export type { ApiRequestOptions, ApiUsageEntry } from "./http.ts"
 
 /** 语言对象：名称 + 官方色。两项都可能为空字符串 */
 export interface RepoLanguages {
@@ -120,15 +129,28 @@ export interface Activities {
   code_reviews: unknown[]
 }
 
-export interface ApiRequestOptions {
-  query?: Record<string, string | number | boolean | null | undefined>
+/**
+ * 按类型的贡献总计（GitHub `contributionsCollection` 独有）。
+ *
+ * CNB 的日历每天就带分类计数，按天累加即可；GitHub 的日历只有每日总数，
+ * 分类只有区间总计 —— 因此单独提供一个能力，插件按需选用。
+ */
+export interface ContributionTotals {
+  commits: number
+  pull_requests: number
+  code_reviews: number
+  issues: number
 }
 
-/** 单个接口的调用次数：calls 为逻辑调用，fetches 为真实网络请求 */
-export interface ApiUsageEntry {
-  pathname: string
-  calls: number
-  fetches: number
+/** 数据源能力声明：插件据此降级，而不是靠平台名硬编码 */
+export interface ApiCapabilities {
+  /**
+   * 每日日历里可用的口径（calendar 插件 metric 的取值）。
+   * 未声明视为全部可用 —— CNB 侧不做限制。
+   */
+  dailyMetrics?: string[]
+  /** 是否提供按类型的区间总计（GitHub 独有） */
+  contributionTotals?: boolean
 }
 
 export interface Api {
@@ -143,75 +165,28 @@ export interface Api {
   starredRepos(username?: string, page?: number, pageSize?: number): Promise<Repo[]>
   /** 各接口的调用统计（可选：mock 数据源不实现） */
   usage?(): ApiUsageEntry[]
+  /** 数据源能力（可选：mock 数据源不实现） */
+  capabilities?: ApiCapabilities
+  /** 按类型的贡献总计（仅 GitHub 实现） */
+  contributions?(username: string, year?: number): Promise<ContributionTotals>
 }
 
 export function createApi({ endpoint, token, timeout = 15000 }: { endpoint: string; token?: string; timeout?: number }): Api {
-  const base = endpoint.endsWith("/") ? endpoint : `${endpoint}/`
-
-  const buildUrl = (pathname: string, query: ApiRequestOptions["query"] = {}): URL => {
-    const url = new URL(pathname.replace(/^\//, ""), base)
-    for (const [key, value] of Object.entries(query)) {
-      if (value !== undefined && value !== null && value !== "") {
-        url.searchParams.set(key, String(value))
-      }
-    }
-    return url
-  }
-
   // 同一进程内按 URL 复用请求。多个插件常打到同一个接口：
   // calendar / contributions / habits / score / streaks 全是 /users/{u}/calendar，
   // repositories 与 stacks 全是 /users/{u}/repos。卡片拆得越碎，重复越多。
-  // 只在本次运行内有效 —— 渲染是一次性的，没有跨运行缓存的意义。
-  const cache = new Map<string, Promise<any>>()
-  const stats = new Map<string, ApiUsageEntry>()
-
-  /**
-   * 真正发请求的版本。
-   * 对外统一走下面的 `request`（带缓存），各便捷方法引用的都是它 ——
-   * 命名上把缓存版本叫 `request`，是为了让「新增便捷方法」时不会漏掉缓存。
-   */
-  async function uncachedRequest(pathname: string, { query = {} }: ApiRequestOptions = {}): Promise<any> {
-    const url = buildUrl(pathname, query)
-
-    const response = await fetch(url, {
-      headers: {
-        Accept: "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      signal: AbortSignal.timeout(timeout),
-    })
-
-    if (!response.ok) {
-      const body = await response.text().catch(() => "")
-      throw new Error(`CNB API ${response.status} ${response.statusText} — ${pathname} ${body.slice(0, 200)}`)
-    }
-    if (response.status === 204) return null
-    return response.json()
-  }
-
-  /** 带缓存的请求：对外暴露的版本，统计也随之记录 */
-  async function request(pathname: string, options: ApiRequestOptions = {}): Promise<any> {
-    const url = buildUrl(pathname, options.query).toString()
-    const entry = stats.get(pathname) ?? { pathname, calls: 0, fetches: 0 }
-    entry.calls += 1
-
-    let pending = cache.get(url)
-    if (!pending) {
-      entry.fetches += 1
-      // 失败不入缓存：否则一次超时会让后续所有调用方拿到同一个错误对象
-      pending = uncachedRequest(pathname, options).catch(error => {
-        cache.delete(url)
-        throw error
-      })
-      cache.set(url, pending)
-    }
-    stats.set(pathname, entry)
-    return pending
-  }
+  const { request, usage } = createJsonRequester({
+    endpoint,
+    timeout,
+    label: "CNB API",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
 
   return {
     request,
-    usage: () => [...stats.values()].sort((a, b) => b.calls - a.calls || a.pathname.localeCompare(b.pathname)),
+    usage,
+    // CNB 日历每天带全部分类计数，无需降级
+    capabilities: { dailyMetrics: ["commits", "pr", "issues", "score", "all"], contributionTotals: false },
 
     /** 用户详情：头像/bio/公司/关注数/仓库数/Star 数等 */
     user: (username: string) => request(`/users/${encodeURIComponent(username)}`),
