@@ -13,6 +13,7 @@
  *   - 不用 DOM、不引入依赖，Node 端同步执行。
  */
 
+import { ICONS } from "./icons.ts"
 import { formatNumber } from "./utils.ts"
 
 export { PLACEHOLDER as PLACEHOLDER_AVATAR } from "./utils.ts"
@@ -259,34 +260,6 @@ export function line(x1: number, y1: number, x2: number, y2: number, o: LineOpti
   return `<line${cls} ${attrs}/>`
 }
 
-/** 图标本体（24×24 viewBox 内的图元）。字形取自 Feather Icons，steam 为 Brand 实心字形 */
-const ICONS: Record<string, string> = {
-  calendar: '<rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />',
-  layers: '<polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 12 12 17 22 12" /><polyline points="2 17 12 22 22 17" />',
-  activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />',
-  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />',
-  bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />',
-  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />',
-  clock: '<circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />',
-  package: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /><polyline points="3.27 6.96 12 12.01 20.73 6.96" /><line x1="12" y1="22.08" x2="12" y2="12" />',
-  "git-commit": '<circle cx="12" cy="12" r="4" /><line x1="2" y1="12" x2="8" y2="12" /><line x1="16" y1="12" x2="22" y2="12" />',
-  "git-pull-request": '<circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path d="M13 6h3a2 2 0 0 1 2 2v7" /><line x1="6" y1="9" x2="6" y2="21" />',
-  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />',
-  zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />',
-  award: '<circle cx="12" cy="8" r="7" /><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" />',
-  trending: '<polyline points="23 6 13.5 15.5 8.5 10.5 1 18" /><polyline points="17 6 23 6 23 12" />',
-  gamepad: '<line x1="6" x2="10" y1="11" y2="11" /><line x1="8" x2="8" y1="9" y2="13" /><line x1="15" x2="15.01" y1="12" y2="12" /><line x1="18" x2="18.01" y1="10" y2="10" /><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z" />',
-  tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" />',
-  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />',
-  "git-branch": '<line x1="6" y1="3" x2="6" y2="15" /><circle cx="18" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M18 9a9 9 0 0 1-9 9" />',
-  "message-square": '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />',
-  check: '<polyline points="20 6 9 17 4 12" />',
-  code: '<polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" />',
-  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />',
-  "alert-circle": '<circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />',
-  steam: '<g transform="scale(1.5)" fill="currentColor" stroke="none"><path fill-rule="evenodd" d="M3.267 1.457c.3.286.312.76.026 1.06A6.475 6.475 0 001.5 7a6.472 6.472 0 001.793 4.483.75.75 0 01-1.086 1.034A8.89 8.89 0 01.276-.304l.569-.49-.569.49A7.971 7.971 0 010 7c0-2.139.84-4.083 2.207-5.517a.75.75 0 011.06-.026zm9.466 0a.75.75 0 011.06.026A7.975 7.975 0 0116 7c0 2.139-.84 4.083-2.207 5.517a.75.75 0 11-1.086-1.034A6.475 6.475 0 0014.5 7a6.475 6.475 0 00-1.793-4.483.75.75 0 01.026-1.06zM8.75 8.582a1.75 1.75 0 10-1.5 0v5.668a.75.75 0 001.5 0V8.582zM5.331 4.736a.75.75 0 10-1.143-.972A4.983 4.983 0 003 7c0 1.227.443 2.352 1.177 3.222a.75.75 0 001.146-.967A3.483 3.483 0 014.5 7c0-.864.312-1.654.831-2.264zm6.492-.958a.75.75 0 00-1.146.967c.514.61.823 1.395.823 2.255 0 .86-.31 1.646-.823 2.255a.75.75 0 101.146.967A4.983 4.983 0 0013 7a4.983 4.983 0 00-1.177-3.222z" /></g>',
-}
-
 export interface IconOptions {
   x: number
   y: number
@@ -294,15 +267,24 @@ export interface IconOptions {
   tone?: Tone
 }
 
-/** 嵌套 <svg> 图标（不放 <use>/<symbol>：多卡拼图里同一页会有多个 SVG，id 容易撞） */
+/**
+ * 嵌套 <svg> 图标（不放 <use>/<symbol>：多卡拼图里同一页会有多个 SVG，id 容易撞）。
+ *
+ * 与上游 lowlighter/metrics 一致：Octicons 的 16px 填充图标按 fill 渲染（currentColor，
+ * 颜色由主题 class 决定），自绘的线性图标才走 stroke。
+ */
 export function icon(name: string, o: IconOptions): string {
-  const shapes = ICONS[name]
-  if (!shapes) return ""
+  const glyph = ICONS[name]
+  if (!glyph) return ""
   const size = o.size ?? 16
   const tone = o.tone ?? "icon"
   const cls = toneClass(tone, "c-")
-  const stroke = HEX.test(tone) ? ` stroke="${tone}"` : ""
-  return `<svg x="${num(o.x)}" y="${num(o.y)}" width="${num(size)}" height="${num(size)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${cls ? ` class="${cls}"` : ""}${stroke}>${shapes}</svg>`
+  // 命名色走主题 class + currentColor；#hex 直接写进属性（只写一个属性，避免重复）
+  const color = HEX.test(tone) ? tone : "currentColor"
+  const paint = glyph.stroke
+    ? `fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`
+    : `fill="${color}"`
+  return `<svg x="${num(o.x)}" y="${num(o.y)}" width="${num(size)}" height="${num(size)}" viewBox="0 0 ${glyph.viewBox} ${glyph.viewBox}" ${paint} aria-hidden="true"${cls ? ` class="${cls}"` : ""}>${glyph.body}</svg>`
 }
 
 /** 区块标题行：左侧 16px 灰色图标 + 16px 主色标题，右侧 12px 关键指标（数字主色、单位灰色） */
