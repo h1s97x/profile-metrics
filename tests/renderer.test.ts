@@ -141,6 +141,17 @@ describe("renderSvg", () => {
     assert.match(svg, /<b>hi<\/b>/)
     assert.match(svg, /Last updated/)
   })
+
+  test("页脚放不下时缩小字号，整行收下而不是截断", async () => {
+    const footer = "Last updated 2027-01-01 12:25:31 UTC · profile-metrics for GitHub"
+    const { svg } = await renderSvg({ sections: [section("a", 100)], footer })
+    const group = /<g class="plugin-footer"[\s\S]*?<\/g>/.exec(svg)?.[0] ?? ""
+
+    assert.ok(group.includes("profile-metrics for GitHub"), `页脚被截断: ${group}`)
+    assert.ok(!group.includes("…"), "页脚不应出现省略号")
+    const size = Number(/font-size="([\d.]+)"/.exec(group)?.[1])
+    assert.ok(size > 0 && size < 11, `字号应小于 11px，实际 ${size}`)
+  })
 })
 
 describe("canvasHeight", () => {
