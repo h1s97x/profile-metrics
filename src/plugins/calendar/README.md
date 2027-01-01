@@ -53,7 +53,7 @@
 | 参数 | 环境变量 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- | --- |
 | `limit` | `PLUGIN_CALENDAR_LIMIT` | number | `0` | 显示的周数，0 表示按可用宽度自动填满（最多一整年）<br>≥ 0，≤ 53 |
-| `metric` | `PLUGIN_CALENDAR_METRIC` | string | "commits" | 热力图统计口径<br>可选：`commits` / `pr` / `issues` / `score` / `all` |
+| `metric` | `PLUGIN_CALENDAR_METRIC` | string | "commits" | 热力图统计口径（GitHub 上 pr / issues / score 无按天数据，会降级为 all）<br>可选：`commits` / `pr` / `issues` / `score` / `all` |
 
 <!--/options-->
 

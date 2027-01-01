@@ -1,6 +1,6 @@
 <section class="plugin-groups" style="height:<%= height %>px;padding:<%= 8 %>px">
   <div class="term-head">
-    <span class="term-prompt">$</span> ls ~/groups <span class="term-comment"># <%= data.total %></span>
+    <span class="term-prompt">$</span> ls ~/<%= data.path || "groups" %> <span class="term-comment"># <%= data.total %></span>
   </div>
   <% if (data.groups.length) { %>
     <ul class="term-groups-list">
@@ -13,6 +13,6 @@
     </ul>
   <% } else { %>
     <%/* 列表端点不可用时只报计数，不谎报成空 */%>
-    <div class="term-empty" style="height:<%= 20 %>px"><%= data.total %> groups</div>
+    <div class="term-empty" style="height:<%= 20 %>px"><%= data.total %> <%= data.unit || "groups" %></div>
   <% } %>
 </section>

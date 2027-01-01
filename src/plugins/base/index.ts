@@ -10,6 +10,9 @@
  * 上游的 base 拆成 header / repositories 等多个片段，由 core 的 config_order 决定顺序与启用；
  * 我们不引入 core，改为插件内用 `sections` 参数控制 ——
  * 顺序固定（头像 → 昵称 → bio → 统计），但每一块可关。
+ *
+ * 平台差异只有一处：GitHub 的组织叫 organization，统计标签随之改成 organizations
+ * （计数仍走 `group_count` —— GitHub 适配器把 organizations.totalCount 归一到该字段）。
  */
 
 import type { Plugin } from "../../types.ts"
@@ -76,13 +79,15 @@ const base: Plugin<BaseData> = {
   async prepare({ api, config, utils, options }): Promise<BaseData> {
     const { inline_avatar: inlineAvatar, sections: declared } = options as BaseOptions
     const user = await api.user(config.username)
+    const github = config.platform === "github"
 
     const stats = [
       { label: "followers", value: user.follower_count ?? 0 },
       { label: "following", value: user.follow_count ?? 0 },
       { label: "repositories", value: user.public_repo_count ?? user.repo_count ?? 0 },
       { label: "stars", value: user.stars_count ?? 0 },
-      { label: "groups", value: user.group_count ?? 0 },
+      // GitHub 侧同一项叫 organizations
+      { label: github ? "organizations" : "groups", value: user.group_count ?? 0 },
     ].filter(({ value }) => Number.isFinite(value))
 
     // 关闭内联时保留原始地址；接口可能返回空值，兜底空串避免 undefined 进入模板

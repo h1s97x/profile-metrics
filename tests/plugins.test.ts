@@ -7,7 +7,7 @@ import { pluginOptions } from "../src/inputs.ts"
 import { available, registry, resolve } from "../src/plugins/index.ts"
 import { listTemplates, renderPartial } from "../src/renderer.ts"
 import type { Plugin } from "../src/types.ts"
-import { dateKey, defaultOptions, makeApi } from "./helpers.ts"
+import { captureConsole, dateKey, defaultOptions, makeApi } from "./helpers.ts"
 
 // 顶层 await：describe 回调是同步的，拿不到异步结果；
 // 放在模块顶层，新增模板后用例会自动覆盖，无需改测试。
@@ -16,9 +16,14 @@ const TEMPLATES = await listTemplates()
 const config = { username: "someone", width: 480, timeout: 5000 }
 const prepare = (
   plugin: Plugin,
-  { api = makeApi(), options = {}, width = 480 }: { api?: Api; options?: Record<string, unknown>; width?: number } = {},
+  {
+    api = makeApi(),
+    options = {},
+    width = 480,
+    platform,
+  }: { api?: Api; options?: Record<string, unknown>; width?: number; platform?: "cnb" | "github" } = {},
 ) =>
-  plugin.prepare({ api, config: { ...config, width }, utils, options: { ...defaultOptions(plugin), ...options } })
+  plugin.prepare({ api, config: { ...config, width, platform }, utils, options: { ...defaultOptions(plugin), ...options } })
 
 describe("people 插件", () => {
   const people = registry.people
@@ -259,6 +264,11 @@ describe("base 插件", () => {
     assert.equal(base.height(data), 174)
   })
 
+  test("GitHub 平台把团队计数标成 organizations", async () => {
+    const data = await prepare(base, { platform: "github" })
+    assert.deepEqual(data.stats.at(-1), { label: "organizations", value: "3" })
+  })
+
   test("sections 关闭 stats 后不再渲染统计，高度相应减少", async () => {
     const full = await prepare(base)
     const noStats = await prepare(base, { options: { sections: ["avatar"] } })
@@ -404,6 +414,29 @@ describe("calendar 插件", () => {
     const data = await prepare(calendar, { options: { limit: 12 } })
     assert.equal(data.columns, 12)
     assert.equal(data.grid.length, 12)
+  })
+
+  test("GitHub 没有按天的 score 口径：降级为 all 并告警", async () => {
+    const api = makeApi({ calendar: async () => ({ [yesterday]: { commit_count: 4 } }) })
+    const { output, result } = await captureConsole(["warn"], () =>
+      prepare(calendar, { api, platform: "github", options: { metric: "score", limit: 2 } }))
+
+    assert.equal(result.metric, "all")
+    assert.equal(result.metricLabel, "contributions")
+    assert.equal(result.total, 4)
+    assert.ok(output.some(line => line.includes("已降级为 all")), output.join("\n"))
+  })
+
+  test("数据源声明的 dailyMetrics 优先于平台判断", async () => {
+    // 第三方适配器即使跑在 cnb 平台下，也只提供部分口径 —— 以声明为准
+    const api = makeApi({
+      calendar: async () => ({ [yesterday]: { commit_count: 2, score: 9 } }),
+      capabilities: { dailyMetrics: ["commits", "all"] },
+    })
+    const data = await prepare(calendar, { api, options: { metric: "score", limit: 2 } })
+
+    assert.equal(data.metric, "all")
+    assert.equal(data.total, 2)
   })
 })
 
@@ -782,6 +815,32 @@ describe("score 插件", () => {
     // 内边距 8*2 + 标题 24 + 图表 80
     assert.equal(score.height(data), 120)
   })
+
+  test("数据源没有活跃分口径时改按提交数累计，标题与单位跟着换", async () => {
+    const api = makeApi({
+      calendar: async () => ({ [dateKey(0)]: { commit_count: 7, score: 1 } }),
+      capabilities: { dailyMetrics: ["commits", "all"] },
+    })
+    const data = await prepare(score, { api })
+
+    assert.equal(data.title, "Contributions")
+    assert.equal(data.unit, "contributions")
+    assert.equal(data.command, "contributions")
+    // 按 commit_count 累计，而不是活跃分
+    assert.equal(data.total, "7")
+    assert.equal(data.peak, "7")
+  })
+
+  test("默认口径仍是活跃分，标题与单位不变", async () => {
+    const api = makeApi({ calendar: async () => ({ [dateKey(0)]: { commit_count: 7, score: 2.5 } }) })
+    const data = await prepare(score, { api })
+
+    assert.equal(data.title, "Activity score")
+    assert.equal(data.unit, "total")
+    assert.equal(data.command, "score")
+    // 浮点活跃分展示前取整
+    assert.equal(data.total, "3")
+  })
 })
 
 describe("habits 插件", () => {
@@ -798,6 +857,17 @@ describe("habits 插件", () => {
     const data = await prepare(habits, { api: makeApi({ calendar: async () => ({}) }) })
     assert.equal(data.best, "—")
     assert.equal(habits.height(data), 120)
+  })
+
+  test("数据源没有活跃分口径时按提交数累计", async () => {
+    const api = makeApi({
+      calendar: async () => ({ [dateKey(0)]: { commit_count: 5, score: 1 } }),
+      capabilities: { dailyMetrics: ["commits", "all"] },
+    })
+    const data = await prepare(habits, { api })
+
+    assert.equal(data.days.reduce((sum: number, day: { value: number }) => sum + day.value, 0), 5)
+    assert.equal(data.total, "5")
   })
 })
 
@@ -833,6 +903,45 @@ describe("groups 插件", () => {
     assert.deepEqual(data.groups.map((group: { name: string }) => group.name), ["g1"])
     assert.equal(data.total, 2)
     assert.equal(data.countOnly, false)
+  })
+
+  test("GitHub 平台改查 orgs 端点，文案换成 organizations", async () => {
+    const paths: string[] = []
+    const api = makeApi({
+      user: async () => ({ username: "someone", group_count: 2 }),
+      request: async (pathname: string) => {
+        paths.push(pathname)
+        // GitHub 的 orgs 只有 login，没有 name / slug
+        return [{ login: "octo-org" }, { login: "acme" }]
+      },
+    })
+    const data = await prepare(groups, { api, platform: "github" })
+
+    assert.deepEqual(paths, ["/users/someone/orgs"])
+    assert.deepEqual(data.groups.map((group: { name: string }) => group.name), ["octo-org", "acme"])
+    assert.equal(data.title, "Organizations")
+    assert.equal(data.unit, "organizations")
+    assert.equal(data.path, "orgs")
+    assert.equal(data.total, 2)
+    assert.equal(data.countOnly, false)
+  })
+
+  test("CNB 平台查 groups 端点，文案保持 groups", async () => {
+    const paths: string[] = []
+    const api = makeApi({
+      user: async () => ({ username: "someone", group_count: 1 }),
+      request: async (pathname: string) => {
+        paths.push(pathname)
+        return [{ name: "g1", slug: "g1" }]
+      },
+    })
+    const data = await prepare(groups, { api })
+
+    assert.deepEqual(paths, ["/users/someone/groups"])
+    assert.equal(data.title, "Groups")
+    assert.equal(data.unit, "groups")
+    assert.equal(data.path, "groups")
+    assert.equal(data.unavailable, "Group list unavailable")
   })
 })
 
@@ -951,5 +1060,50 @@ describe("steam 插件", () => {
     const { html } = await renderPartial({ template: "classic", plugin: steam, data })
     assert.ok(html.includes("&lt;script&gt;"))
     assert.ok(!html.includes("<script>"))
+  })
+})
+
+describe("contributions 插件", () => {
+  const contributions = registry.contributions
+
+  test("CNB 按天累加所选统计项，占比按原始值算", async () => {
+    const api = makeApi({
+      calendar: async () => ({
+        [dateKey(0)]: { commit_count: 3, valid_pr_count: 1, valid_cr_count: 2, issues_count: 4, score: 0.5 },
+      }),
+    })
+    const data = await prepare(contributions, { api })
+
+    assert.deepEqual(
+      data.items.map((item: { key: string; value: number }) => [item.key, item.value]),
+      [["commits", 3], ["pull_requests", 1], ["code_reviews", 2], ["issues", 4]],
+    )
+    // 分母是所选项之和（3+1+2+4=10）：未勾选的 score 不参与占比
+    assert.equal(data.items[0].percent, 30)
+    assert.equal(data.activeDays, 1)
+    assert.equal(data.year, new Date().getUTCFullYear())
+  })
+
+  test("数据源提供区间总计时改用总计，缺的口径告警后忽略", async () => {
+    const api = makeApi({
+      calendar: async () => ({ [dateKey(0)]: { commit_count: 9 } }),
+      capabilities: { contributionTotals: true },
+      contributions: async () => ({ commits: 10, pull_requests: 4, code_reviews: 2, issues: 1 }),
+    })
+    const { output, result } = await captureConsole(["warn"], () =>
+      prepare(contributions, { api, options: { items: ["commits", "pull_requests", "score"] } }))
+
+    assert.deepEqual(result.items.map((item: { key: string }) => item.key), ["commits", "pull_requests"])
+    // 数值来自区间总计（contributionsCollection），不是按天累加的 9
+    assert.equal(result.items[0].value, 10)
+    assert.ok(output.some(line => line.includes("没有 score 口径")), output.join("\n"))
+  })
+
+  test("活跃天数与所选统计项无关：只有活跃分的那天也算活跃", async () => {
+    const api = makeApi({ calendar: async () => ({ [dateKey(0)]: { score: 5 } }) })
+    const data = await prepare(contributions, { api, options: { items: ["commits"] } })
+
+    assert.equal(data.items[0].value, 0)
+    assert.equal(data.activeDays, 1)
   })
 })

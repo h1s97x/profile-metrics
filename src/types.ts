@@ -21,11 +21,18 @@ export interface Card {
   plugins: string[]
 }
 
+/** 数据源平台：决定用哪套适配器与哪套默认凭据 */
+export type Platform = "cnb" | "github"
+
 /** 全局参数（PLUGIN_* 环境变量解析结果） */
 export interface Config {
+  /** 数据源平台（cnb / github） */
+  platform: Platform
   username: string
   token: string
   endpoint: string
+  /** GitHub GraphQL 服务地址（仅 github 平台使用） */
+  graphqlEndpoint: string
   template: string
   plugins: string[]
   /** 卡片列表；为空表示单卡片模式（沿用 plugins / output） */
@@ -57,8 +64,14 @@ export interface Config {
  *
  * `mock` 可选：第三方插件（如 steam）不依赖 CNB 的 `api` 数据源，
  * 需要它来判断是否用假数据 —— 测试构造的 config 不传 mock 时走真实路径。
+ *
+ * `platform` 可选：缺省按 cnb 处理 —— 第三方插件与既有调用方不必显式传。
+ * 插件用它做口径降级（如 GitHub 没有活跃分、没有团队列表接口）。
  */
-export type PluginConfig = Pick<Config, "username" | "width" | "timeout"> & { mock?: boolean }
+export type PluginConfig = Pick<Config, "username" | "width" | "timeout"> & {
+  platform?: Platform
+  mock?: boolean
+}
 
 export type InputType = "string" | "number" | "boolean" | "array"
 

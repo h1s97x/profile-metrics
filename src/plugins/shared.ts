@@ -6,19 +6,38 @@
  * 各写一份最容易漂移的是**活跃天数的定义**（见 `active`），
  * 口径一旦不一致，卡片上两块数字会互相打架，因此收敛到这里。
  *
+ * `weight` 决定「活跃量」用哪个字段累计：CNB 用平台活跃分 `score`（把 PR / CR / Issue
+ * 也算进去），GitHub 没有活跃分，只有每日总贡献数，因此改用 `commit_count`
+ * （GitHub 适配器把总贡献数写进该字段）。字段名沿用 `score` / `totalScore` /
+ * `months[].score`，含义是「按所选口径累计的活跃量」，避免调用方到处改名。
+ *
  * 这里只有纯函数，不是插件 —— 不进 registry，也不参与参数解析。
  */
 
-import type { Calendar, CalendarEntry } from "../api.ts"
+import type { Api, Calendar, CalendarEntry } from "../api.ts"
 
 const DAY = 24 * 60 * 60 * 1000
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
+/** 活跃量口径：score = 平台活跃分（CNB），commits = 提交/贡献数（GitHub） */
+export type CalendarWeight = "score" | "commits"
+
+/**
+ * 按数据源能力选活跃量口径。
+ *
+ * 声明了 `dailyMetrics` 且其中没有 `score`（GitHub 适配器即如此）就用提交/贡献数；
+ * 未声明能力时按 CNB 的活跃分口径，保持既有行为。
+ */
+export function calendarWeight(api: Pick<Api, "capabilities">): CalendarWeight {
+  const metrics = api.capabilities?.dailyMetrics
+  return metrics && !metrics.includes("score") ? "commits" : "score"
+}
+
 export interface DayStat {
   key: string
   date: Date
-  /** 当日活跃分（浮点，来自 score 字段） */
+  /** 当日活跃量（按 weight 口径；CNB 下即活跃分，浮点） */
   score: number
   commits: number
   /**
@@ -39,17 +58,18 @@ export interface CalendarSummary {
   /** 仅含「有活动」的日期，升序。缺失日期即不活跃，不补零 */
   days: DayStat[]
   activeDays: number
+  /** 按 weight 口径累计的活跃量 */
   totalScore: number
-  /** 单日最高活跃分 */
+  /** 单日最高活跃量 */
   peak: number
-  /** 活跃日的人均活跃分；无活跃日时为 0 */
+  /** 活跃日的人均活跃量；无活跃日时为 0 */
   average: number
   /** 截至今天（或昨天）的连续活跃天数；已中断则为 0 */
   currentStreak: number
   longestStreak: number
-  /** 下标 0 = 周日 … 6 = 周六，按活跃分累计 */
+  /** 下标 0 = 周日 … 6 = 周六，按活跃量累计 */
   byWeekday: number[]
-  /** 最近 N 个月，按活跃分累计；没有数据的月份补 0 */
+  /** 最近 N 个月，按活跃量累计；没有数据的月份补 0 */
   months: MonthStat[]
 }
 
@@ -71,10 +91,11 @@ function parseKey(rawKey: string): Date | null {
  *
  * @param raw   接口返回值（只含有活动的日期，可能为 null / {}）
  * @param now   计算「今天」的基准，供测试注入固定时间
+ * @param weight 活跃量口径：score（默认，CNB 活跃分）或 commits（GitHub 贡献数）
  */
 export function summarizeCalendar(
   raw: Calendar | null | undefined,
-  { months = 12, now = new Date() }: { months?: number; now?: Date } = {},
+  { months = 12, now = new Date(), weight = "score" }: { months?: number; now?: Date; weight?: CalendarWeight } = {},
 ): CalendarSummary {
   const days: DayStat[] = []
 
@@ -86,11 +107,12 @@ export function summarizeCalendar(
     const values = Object.values(record).map(value => Number(value) || 0)
     if (values.every(value => value === 0)) continue
 
+    const commits = Number(record.commit_count) || 0
     days.push({
       key: String(rawKey).replace(/\D/g, ""),
       date,
-      score: Number(record.score) || 0,
-      commits: Number(record.commit_count) || 0,
+      score: weight === "commits" ? commits : Number(record.score) || 0,
+      commits,
       active: true,
     })
   }

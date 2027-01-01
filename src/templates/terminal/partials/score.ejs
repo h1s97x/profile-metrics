@@ -2,7 +2,7 @@
 <% const BARS = "▁▂▃▄▅▆▇█" %>
 <section class="plugin-score" style="height:<%= height %>px;padding:<%= 8 %>px">
   <div class="term-head">
-    <span class="term-prompt">$</span> score <span class="term-comment"># <%= data.total %> avg <%= data.average %>/day</span>
+    <span class="term-prompt">$</span> <%= data.command || "score" %> <span class="term-comment"># <%= data.total %> avg <%= data.average %>/day</span>
   </div>
   <div class="term-score-body">
     <span class="term-spark"><% for (const month of data.months) { %><%= BARS[Math.min(7, Math.round((month.percent / 100) * 7))] %><% } %></span>

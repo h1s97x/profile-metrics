@@ -13,7 +13,7 @@
   const labelTop = barTop + barH + 4
 %>
 <g class="plugin-score" data-height="<%= height %>">
-  <%- h.head({ icon: "trending", title: "Activity score", metric: `${data.total} total`, right: R }) %>
+  <%- h.head({ icon: "trending", title: data.title || "Activity score", metric: `${data.total} ${data.unit || "total"}`, right: R }) %>
   <g class="score-chart">
     <% months.forEach((month, index) => {
       const x = L + index * (colW + gap)

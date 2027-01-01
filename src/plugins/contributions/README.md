@@ -40,7 +40,7 @@
 | 参数 | 环境变量 | 类型 | 默认 | 说明 |
 | --- | --- | --- | --- | --- |
 | `year` | `PLUGIN_CONTRIBUTIONS_YEAR` | number | `0` | 统计年份，0 表示当前年份<br>≥ 0，≤ 9999 |
-| `items` | `PLUGIN_CONTRIBUTIONS_ITEMS` | array | `commits,pull_requests,code_reviews,issues` | 展示的统计项，顺序即展示顺序<br>可选：`commits` / `pull_requests` / `code_reviews` / `issues` / `score` |
+| `items` | `PLUGIN_CONTRIBUTIONS_ITEMS` | array | `commits,pull_requests,code_reviews,issues` | 展示的统计项，顺序即展示顺序（GitHub 上 score 无口径，会被忽略）<br>可选：`commits` / `pull_requests` / `code_reviews` / `issues` / `score` |
 
 <!--/options-->
 

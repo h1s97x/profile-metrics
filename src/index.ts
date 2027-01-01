@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 /**
- * profile-metrics for CNB —— 插件入口。
+ * profile-metrics —— 插件入口（CNB 插件 / GitHub Action 共用）。
  *
  * 输出单位是**卡片**：一张卡片 = 一个 SVG。配了 `cards` 就一次产出多张，
  * 每张卡自己声明插件，README 里用 align=left/right 拼成两列（见 embed.ts）。
  * 不配 `cards` 时退回单卡片模式，沿用 `plugins` / `output`。
  *
- * 参数（CNB 插件 settings -> PLUGIN_* 环境变量）：
- *   username     目标用户名（默认取 CNB_BUILD_USER / CNB_REPO_SLUG owner）
- *   token        CNB 访问令牌（默认取流水线内置 CNB_TOKEN）
+ * 参数（CNB 插件 settings / Action inputs -> PLUGIN_* 环境变量）：
+ *   platform     数据源平台 cnb | github（默认按环境变量推断）
+ *   username     目标用户名（CNB 默认取 CNB_BUILD_USER / CNB_REPO_SLUG owner；GitHub 默认取仓库 owner）
+ *   token        访问令牌（CNB 默认取流水线内置 CNB_TOKEN；GitHub 默认取 GITHUB_TOKEN）
  *   template     模板名，默认 classic
  *   plugins      单卡片模式的插件列表，逗号分隔，默认 base
  *   cards        多卡片模式的卡片名列表，逗号分隔（顺序即拼图顺序）
@@ -25,10 +26,12 @@
  */
 
 import fs from "node:fs/promises"
+import fsSync from "node:fs"
 import path from "node:path"
 
 import { loadConfig } from "./config.ts"
 import { createApi } from "./api.ts"
+import { createGithubApi } from "./github.ts"
 import { createMockApi } from "./mock.ts"
 import * as utils from "./utils.ts"
 import { pluginOptions, describeInputs, cardEnv, normalize } from "./inputs.ts"
@@ -90,11 +93,32 @@ function reportUsage(api: Api): void {
   }
 }
 
+/**
+ * 导出一个输出变量。
+ *
+ * CNB 流水线认 `##[set-output key=value]`；GitHub Actions 早已弃用该写法，改读
+ * `$GITHUB_OUTPUT` 文件 —— 两边都写，Action 包装脚本（action/run.sh）再把前者
+ * 翻成后者。写文件失败只告警：产物已经落盘，不能因为导出通道写不进去就让整轮失败。
+ */
+function exportOutput(key: string, value: string): void {
+  console.log(`##[set-output ${key}=${value}]`)
+
+  const file = process.env.GITHUB_OUTPUT
+  if (!file) return
+  try {
+    fsSync.appendFileSync(file, `${key}=${value}\n`, "utf8")
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.warn(`[profile-metrics] 写入 GITHUB_OUTPUT 失败（${key}）: ${message}`)
+  }
+}
+
 async function main(): Promise<void> {
   const config = loadConfig()
+  const brand = config.platform === "github" ? "GitHub" : "CNB"
 
   if (!config.username) {
-    throw new Error("缺少参数 username：请在 settings 中指定，或使用 CNB 内置变量")
+    throw new Error(`缺少参数 username：请在 settings / inputs 中指定，或使用 ${brand} 内置变量`)
   }
 
   const templates = await listTemplates()
@@ -102,12 +126,22 @@ async function main(): Promise<void> {
     throw new Error(`未知模板 "${config.template}"（可用: ${templates.join(", ")}）`)
   }
 
-  const api = config.mock ? createMockApi() : createApi({ endpoint: config.endpoint, token: config.token, timeout: config.timeout })
+  const api = config.mock
+    ? createMockApi()
+    : config.platform === "github"
+      ? createGithubApi({
+        endpoint: config.endpoint,
+        graphqlEndpoint: config.graphqlEndpoint,
+        token: config.token,
+        timeout: config.timeout,
+      })
+      : createApi({ endpoint: config.endpoint, token: config.token, timeout: config.timeout })
 
   if (config.mock) {
-    console.log("[profile-metrics] mock 模式：使用假数据，不请求 CNB API")
+    console.log(`[profile-metrics] mock 模式：使用假数据，不请求 ${brand} API`)
   } else if (!config.token) {
-    console.warn("[profile-metrics] 未检测到 CNB_TOKEN，调用 Open API 将返回 401")
+    console.warn(`[profile-metrics] 未检测到 ${brand === "GitHub" ? "GITHUB_TOKEN" : "CNB_TOKEN"}，`
+      + `${brand} API 将返回 401（GitHub 的 GraphQL 必须带令牌）`)
   }
 
   const cards = selectCards(config)
@@ -202,7 +236,7 @@ async function main(): Promise<void> {
     throw new Error(`没有可渲染的卡片（已尝试: ${cards.map(card => card.name).join(", ")}）`)
   }
 
-  const footer = `Last updated ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC · profile-metrics for CNB`
+  const footer = `Last updated ${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC · profile-metrics for ${brand}`
 
   // 四张卡各自带统一页脚（设计规范要求），高度都含页脚 24px
   const heights = rendered.map(item => canvasHeight({
@@ -297,13 +331,13 @@ async function main(): Promise<void> {
   // 供流水线 exports 导出。多卡片时 svg_path 指向第一张（向后兼容），
   // svg_paths 是全部路径，另有每张卡的 svg_path_<卡片名>（多主题时为 <卡片名>_<主题>）
   const first = outputs[0]
-  console.log(`##[set-output svg_path=${first.file}]`)
-  console.log(`##[set-output svg_paths=${outputs.map(item => item.file).join(",")}]`)
-  console.log(`##[set-output svg_width=${config.width}]`)
-  console.log(`##[set-output svg_height=${first.height}]`)
+  exportOutput("svg_path", first.file)
+  exportOutput("svg_paths", outputs.map(item => item.file).join(","))
+  exportOutput("svg_width", String(config.width))
+  exportOutput("svg_height", String(first.height))
   for (const item of outputs) {
     const base = `svg_path_${normalize(item.name).toLowerCase()}`
-    console.log(`##[set-output ${themed ? `${base}_${item.theme}` : base}=${item.file}]`)
+    exportOutput(themed ? `${base}_${item.theme}` : base, item.file)
   }
 }
 

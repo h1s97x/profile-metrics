@@ -1,13 +1,17 @@
 /**
- * groups 插件 —— 参与的团队。
+ * groups 插件 —— 参与的团队（CNB group / GitHub organization）。
  *
- * 数据源：GET /users/{username}（group_count）+ GET /users/{username}/groups（列表）
+ * 数据源：用户详情里的计数 + 列表端点
+ * - CNB：`GET /users/{username}`（group_count）+ `GET /users/{username}/groups`（列表）
+ * - GitHub：`GET /users/{username}/orgs`（列表）+ 用户详情里的 organizations 计数
  *
- * 列表端点**未实测**：`Api` 接口里没有封装它，只能走 `api.request` 直连，
+ * CNB 的列表端点**未实测**：`Api` 接口里没有封装它，只能走 `api.request` 直连，
  * 而本地无令牌无法验证它是否存在、返回什么结构。
  * 因此这里做成「能用就用，拿不到就退化成计数」：
- * 请求失败或结构不符都不抛错，卡片照常渲染出 `group_count`，
- * 而不是把整块变成告警块。
+ * 请求失败或结构不符都不抛错，卡片照常渲染出计数，而不是把整块变成告警块。
+ *
+ * 两个平台的叫法不同（group / organization），标题与空态文案都由 prepare 按平台给出，
+ * 模板只负责排版 —— 与 base / score 插件「标签数据驱动」的做法一致。
  */
 
 import type { Plugin } from "../../types.ts"
@@ -17,6 +21,8 @@ const ROW_HEIGHT = 24
 const ROW_GAP = 2
 const PADDING = 8
 const EMPTY_ROW = 24
+/** 列表端点一次取够，避免计数与列表不一致 */
+const PAGE_SIZE = 100
 
 export interface GroupRow {
   name: string
@@ -29,6 +35,16 @@ export interface GroupsData {
   total: number
   /** 列表端点不可用时为 true —— 模板据此改用「仅计数」的呈现 */
   countOnly: boolean
+  /** 区块标题（Groups / Organizations） */
+  title: string
+  /** 计数单位（groups / organizations） */
+  unit: string
+  /** 列表为空时的文案 */
+  empty: string
+  /** 列表端点不可用时的文案 */
+  unavailable: string
+  /** 终端模板里 `ls ~/<path>` 的路径段 */
+  path: string
   height: number
 }
 
@@ -65,12 +81,17 @@ const groups: Plugin<GroupsData> = {
 
   async prepare({ api, config, options }): Promise<GroupsData> {
     const { limit } = options as GroupsOptions
+    const github = config.platform === "github"
     const user = (await api.user(config.username)) ?? {}
     const fallbackTotal = Number(user.group_count) || 0
 
     let items: unknown[] = []
     try {
-      items = toList(await api.request(`/users/${encodeURIComponent(config.username)}/groups`))
+      // GitHub 的对应端点是 orgs；CNB 侧是未封装的 groups
+      const pathname = github
+        ? `/users/${encodeURIComponent(config.username)}/orgs`
+        : `/users/${encodeURIComponent(config.username)}/groups`
+      items = toList(await api.request(pathname, { query: { per_page: PAGE_SIZE, page_size: PAGE_SIZE } }))
     } catch {
       // 端点不存在 / 无权限都走这里：退化成计数，不拖垮整张卡片
       items = []
@@ -79,8 +100,9 @@ const groups: Plugin<GroupsData> = {
     const rows: GroupRow[] = items.map(item => {
       const group = (item ?? {}) as Record<string, unknown>
       return {
-        name: String(group.name ?? group.nickname ?? group.slug ?? group.path ?? ""),
-        slug: String(group.slug ?? group.path ?? ""),
+        // GitHub orgs 只有 login；CNB 可能给 name / nickname / slug / path
+        name: String(group.name ?? group.nickname ?? group.login ?? group.slug ?? group.path ?? ""),
+        slug: String(group.slug ?? group.path ?? group.login ?? ""),
         repos: String(group.repo_count ?? ""),
       }
     }).filter(row => row.name)
@@ -92,6 +114,11 @@ const groups: Plugin<GroupsData> = {
       groups: shown,
       total: rows.length || fallbackTotal,
       countOnly: shown.length === 0,
+      title: github ? "Organizations" : "Groups",
+      unit: github ? "organizations" : "groups",
+      empty: github ? "No organizations" : "No groups",
+      unavailable: github ? "Organization list unavailable" : "Group list unavailable",
+      path: github ? "orgs" : "groups",
       height: PADDING * 2 + TITLE_HEIGHT + body,
     }
   },

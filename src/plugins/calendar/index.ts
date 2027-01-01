@@ -1,14 +1,18 @@
 /**
  * calendar 插件 —— 活跃度热力图。
  *
- * 数据来源：GET /users/{username}/calendar
- * 返回 { "YYYYMMDD": { commit_count, pr_count, issues_count, score,
+ * 数据来源：CNB `GET /users/{username}/calendar`；GitHub 适配器把 GraphQL
+ * `contributionCalendar` 归一成同一结构。
+ * CNB 返回 { "YYYYMMDD": { commit_count, pr_count, issues_count, score,
  *                      valid_cr_count, valid_pr_count } }
  *
  * 三个实测要点（与上游 GitHub 的贡献日历差异较大）：
  * 1. key 是 YYYYMMDD，无连字符
  * 2. 只包含有活动的日期，缺失日期需自行补零，否则热力图全是洞
  * 3. 支持 year 参数，但无数据的年份返回空对象 —— 不能假设返回整年
+ *
+ * GitHub 侧只有每日总贡献数（写进 commit_count），因此 pr / issues / score
+ * 三种按天口径不存在：prepare 会降级为 all 并告警，标题也改成 contributions。
  */
 
 import type { Calendar, CalendarEntry } from "../../api.ts"
@@ -30,27 +34,40 @@ const CANVAS_PADDING = 16
 const WEEKDAYS = ["", "Mon", "", "Wed", "", "Fri", ""]
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-/** 各指标取值方式。all 为各类活跃之和 */
-const METRICS: Record<string, (d: CalendarEntry) => number> = {
-  commits: d => d.commit_count ?? 0,
-  pr: d => d.pr_count ?? 0,
-  issues: d => d.issues_count ?? 0,
-  score: d => d.score ?? 0,
-  all: d => (d.commit_count ?? 0) + (d.pr_count ?? 0) + (d.issues_count ?? 0)
-    + (d.valid_pr_count ?? 0) + (d.valid_cr_count ?? 0),
+/** 各指标取值方式 + 标题里用的词。all 为各类活跃之和 */
+interface MetricSpec {
+  pick: (day: CalendarEntry) => number
+  label: string
 }
+
+/** CNB：日历每天带全部分类计数 */
+const CNB_METRICS: Record<string, MetricSpec> = {
+  commits: { pick: d => d.commit_count ?? 0, label: "commits" },
+  pr: { pick: d => d.pr_count ?? 0, label: "PRs" },
+  issues: { pick: d => d.issues_count ?? 0, label: "issues" },
+  score: { pick: d => d.score ?? 0, label: "score" },
+  all: {
+    pick: d => (d.commit_count ?? 0) + (d.pr_count ?? 0) + (d.issues_count ?? 0)
+      + (d.valid_pr_count ?? 0) + (d.valid_cr_count ?? 0),
+    // all 在上游叫 contributions
+    label: "contributions",
+  },
+}
+
+/**
+ * GitHub：贡献日历每天只有「总贡献数」（适配器写进 commit_count），
+ * 没有按天的 PR / Issue / 活跃分口径 —— 那三项在 prepare 里降级为 all 并告警。
+ */
+const GITHUB_METRICS: Record<string, MetricSpec> = {
+  commits: { pick: d => d.commit_count ?? 0, label: "contributions" },
+  all: { pick: d => d.commit_count ?? 0, label: "contributions" },
+}
+
+/** 参数可选值：两个平台的并集（GitHub 上不可用的口径在 prepare 里降级） */
+const METRIC_VALUES = Object.keys(CNB_METRICS)
 
 // 5 级色阶，与 GitHub 贡献图观感一致
 const LEVELS = [0, 1, 3, 6, 11]
-
-// 标题里用更自然的词（all 在上游叫 contributions）
-const METRIC_LABELS: Record<string, string> = {
-  commits: "commits",
-  pr: "PRs",
-  issues: "issues",
-  score: "score",
-  all: "contributions",
-}
 
 export interface CalendarCell {
   key: string
@@ -103,8 +120,12 @@ function dateKey(date: Date): string {
  * 以包含今天的那周为最后一列，向前推 columns 列；每列从周日开始。
  * 超出今天的格子标记为 future，不渲染。
  */
-function buildGrid(calendar: Calendar, columns: number, today: Date) {
-  const pick = METRICS.commits
+function buildGrid(
+  calendar: Calendar,
+  columns: number,
+  today: Date,
+  pick: (day: CalendarEntry) => number,
+) {
   const lastDay = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()))
   // 回退到本周周日
   const end = new Date(lastDay)
@@ -173,8 +194,8 @@ const calendar: Plugin<CalendarData> = {
     metric: {
       type: "string",
       default: "commits",
-      values: Object.keys(METRICS),
-      description: "热力图统计口径",
+      values: METRIC_VALUES,
+      description: "热力图统计口径（GitHub 上 pr / issues / score 无按天数据，会降级为 all）",
     },
   },
 
@@ -191,6 +212,17 @@ const calendar: Plugin<CalendarData> = {
       data[normalizeKey(key)] = value
     }
 
+    // 口径按平台选表；数据源若声明了能力，以声明为准（第三方适配器可只给部分口径）
+    const metrics = config.platform === "github" ? GITHUB_METRICS : CNB_METRICS
+    const supported = api.capabilities?.dailyMetrics
+    let resolved = metric
+    let spec = metrics[metric]
+    if (!spec || (supported && !supported.includes(metric))) {
+      console.warn(`[profile-metrics] 当前数据源没有按天的 ${metric} 口径，calendar 已降级为 all（总贡献数）`)
+      resolved = "all"
+      spec = metrics.all
+    }
+
     // 布局：格子边长在 [CELL_MIN, CELL_MAX] 内按可用宽度自适应
     const usable = config.width - CANVAS_PADDING * 2 - PADDING * 2 - WEEKDAY_WIDTH
     const fitColumns = Math.max(1, Math.floor(usable / (CELL_MIN + GAP)))
@@ -201,15 +233,14 @@ const calendar: Plugin<CalendarData> = {
     const cell = Math.max(CELL_MIN, Math.min(CELL_MAX, columnWidth - GAP))
 
     const today = new Date()
-    const { grid, todayKey } = buildGrid(data, columns, today)
+    const { grid, todayKey } = buildGrid(data, columns, today, spec.pick)
 
-    // 按选定指标重新取值（buildGrid 先按 commits 建结构）
-    const pick = METRICS[metric]
+    // 按选定指标重新取值（buildGrid 先建结构，这里统一补值与色阶）
     const flat: CalendarCell[] = []
     for (const cells of grid) {
       for (const item of cells) {
         if (item.future) continue
-        item.value = pick(data[item.key] ?? {})
+        item.value = spec.pick(data[item.key] ?? {})
         item.level = level(item.value)
         flat.push(item)
       }
@@ -229,8 +260,8 @@ const calendar: Plugin<CalendarData> = {
       todayKey,
       total,
       activeDays,
-      metric,
-      metricLabel: METRIC_LABELS[metric] ?? metric,
+      metric: resolved,
+      metricLabel: spec.label,
       gridHeight,
       height: PADDING * 2 + TITLE_HEIGHT + MONTH_HEIGHT + gridHeight + LEGEND_HEIGHT,
     }

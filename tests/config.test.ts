@@ -13,6 +13,9 @@ describe("loadConfig", () => {
       username: "",
       token: "",
       endpoint: "https://api.cnb.cool",
+      // 无平台变量时回落 cnb，保持既有行为
+      platform: "cnb",
+      graphqlEndpoint: "https://api.github.com/graphql",
       template: "classic",
       plugins: ["base"],
       // 未配置 cards 即单卡片模式，沿用 plugins / output
@@ -179,5 +182,85 @@ describe("loadConfig", () => {
     for (const value of ["false", "off", "no", "0", "maybe"]) {
       assert.equal(await withEnv(cleanEnv({ PLUGIN_MOCK: value }), () => loadConfig().mock), false)
     }
+  })
+
+  test("platform 显式指定优先，非法值报错", async () => {
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_PLATFORM: "github" }), () => loadConfig().platform), "github")
+    assert.equal(await withEnv(cleanEnv({ PLUGIN_PLATFORM: "CNB" }), () => loadConfig().platform), "cnb")
+    await assert.rejects(
+      () => withEnv(cleanEnv({ PLUGIN_PLATFORM: "gitlab" }), () => loadConfig()),
+      /platform 取值无效: "gitlab"（可选: cnb, github）/,
+    )
+  })
+
+  test("未指定 platform 时按环境变量推断：CNB 优先，其次 GitHub", async () => {
+    // 两类变量同时存在时沿用 CNB：既有用户在 Actions 里跑时数据源不该被悄悄换掉
+    assert.equal(
+      await withEnv(cleanEnv({ CNB_TOKEN: "t", GITHUB_ACTIONS: "true" }), () => loadConfig().platform),
+      "cnb",
+    )
+    assert.equal(
+      await withEnv(cleanEnv({ GITHUB_ACTIONS: "true" }), () => loadConfig().platform),
+      "github",
+    )
+    assert.equal(await withEnv(cleanEnv(), () => loadConfig().platform), "cnb")
+  })
+
+  test("GitHub 平台取 GITHUB_ 内置变量作为用户名、令牌与服务地址", async () => {
+    const config = await withEnv(cleanEnv({
+      PLUGIN_PLATFORM: "github",
+      GITHUB_REPOSITORY: "octo/octo",
+      GITHUB_TOKEN: "ght",
+      GITHUB_API_URL: "https://ghe.example.com/api/v3",
+      GITHUB_GRAPHQL_URL: "https://ghe.example.com/api/graphql",
+    }), () => loadConfig())
+
+    assert.equal(config.username, "octo")
+    assert.equal(config.token, "ght")
+    assert.equal(config.endpoint, "https://ghe.example.com/api/v3")
+    assert.equal(config.graphqlEndpoint, "https://ghe.example.com/api/graphql")
+  })
+
+  test("PLUGIN_TOKEN / PLUGIN_USERNAME 仍然优先于平台内置变量", async () => {
+    const config = await withEnv(cleanEnv({
+      PLUGIN_PLATFORM: "github",
+      PLUGIN_USERNAME: "alice",
+      PLUGIN_TOKEN: "pat",
+      GITHUB_REPOSITORY: "octo/octo",
+      GITHUB_TOKEN: "ght",
+    }), () => loadConfig())
+
+    assert.equal(config.username, "alice")
+    assert.equal(config.token, "pat")
+  })
+
+  test("GitHub 平台的 rawBase 走 raw.githubusercontent.com，PR ref 不拼地址", async () => {
+    const base = { PLUGIN_PLATFORM: "github", GITHUB_REPOSITORY: "octo/octo", PLUGIN_OUTPUT_DIR: "cards" }
+
+    assert.equal(
+      await withEnv(cleanEnv({ ...base, GITHUB_REF: "refs/heads/main" }), () => loadConfig().rawBase),
+      "https://raw.githubusercontent.com/octo/octo/main/cards/",
+    )
+    // PR 的 refs/pull/*/merge 不是稳定分支，推不出对外地址
+    assert.equal(
+      await withEnv(cleanEnv({ ...base, GITHUB_REF: "refs/pull/12/merge" }), () => loadConfig().rawBase),
+      "",
+    )
+    // 没有分支 ref 时用 GITHUB_REF_NAME 兜底
+    assert.equal(
+      await withEnv(cleanEnv({ ...base, GITHUB_REF_NAME: "dev" }), () => loadConfig().rawBase),
+      "https://raw.githubusercontent.com/octo/octo/dev/cards/",
+    )
+  })
+
+  test("PLUGIN_ENDPOINT / PLUGIN_GRAPHQL_ENDPOINT 可覆盖两个平台的服务地址", async () => {
+    const config = await withEnv(cleanEnv({
+      PLUGIN_PLATFORM: "github",
+      PLUGIN_ENDPOINT: "https://ghe.example.com/api/v3",
+      PLUGIN_GRAPHQL_ENDPOINT: "https://ghe.example.com/api/graphql",
+    }), () => loadConfig())
+
+    assert.equal(config.endpoint, "https://ghe.example.com/api/v3")
+    assert.equal(config.graphqlEndpoint, "https://ghe.example.com/api/graphql")
   })
 })

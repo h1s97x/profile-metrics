@@ -6,7 +6,7 @@
   const groups = data.groups || []
 %>
 <g class="plugin-groups" data-height="<%= height %>">
-  <%- h.head({ icon: "users", title: "Groups", metric: `${data.total} groups`, right: R }) %>
+  <%- h.head({ icon: "users", title: data.title || "Groups", metric: `${data.total} ${data.unit || "groups"}`, right: R }) %>
   <% if (groups.length) { %>
     <% groups.forEach((group, index) => {
       const center = h.rowCenter(index)
@@ -27,6 +27,6 @@
       <% } %>
     <% }) %>
   <% } else { %>
-    <%- h.text(data.countOnly ? "Group list unavailable" : "No groups", { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
+    <%- h.text(data.countOnly ? (data.unavailable || "Group list unavailable") : (data.empty || "No groups"), { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>
   <% } %>
 </g>

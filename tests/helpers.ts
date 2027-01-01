@@ -23,17 +23,26 @@ export const CLI = path.join(ROOT, "src", "index.ts")
 
 /** config.ts 会读这些环境变量，测试前需清干净，避免宿主环境污染 */
 const CNB_ENV_KEYS = ["CNB_BUILD_USER", "CNB_REPO_SLUG", "CNB_TOKEN", "CNB_API_ENDPOINT", "CNB_BRANCH"]
+/**
+ * GitHub Actions 的内置变量同样会左右平台推断：
+ * 在 Actions 里跑测试时若不清掉，detectPlatform 会把默认平台从 cnb 翻成 github。
+ */
+const GITHUB_ENV_KEYS = [
+  "GITHUB_ACTIONS", "GITHUB_REPOSITORY", "GITHUB_REF", "GITHUB_REF_NAME", "GITHUB_ACTOR",
+  "GITHUB_TOKEN", "GH_TOKEN", "GITHUB_API_URL", "GITHUB_GRAPHQL_URL", "GITHUB_OUTPUT",
+]
 const PLUGIN_ENV_KEYS = [
   "PLUGIN_USERNAME", "PLUGIN_TOKEN", "PLUGIN_TEMPLATE", "PLUGIN_PLUGINS",
   "PLUGIN_OUTPUT", "PLUGIN_THEME", "PLUGIN_WIDTH", "PLUGIN_MOCK", "PLUGIN_TIMEOUT",
   "PLUGIN_CARDS", "PLUGIN_OUTPUT_DIR", "PLUGIN_ALIGN_HEIGHT", "PLUGIN_PADDING", "PLUGIN_GAP",
   "PLUGIN_PRESET", "PLUGIN_ACCENT", "PLUGIN_THEMES", "PLUGIN_RAW_BASE",
+  "PLUGIN_PLATFORM", "PLUGIN_ENDPOINT", "PLUGIN_GRAPHQL_ENDPOINT",
 ]
 
 /** 生成一份「清空的 config 环境变量 + 指定覆盖值」 */
 export function cleanEnv(vars: Env = {}): Env {
   const out: Env = {}
-  for (const key of [...CNB_ENV_KEYS, ...PLUGIN_ENV_KEYS]) out[key] = undefined
+  for (const key of [...CNB_ENV_KEYS, ...GITHUB_ENV_KEYS, ...PLUGIN_ENV_KEYS]) out[key] = undefined
   return { ...out, ...vars }
 }
 
@@ -132,10 +141,10 @@ export interface RunNodeResult {
   stderr: string
 }
 
-/** 以子进程运行某个 node 脚本；默认隔离宿主的 PLUGIN_/CNB_ 变量 */
+/** 以子进程运行某个 node 脚本；默认隔离宿主的 PLUGIN_/CNB_/GITHUB_ 变量 */
 export function runNode(file: string, { args = [], env = {}, cwd = ROOT, timeout = 60000 }: RunNodeOptions = {}): RunNodeResult {
   const inherited = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !/^(?:PLUGIN_|CNB_)/.test(key)),
+    Object.entries(process.env).filter(([key]) => !/^(?:PLUGIN_|CNB_|GITHUB_|GH_)/.test(key)),
   ) as Env
   const result = spawnSync(process.execPath, [file, ...args], {
     cwd,

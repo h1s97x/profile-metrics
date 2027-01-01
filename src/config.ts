@@ -1,15 +1,19 @@
 /**
- * CNB 插件参数解析。
+ * 全局参数解析。
  *
  * 流水线 settings 中的 key 会转为大写并加 PLUGIN_ 前缀后以环境变量注入，例如：
  *   settings.plugins         -> PLUGIN_PLUGINS
  *   settings.config_base     -> PLUGIN_CONFIG_BASE
  * 数组以英文逗号分隔，对象为 JSON 字符串。
+ *
+ * 平台（`PLUGIN_PLATFORM`）决定三件事：数据源适配器、默认凭据、默认服务地址。
+ * 不显式指定时按环境变量推断：CNB 流水线变量优先，其次 GitHub Actions 变量，
+ * 都没有则回落 CNB（保持既有行为不变）。
  */
 
 import { normalize } from "./inputs.ts"
 import { DEFAULT_WIDTH, LAYOUT } from "./renderer.ts"
-import type { Card, Config, LayoutSpec } from "./types.ts"
+import type { Card, Config, LayoutSpec, Platform } from "./types.ts"
 
 const TRUE = /^(?:true|on|yes|1)$/i
 const FALSE = /^(?:false|off|no|0)$/i
@@ -104,42 +108,105 @@ function loadThemes(fallback: string): string[] {
   return list
 }
 
+const PLATFORMS: readonly Platform[] = ["cnb", "github"]
+
+/**
+ * 推断数据源平台。
+ *
+ * 显式 `PLUGIN_PLATFORM` 优先；否则看环境里的平台变量。
+ * CNB 变量优先于 GitHub 变量：本地调试时两类变量可能同时存在，
+ * 优先沿用 CNB 可保证既有用户的默认行为不被环境里的 GitHub 变量悄悄改掉。
+ */
+function detectPlatform(): Platform {
+  const explicit = string("PLUGIN_PLATFORM")?.toLowerCase()
+  if (explicit) {
+    if (!PLATFORMS.includes(explicit as Platform)) {
+      throw new Error(`platform 取值无效: "${explicit}"（可选: ${PLATFORMS.join(", ")}）`)
+    }
+    return explicit as Platform
+  }
+
+  const cnb = process.env.CNB_TOKEN
+    || process.env.CNB_API_ENDPOINT
+    || process.env.CNB_REPO_SLUG
+    || process.env.CNB_BUILD_USER
+  if (cnb) return "cnb"
+
+  const github = process.env.GITHUB_ACTIONS
+    || process.env.GITHUB_REPOSITORY
+    || process.env.GITHUB_TOKEN
+    || process.env.GH_TOKEN
+  return github ? "github" : "cnb"
+}
+
+/** 输出目录归一：绝对路径（本地调试）不拼进对外地址 */
+function rawDir(outputDir: string): string {
+  const dir = outputDir.replace(/\\/g, "/").replace(/^\.?\//, "").replace(/^\/+/, "").replace(/\/+$/, "")
+  return dir && !/^[A-Za-z]:\//.test(dir) ? `${dir}/` : ""
+}
+
 /**
  * 成品卡片所在目录的对外 raw 地址前缀（含结尾斜杠）。
  * CNB 的 README 渲染只把 <img src> 改写成绝对地址，<source srcset> 原样保留，
  * 所以 <picture> 的深色源必须自己拼绝对地址（前缀 + 卡片的文件名）。
- * 默认由 CNB_API_ENDPOINT（api.cnb.cool → cnb.cool）+ CNB_REPO_SLUG + 分支 + 输出目录推出；
+ * 默认由平台内置变量推出（CNB：服务地址 + 仓库 + 分支；GitHub：raw.githubusercontent.com）；
  * 如果流水线会把成品挪到别的目录（如 assets/），用 PLUGIN_RAW_BASE 指过去。
  * 本地没有仓库上下文时回落为空串，此时不生成 <picture>。
  */
-function rawBase(outputDir: string): string {
+function rawBase(platform: Platform, outputDir: string): string {
   const explicit = string("PLUGIN_RAW_BASE")
   if (explicit) return explicit.endsWith("/") ? explicit : `${explicit}/`
+
+  const middle = rawDir(outputDir)
+
+  if (platform === "github") {
+    const slug = process.env.GITHUB_REPOSITORY || ""
+    // 只有分支 ref 才能拼出稳定的 raw 地址；PR 的 refs/pull/*/merge 不行
+    const ref = process.env.GITHUB_REF || ""
+    const branch = ref.startsWith("refs/heads/")
+      ? ref.slice("refs/heads/".length)
+      : (process.env.GITHUB_REF_NAME || "")
+    if (!slug || !branch) return ""
+    return `https://raw.githubusercontent.com/${slug}/${branch}/${middle}`
+  }
+
   const endpoint = process.env.CNB_API_ENDPOINT || "https://api.cnb.cool"
   const host = endpoint.replace(/^https?:\/\//, "").replace(/^api\./, "").replace(/\/.*$/, "")
   const slug = process.env.CNB_REPO_SLUG || ""
   if (!host || !slug) return ""
   const branch = process.env.CNB_BRANCH || "main"
-  // 输出目录可能是绝对路径（本地调试），那种情况不带目录，只拼文件名
-  const dir = outputDir.replace(/\\/g, "/").replace(/^\.?\//, "").replace(/^\/+/, "").replace(/\/+$/, "")
-  const middle = dir && !/^[A-Za-z]:\//.test(dir) ? `${dir}/` : ""
   return `https://${host}/${slug}/-/git/raw/${branch}/${middle}`
 }
 
 export function loadConfig(): Config {
+  const platform = detectPlatform()
+  const github = platform === "github"
+
   const username = string("PLUGIN_USERNAME")
-    || process.env.CNB_BUILD_USER
-    || process.env.CNB_REPO_SLUG?.split("/")[0]
-    || ""
+    || (github
+      // GitHub Actions 里仓库 owner 通常就是目标用户；GITHUB_ACTOR 兜底（手动触发时是操作者）
+      ? (process.env.GITHUB_REPOSITORY?.split("/")[0] || process.env.GITHUB_ACTOR || "")
+      : (process.env.CNB_BUILD_USER || process.env.CNB_REPO_SLUG?.split("/")[0] || ""))
   const theme = string("PLUGIN_THEME", "light")!
   const outputDir = string("PLUGIN_OUTPUT_DIR", "profile-metrics")!
 
   return {
+    platform,
     username,
     // 流水线内置临时令牌，可直接调用 Open API；本地调试可走 PLUGIN_TOKEN
-    token: string("PLUGIN_TOKEN") || process.env.CNB_TOKEN || "",
-    // 流水线内置 CNB_API_ENDPOINT；本地调试走官方服务地址
-    endpoint: process.env.CNB_API_ENDPOINT || "https://api.cnb.cool",
+    token: string("PLUGIN_TOKEN")
+      || (github
+        // Actions 里 GITHUB_TOKEN 只够读公开数据；读私有贡献需要自备 PAT（PLUGIN_TOKEN）
+        ? (process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "")
+        : (process.env.CNB_TOKEN || "")),
+    // PLUGIN_ENDPOINT 可覆盖两个平台的服务地址（GitHub Enterprise / 自建 CNB）
+    endpoint: string("PLUGIN_ENDPOINT")
+      || (github
+        ? (process.env.GITHUB_API_URL || "https://api.github.com")
+        : (process.env.CNB_API_ENDPOINT || "https://api.cnb.cool")),
+    graphqlEndpoint: string("PLUGIN_GRAPHQL_ENDPOINT")
+      || process.env.GITHUB_GRAPHQL_URL
+      || "https://api.github.com/graphql",
     template: string("PLUGIN_TEMPLATE", "classic")!,
     plugins: array("PLUGIN_PLUGINS", ["base"]),
     cards: loadCards(),
@@ -152,7 +219,7 @@ export function loadConfig(): Config {
     preset: string("PLUGIN_PRESET", "github")!,
     accent: string("PLUGIN_ACCENT", "")!,
     themes: loadThemes(theme),
-    rawBase: rawBase(outputDir),
+    rawBase: rawBase(platform, outputDir),
     width: number("PLUGIN_WIDTH", DEFAULT_WIDTH)!,
     // 画布布局。此前写死在渲染器里，卡片调宽后内边距却固定，比例会失衡。
     // 取值范围与默认值由 renderer.ts 导出，配置与渲染共用同一份常量。
