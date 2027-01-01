@@ -138,7 +138,7 @@ classic 片段里超长文本用 `h.fitText(text, maxWidth, size)` 截断加 `�
 
 ```ejs
 <g class="plugin-contributions" data-height="<%= height %>">
-  <%- h.head({ icon: "activity", title: `Contributions · ${data.year}`, metric: `${data.activeDays} active days`, right: R }) %>
+  <%- h.head({ icon: "activity", title: `Contributions · ${data.year}`, metric: `${data.activeDays} active day${data.activeDays === 1 ? "" : "s"}`, right: R }) %>
   <% (data.items || []).forEach((item, index) => { %>
     <%- h.circle(L + 4, h.rowCenter(index), 4, { fill: item.color }) %>
     <%- h.text(h.fitText(item.label, nameW, 11), { x: L + 14, y: h.rowBaseline(index, 11), size: 11, tone: "fg" }) %>

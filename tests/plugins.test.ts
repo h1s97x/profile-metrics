@@ -487,6 +487,16 @@ describe("calendar 插件", () => {
     assert.equal(data.metric, "all")
     assert.equal(data.total, 2)
   })
+
+  test("图例的活跃天数只有 1 天时用单数", async () => {
+    const api = makeApi({ calendar: async () => ({ [yesterday]: { commit_count: 5 } }) })
+    const data = await prepare(calendar, { api, options: { limit: 2 } })
+    const { html } = await renderPartial({ template: "classic", plugin: calendar, data })
+
+    assert.equal(data.activeDays, 1)
+    assert.ok(html.includes("1 active day"), html)
+    assert.ok(!html.includes("active days"), html)
+  })
 })
 
 describe("stars 插件", () => {
@@ -1188,5 +1198,15 @@ describe("contributions 插件", () => {
 
     assert.equal(data.items[0].value, 0)
     assert.equal(data.activeDays, 1)
+  })
+
+  test("活跃天数只有 1 天时标题用单数 active day", async () => {
+    const api = makeApi({ calendar: async () => ({ [dateKey(0)]: { commit_count: 1 } }) })
+    const data = await prepare(contributions, { api })
+    const { html } = await renderPartial({ template: "classic", plugin: contributions, data })
+
+    assert.equal(data.activeDays, 1)
+    assert.ok(html.includes("active day"), html)
+    assert.ok(!html.includes("active days"), html)
   })
 })

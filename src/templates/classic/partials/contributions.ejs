@@ -14,9 +14,10 @@
     issues: "alert-circle",
     score: "zap",
   }
+  const activeDays = Number(data.activeDays) || 0
 %>
 <g class="plugin-contributions" data-height="<%= height %>">
-  <%- h.head({ icon: "activity", title: `Contributions · ${data.year}`, metric: `${h.compact(data.activeDays)} active days`, right: R }) %>
+  <%- h.head({ icon: "activity", title: `Contributions · ${data.year}`, metric: `${h.compact(activeDays)} active day${activeDays === 1 ? "" : "s"}`, right: R }) %>
   <% (data.items || []).forEach((item, index) => {
     const center = h.rowCenter(index)
     const percent = Math.max(0, Math.min(100, Number(item.percent) || 0))
