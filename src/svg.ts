@@ -444,7 +444,8 @@ export function stackLines(lines: StackLine[], o: { x: number; top: number; heig
       const badgeW = textWidth(row.badge, badgeSize) + 14
       const bx = o.x + textW + 8
       const by = baseline - row.size * 0.34 - badgeH / 2
-      parts.push(rect({ x: bx, y: by, width: badgeW, height: badgeH, rx: 7.5, fill: "none", stroke: "accent", strokeWidth: 1 }))
+      // 与 pill() 同一套观感：主色半透明填充 + 主色文字，不描边
+      parts.push(rect({ x: bx, y: by, width: badgeW, height: badgeH, rx: 7.5, fill: "accent", fillOpacity: 0.19 }))
       parts.push(text(row.badge, { x: bx + badgeW / 2, y: mid(by, badgeH, badgeSize), size: badgeSize, tone: "accent", anchor: "middle" }))
     }
     cursor += h + rowGap

@@ -2,7 +2,9 @@
   /* 身份区 + 统计条。
      头像 64px 与 monogram 圆共用左列（L..L+64），文字列统一从 L+64+14 起排，
      不再出现圆压住昵称/账号/简介的重叠；
-     字号四级：昵称 20 / 用户名 14 / 简介 14 / 元信息 12，统计值 16 / 标签 12。 */
+     字号四级：昵称 20 / 用户名 14 / 简介 14 / 元信息 12，统计值 16 / 标签 12。
+     昵称用主色（对齐上游 h1 的 #0366d6），元信息与统计标签先缩字号再截断，
+     避免 "organizati…" / "joine…" 这类把词腰斩的省略号。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
@@ -20,12 +22,14 @@
   const textW = R - textX
   const verified = !!data.verified
   const meta = [data.meta, data.joined ? "joined " + data.joined : ""].filter(Boolean).join(" · ")
+  /* 元信息整行放不下时先逐级缩字号（12 → 9），实在放不下才截断 */
+  const metaSize = [12, 11, 10, 9].find(size => h.textWidth(meta, size) <= textW) ?? 9
   const lines = [
-    { text: data.name || data.login || "", size: 20, weight: 700, tone: "fg", maxLines: 1, width: verified ? textW - 62 : textW, badge: verified ? "verified" : "" },
+    { text: data.name || data.login || "", size: 20, weight: 700, tone: "accent", maxLines: 1, width: verified ? textW - 62 : textW, badge: verified ? "verified" : "" },
     { text: "@" + (data.login || ""), size: 14, tone: "muted", maxLines: 1 },
   ]
   if (data.bio) lines.push({ text: data.bio, size: 14, tone: "fg", maxLines: 2 })
-  if (meta) lines.push({ text: meta, size: 12, tone: "muted", maxLines: 1 })
+  if (meta) lines.push({ text: meta, size: metaSize, tone: "muted", maxLines: 1 })
 %>
 <g class="plugin-base" data-height="<%= height %>">
   <% if (showAvatar) { %>
@@ -47,9 +51,11 @@
     <% const itemW = W / Math.max(1, items.length) %>
     <g class="base-stats">
       <%- h.line(L, statsTop, R, statsTop, { stroke: "border", strokeWidth: 1 }) %>
-      <% items.forEach((stat, index) => { const cx = L + itemW * (index + 0.5) %>
+      <% items.forEach((stat, index) => { const cx = L + itemW * (index + 0.5)
+        /* 标签先缩字号（12 → 10）再截断：窄列里的长标签（organizations）不再被腰斩 */
+        const labelSize = [12, 11, 10].find(size => h.textWidth(stat.label, size) <= itemW + 6) ?? 10 %>
         <%- h.text(stat.value, { x: cx, y: statsTop + 24, size: 16, weight: 600, tone: "fg", anchor: "middle", cls: "cm-num" }) %>
-        <%- h.text(h.fitText(stat.label, itemW + 6, 12), { x: cx, y: statsTop + 42, size: 12, tone: "muted", anchor: "middle" }) %>
+        <%- h.text(h.fitText(stat.label, itemW + 6, labelSize), { x: cx, y: statsTop + 42, size: labelSize, tone: "muted", anchor: "middle" }) %>
       <% }) %>
     </g>
   <% } %>
