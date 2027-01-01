@@ -33,6 +33,7 @@ import type {
   ApiUser,
   Calendar,
   ContributionTotals,
+  LanguageCommits,
   Person,
   Repo,
 } from "./api.ts"
@@ -62,6 +63,10 @@ const USER_QUERY = /* GraphQL */ `
       repositories(privacy: PUBLIC, ownerAffiliations: OWNER) { totalCount }
       starredRepositories { totalCount }
       organizations { totalCount }
+      # 身份区元信息：上游 base 也有这三项，CNB 接口没有对应字段
+      isHireable
+      twitterUsername
+      repositoriesContributedTo { totalCount }
     }
   }
 `
@@ -86,6 +91,25 @@ const TOTALS_QUERY = /* GraphQL */ `
         totalIssueContributions
         totalPullRequestContributions
         totalPullRequestReviewContributions
+      }
+    }
+  }
+`
+
+/**
+ * 按语言的提交分布：contributionsCollection 的 commitContributionsByRepository。
+ *
+ * 这是「最近在哪些语言上提交」唯一可靠的口径 —— 提交数来自贡献集合（服务端已聚合），
+ * 语言取仓库主语言。没有主语言的仓库（纯配置 / 文档）语言名留空，由插件归到 Other。
+ */
+const LANGUAGE_COMMITS_QUERY = /* GraphQL */ `
+  query languages($login: String!, $from: DateTime!, $to: DateTime!) {
+    user(login: $login) {
+      contributionsCollection(from: $from, to: $to) {
+        commitContributionsByRepository(maxRepositories: 100) {
+          repository { primaryLanguage { name color } }
+          contributions { totalCount }
+        }
       }
     }
   }
@@ -331,7 +355,7 @@ export function createGithubApi({
     }
 
     const repositories = Number(raw.repositories?.totalCount) || 0
-    return {
+    const mapped: ApiUser = {
       username: raw.login ?? username,
       nickname: raw.name || raw.login || username,
       avatar: raw.avatarUrl ?? "",
@@ -350,6 +374,15 @@ export function createGithubApi({
       group_count: Number(raw.organizations?.totalCount) || 0,
       // verified 无对应口径：不写字段，base 插件按 false 渲染
     }
+
+    // 身份区元信息：接口给了才写字段。缺席时不写，base 插件就不渲染这一项
+    // （不猜默认值，也不把 null 的 twitterUsername 写成空串冒充「有账号」）
+    if (typeof raw.isHireable === "boolean") mapped.hireable = raw.isHireable
+    if (raw.twitterUsername) mapped.twitter = String(raw.twitterUsername)
+    const contributed = Number(raw.repositoriesContributedTo?.totalCount)
+    if (Number.isFinite(contributed) && contributed > 0) mapped.contributed_repo_count = contributed
+
+    return mapped
   }
 
   async function calendar(username: string, year?: number): Promise<Calendar> {
@@ -381,6 +414,39 @@ export function createGithubApi({
   async function contributions(username: string, year?: number): Promise<ContributionTotals> {
     const now = new Date()
     return totalsFor(username, year ? yearRange(year, now) : trailingRange(365, now))
+  }
+
+  /**
+   * 最近 `days` 天按语言的提交数（按提交数倒序）。
+   *
+   * 口径：`commitContributionsByRepository` —— 服务端已按仓库聚合好提交数，
+   * 这里只把同一主语言的仓库加总。没有主语言的仓库语言名留空，由插件归到 Other。
+   * 区间上限与其它贡献查询一致（一年），超出时夹到上限而不是让接口报错。
+   */
+  async function languageCommits(username: string, days = 30): Promise<LanguageCommits[]> {
+    const now = new Date()
+    const span = Math.min(Math.max(1, Math.floor(Number(days) || 30)), MAX_RANGE_DAYS)
+    const range = trailingRange(span, now)
+    const data = await graphql<{ user: any }>("languages", LANGUAGE_COMMITS_QUERY, {
+      login: username,
+      from: iso(range.from),
+      to: iso(range.to),
+    })
+
+    const entries = data.user?.contributionsCollection?.commitContributionsByRepository ?? []
+    const totals = new Map<string, LanguageCommits>()
+    for (const entry of entries) {
+      const commits = Number(entry?.contributions?.totalCount) || 0
+      if (commits <= 0) continue
+      const primary = entry?.repository?.primaryLanguage
+      const language = primary?.name ?? ""
+      const row = totals.get(language) ?? { language, color: "", commits: 0 }
+      row.commits += commits
+      if (!row.color && primary?.color) row.color = String(primary.color)
+      totals.set(language, row)
+    }
+
+    return [...totals.values()].sort((a, b) => b.commits - a.commits || a.language.localeCompare(b.language))
   }
 
   async function pinnedRepos(username: string): Promise<Repo[]> {
@@ -551,6 +617,7 @@ export function createGithubApi({
     // 每日只有总贡献数：calendar 插件据此把 pr / issues / score 降级为 all
     capabilities: { dailyMetrics: ["commits", "all"], contributionTotals: true },
     contributions,
+    languageCommits,
     enrichRepos,
     user,
     calendar,

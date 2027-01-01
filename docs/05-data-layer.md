@@ -166,9 +166,10 @@ config.mock ── true ──> createMockApi()        （离线，不发起任�
 
 | `Api` 方法 | GitHub 取数 | 说明 |
 | --- | --- | --- |
-| `user` | GraphQL `user(login:)` | 资料 + follower / following / repo / star 计数 + `organizations.totalCount`（→ `group_count`） |
+| `user` | GraphQL `user(login:)` | 资料 + follower / following / repo / star 计数 + `organizations.totalCount`（→ `group_count`）+ `isHireable` / `twitterUsername` / `repositoriesContributedTo.totalCount` |
 | `calendar` | GraphQL `contributionsCollection(from,to).contributionCalendar` | 贡献日历；**区间上限一年**，超一年按 366 天切片分多次请求 |
 | `contributions` | GraphQL `contributionsCollection` 的 `total*Contributions` | 区间总计：`commits` / `pull_requests` / `code_reviews` / `issues` |
+| `languageCommits` | GraphQL `contributionsCollection.commitContributionsByRepository(maxRepositories: 100)` | 可选能力（`Api.languageCommits?`）：最近 N 天按语言的提交数（按仓库主语言累加）。只有 GitHub 实现，CNB 侧不实现，habits 检测不到就**不出语言图** |
 | `pinnedRepos` | GraphQL `pinnedItems(types: REPOSITORY, first: $limit)` | **REST 没有置顶仓库端点**，只能走 GraphQL |
 | `repos` | REST `GET /users/{u}/repos` | 分页拉取（`type=owner`、`sort`、`direction`）；语言色查本地色表 |
 | `starredRepos` | REST `GET /users/{u}/starred` | 需 `Accept: application/vnd.github.star+json` 才拿得到 `starred_at` |
@@ -191,6 +192,7 @@ config.mock ── true ──> createMockApi()        （离线，不发起任�
 | `open_pull_request_count` | REST 列表接口不给；`enrichRepos` 用一次批量 GraphQL（`nodes(ids: $ids)` + `pullRequests(states: OPEN)`）按 `node_id` 补齐。补齐失败只告警、不抛错，此时插件不展示 PR 数 |
 | `is_fork` | 只有 GraphQL 的 `isFork` 给得出；CNB 仓库对象没有该字段 → 恒 `false`，标题行不换 fork 图标 |
 | `enrichRepos` | 可选能力（`Api.enrichRepos?`）：只有 GitHub 实现，CNB 侧不实现，插件检测不到就跳过 |
+| `hireable` / `twitter` / `contributed_repo_count` | 来自 GraphQL `isHireable` / `twitterUsername` / `repositoriesContributedTo.totalCount`，**接口给了才写字段**：`twitterUsername` 为 null、贡献仓库数为 0 时不写，base 插件就不渲染这一项。CNB 的用户接口没有这三项 → 字段缺席，插件不猜默认值 |
 | license | `spdx_id` 为 `NOASSERTION` 时回落 `name` |
 | `Person.is_following` | 恒 `false`（CNB 语义不对称，`people` 插件一律用交集判定） |
 | 仓库排序 | REST 只支持 `created` / `updated` / `pushed`，没有按 star 数排序 |

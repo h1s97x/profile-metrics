@@ -84,6 +84,15 @@ export interface ApiUser {
   stars_count?: number
   group_count?: number
   verified?: number
+  /**
+   * 是否开放招聘（GitHub `isHireable`）。
+   * CNB 的用户接口没有这一项 —— 字段缺席时 base 插件不渲染它，不猜。
+   */
+  hireable?: boolean
+  /** Twitter / X 用户名，不带 @（GitHub `twitterUsername`） */
+  twitter?: string
+  /** 贡献过的仓库数，不含自己的仓库（GitHub `repositoriesContributedTo.totalCount`） */
+  contributed_repo_count?: number
 }
 
 /** 日历中的单日活跃记录 */
@@ -159,6 +168,18 @@ export interface ContributionTotals {
   issues: number
 }
 
+/**
+ * 按语言的提交分布（GitHub `commitContributionsByRepository` 独有）。
+ *
+ * CNB 的活跃详情只给 commit 的 `path`，没有语言维度，因此只有 GitHub 适配器实现。
+ * `language` 为空串表示「仓库没有主语言」（纯配置 / 文档仓库），由插件决定怎么展示。
+ */
+export interface LanguageCommits {
+  language: string
+  color: string
+  commits: number
+}
+
 /** 数据源能力声明：插件据此降级，而不是靠平台名硬编码 */
 export interface ApiCapabilities {
   /**
@@ -186,6 +207,13 @@ export interface Api {
   capabilities?: ApiCapabilities
   /** 按类型的贡献总计（仅 GitHub 实现） */
   contributions?(username: string, year?: number): Promise<ContributionTotals>
+  /**
+   * 最近一段时间按语言的提交数（可选：仅 GitHub 实现）。
+   *
+   * habits 插件用它画「最近在哪些语言上提交」这张图；未实现时插件不出这张图，
+   * 而不是拿仓库主语言去冒充提交分布。
+   */
+  languageCommits?(username: string, days?: number): Promise<LanguageCommits[]>
   /**
    * 为**已经决定要展示的那几行**补齐列表接口拿不到的字段（可选：仅 GitHub 实现）。
    *

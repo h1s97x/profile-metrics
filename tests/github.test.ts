@@ -129,6 +129,38 @@ describe("createGithubApi · 用户", () => {
     assert.equal(user.created_at, undefined)
   })
 
+  test("身份区三项元信息：接口给了才写字段，null 不写成空串", async t => {
+    const { restore } = router(() => ({
+      data: {
+        user: userNode({
+          isHireable: true,
+          twitterUsername: "octocat",
+          repositoriesContributedTo: { totalCount: 69 },
+        }),
+      },
+    }))
+    t.after(restore)
+
+    const user = await createGithubApi().user("octo")
+    assert.equal(user.hireable, true)
+    assert.equal(user.twitter, "octocat")
+    assert.equal(user.contributed_repo_count, 69)
+  })
+
+  test("twitterUsername 为 null、贡献仓库数为 0 时不写字段（不让插件渲染空项）", async t => {
+    const { restore } = router(() => ({
+      data: {
+        user: userNode({ isHireable: false, twitterUsername: null, repositoriesContributedTo: { totalCount: 0 } }),
+      },
+    }))
+    t.after(restore)
+
+    const user = await createGithubApi().user("octo")
+    assert.equal(user.hireable, false)
+    assert.equal("twitter" in user, false)
+    assert.equal("contributed_repo_count" in user, false)
+  })
+
   test("用户不存在时报出用户名", async t => {
     const { restore } = router(() => ({ data: { user: null } }))
     t.after(restore)
@@ -259,6 +291,44 @@ describe("createGithubApi · 区间总计", () => {
     assert.deepEqual(totals, { commits: 100, pull_requests: 30, code_reviews: 40, issues: 20 })
     // 一整年不超过 366 天上限 → 单段
     assert.equal(calls.length, 1)
+  })
+})
+
+describe("createGithubApi · 语言提交分布", () => {
+  test("按主语言累加提交数，无主语言的仓库语言名留空、零提交丢弃", async t => {
+    const { calls, restore } = router(call => {
+      assert.equal(operation(call), "languages")
+      return {
+        data: {
+          user: {
+            contributionsCollection: {
+              commitContributionsByRepository: [
+                { repository: { primaryLanguage: { name: "Kotlin", color: "#A97BFF" } }, contributions: { totalCount: 250 } },
+                { repository: { primaryLanguage: { name: "Kotlin", color: "#A97BFF" } }, contributions: { totalCount: 185 } },
+                { repository: { primaryLanguage: { name: "TypeScript", color: "#3178c6" } }, contributions: { totalCount: 28 } },
+                { repository: { primaryLanguage: null }, contributions: { totalCount: 6 } },
+                { repository: { primaryLanguage: { name: "Go", color: "#00ADD8" } }, contributions: { totalCount: 0 } },
+              ],
+            },
+          },
+        },
+      }
+    })
+    t.after(restore)
+
+    const api = createGithubApi()
+    assert.ok(api.languageCommits)
+    const rows = await api.languageCommits("octo", 30)
+
+    assert.deepEqual(rows, [
+      { language: "Kotlin", color: "#A97BFF", commits: 435 },
+      { language: "TypeScript", color: "#3178c6", commits: 28 },
+      { language: "", color: "", commits: 6 },
+    ])
+    assert.equal(calls.length, 1)
+    // 区间按传入天数回推：变量里必须带 from / to，而不是让服务端取默认区间
+    assert.ok(String(calls[0].body.variables.from).endsWith("Z"))
+    assert.ok(String(calls[0].body.variables.to).endsWith("Z"))
   })
 })
 
