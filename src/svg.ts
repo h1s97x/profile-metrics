@@ -533,13 +533,15 @@ export function path(d: string, o: PathOptions = {}): string {
 }
 
 export interface MetaEntry {
-  /** 16px 灰色图标名（可省略：纯文字项） */
+  /** 16px 图标名（可省略：纯文字项） */
   icon?: string
+  /** 图标颜色：默认 icon（中性灰）；#hex 直接写进属性（语言色点用接口给的真实语言色） */
+  iconTone?: Tone
   text: string
 }
 
 /**
- * 一行元数据：16px 灰图标 + 12px 灰色文字，项间距 12。
+ * 一行元数据：16px 图标（默认中性灰，可按项给色）+ 12px 灰色文字，项间距 12。
  * anchor="end" 时以 o.x 为右边界整体右对齐，返回实际宽度以便左簇避让。
  */
 export function metaRun(
@@ -559,7 +561,7 @@ export function metaRun(
   const parts: string[] = []
   list.forEach((item, index) => {
     if (item.icon) {
-      parts.push(icon(item.icon, { x: cursor, y: o.y, size: iconSize, tone: "icon" }))
+      parts.push(icon(item.icon, { x: cursor, y: o.y, size: iconSize, tone: item.iconTone ?? "icon" }))
       cursor += iconSize + iconGap
     }
     parts.push(text(item.text, { x: cursor, y: baseline, size, tone: "muted" }))

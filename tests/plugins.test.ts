@@ -190,6 +190,16 @@ describe("pinned 插件", () => {
     assert.ok(!html.includes("<script>"))
     assert.ok(!html.includes("<img onerror"))
   })
+
+  test("元数据行带语言色点（真实语言色）与 license", async () => {
+    const repos = [repo("metrics", { stars: 12, forks: 3, language: "JavaScript", color: "#f1e05a", license: "MIT" })]
+    const data = await prepare(pinned, { api: makeApi({ pinnedRepos: async () => repos }) })
+    const { html } = await renderPartial({ template: "classic", plugin: pinned, data })
+
+    assert.match(html, /fill="#f1e05a"/)
+    assert.ok(html.includes("JavaScript"))
+    assert.ok(html.includes("MIT"))
+  })
 })
 
 describe("插件注册表", () => {
@@ -723,6 +733,19 @@ describe("repositories 插件", () => {
     const { html } = await renderPartial({ template: "classic", plugin: repositories, data })
     assert.ok(html.includes("&lt;script&gt;"))
     assert.ok(!html.includes("<script>"))
+  })
+
+  test("仓库行对齐上游：日期落在标题行，语言色点用真实语言色", async () => {
+    const api = makeApi({
+      repos: async () => [repo("metrics", { stars: 12, language: "Go", color: "#00ADD8", updated: "2026-01-02" })],
+    })
+    const data = await prepare(repositories, { api })
+    const { html } = await renderPartial({ template: "classic", plugin: repositories, data })
+
+    // 标题行右侧的 10px 灰字日期（上游 .repository .name 的第二个 span）
+    assert.ok(html.includes("updated 2 Jan 2026"), html)
+    // 语言色点用接口给的真实语言色，而不是中性灰
+    assert.match(html, /fill="#00ADD8"/)
   })
 })
 

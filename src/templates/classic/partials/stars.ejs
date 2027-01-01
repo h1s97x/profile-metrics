@@ -1,9 +1,13 @@
 <%
-  /* 收藏仓库：主色链接标题 + 一行元数据（★ 矢量图标、语言）；★0 省略。 */
+  /* 收藏仓库：16px 仓库图标 + 主色名称（owner/name）+ 一行元数据（★ 计数、语言色点 + 语言名），
+     元数据缩进到名称正下方 —— 与上游 lowlighter/metrics 的 .repository 同一套版式。★0 省略。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
   const PITCH = 44
+  const ICON = 16
+  const NAME_X = L + ICON + 8
+  const NAME_W = W - (NAME_X - L)
 %>
 <g class="plugin-stars" data-height="<%= height %>">
   <%- h.head({ icon: "star", title: "Stars", metric: `${h.compact(data.total)} starred`, right: R }) %>
@@ -13,10 +17,11 @@
       const metaTop = top + 20
       const items = []
       if (String(repo.stars) !== "0") items.push({ icon: "star", text: String(repo.stars) })
-      if (repo.language) items.push({ text: repo.language })
-      const meta = h.metaRun(items, { x: L, y: metaTop })
+      if (repo.language) items.push({ icon: "dot", iconTone: repo.color, text: repo.language })
+      const meta = h.metaRun(items, { x: NAME_X, y: metaTop })
     %>
-      <%- h.text(h.fitText(repo.path || repo.name, W, 14), { x: L, y: top + 15, size: 14, weight: 600, tone: "accent" }) %>
+      <%- h.icon("repo", { x: L, y: top + 2, size: ICON, tone: "icon" }) %>
+      <%- h.text(h.fitText(repo.path || repo.name, NAME_W, 14), { x: NAME_X, y: top + 15, size: 14, weight: 600, tone: "accent" }) %>
       <g class="stars-meta"><%- meta.svg %></g>
     <% }) %>
   <% } else { %>

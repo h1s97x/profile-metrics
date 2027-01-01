@@ -1,11 +1,15 @@
 <%
-  /* 最近更新仓库：每行 = 主色链接标题（14/600）+ 一行元数据（16px 灰图标 + 12px 灰字）。
-     ★0 省略；与上一行同日期的更新时间省略，避免重复。 */
+  /* 最近更新仓库：每行对齐上游 lowlighter/metrics 的 .repository ——
+     标题行 = 16px 仓库图标 + 主色名称（14/600）+ 右对齐 10px 灰日期（updated <date>），
+     元数据行缩进到名称正下方：★ 计数 + 语言色点（用接口给的真实语言色）+ 语言名。
+     ★0 省略。行距与声明高度不变。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
   const PITCH = 44
-  let lastDate = ""
+  const ICON = 16
+  const NAME_X = L + ICON + 8
+  const NAME_W = W - (NAME_X - L)
 %>
 <g class="plugin-repositories" data-height="<%= height %>">
   <%- h.head({ icon: "package", title: "Repositories", metric: `${h.compact(data.total)} repositories`, right: R }) %>
@@ -13,17 +17,19 @@
     <% data.repos.forEach((repo, index) => {
       const top = 32 + index * PITCH
       const metaTop = top + 20
+      const date = repo.updated ? `updated ${repo.updated}` : ""
+      const dateW = date ? h.textWidth(date, 10) + 8 : 0
       const items = []
       if (String(repo.stars) !== "0") items.push({ icon: "star", text: String(repo.stars) })
-      if (repo.language) items.push({ text: repo.language })
-      const left = h.metaRun(items, { x: L, y: metaTop })
-      const rightItems = []
-      if (repo.updated && repo.updated !== lastDate) rightItems.push({ icon: "clock", text: repo.updated })
-      if (repo.updated) lastDate = repo.updated
-      const right = h.metaRun(rightItems, { x: R, y: metaTop, anchor: "end" })
+      if (repo.language) items.push({ icon: "dot", iconTone: repo.color, text: repo.language })
+      const meta = h.metaRun(items, { x: NAME_X, y: metaTop })
     %>
-      <%- h.text(h.fitText(repo.name, W, 14), { x: L, y: top + 15, size: 14, weight: 600, tone: "accent" }) %>
-      <g class="repo-meta"><%- left.svg %><%- right.svg %></g>
+      <%- h.icon("repo", { x: L, y: top + 2, size: ICON, tone: "icon" }) %>
+      <%- h.text(h.fitText(repo.name, NAME_W - dateW, 14), { x: NAME_X, y: top + 15, size: 14, weight: 600, tone: "accent" }) %>
+      <% if (date) { %>
+        <%- h.text(date, { x: R, y: h.mid(top, 20, 10), size: 10, tone: "muted", anchor: "end" }) %>
+      <% } %>
+      <g class="repo-meta"><%- meta.svg %></g>
     <% }) %>
   <% } else { %>
     <%- h.text("No repositories", { x: L, y: h.mid(32, 24, 14), size: 14, tone: "muted" }) %>

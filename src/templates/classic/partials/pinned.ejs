@@ -1,11 +1,16 @@
 <%
-  /* 置顶仓库：主色链接标题 + 可选 12px 描述 + 一行元数据（★ / fork 矢量图标、语言、license）。 */
+  /* 置顶仓库：16px 仓库图标 + 主色名称 + 可选 12px 描述 + 一行元数据
+     （★ 计数、fork 图标计数、语言色点 + 语言名、law 图标 + license），全部缩进到名称正下方
+     —— 与上游 lowlighter/metrics 的 .repository 同一套版式。 */
   const L = 8
   const R = innerWidth - 8
   const W = R - L
   const rowH = Number(data.rowHeight) || 38
   const withDesc = !!data.description
   const PITCH = rowH + 6
+  const ICON = 16
+  const NAME_X = L + ICON + 8
+  const NAME_W = W - (NAME_X - L)
 %>
 <g class="plugin-pinned" data-height="<%= height %>">
   <%- h.head({ icon: "bookmark", title: "Pinned", metric: `${h.compact(data.total)} repositories`, right: R }) %>
@@ -15,14 +20,15 @@
       const metaTop = withDesc ? top + 38 : top + 20
       const items = []
       if (String(repo.stars) !== "0") items.push({ icon: "star", text: String(repo.stars) })
-      if (String(repo.forks) !== "0") items.push({ icon: "git-branch", text: String(repo.forks) })
-      if (repo.language) items.push({ text: repo.language })
-      if (repo.license) items.push({ text: repo.license })
-      const meta = h.metaRun(items, { x: L, y: metaTop })
+      if (String(repo.forks) !== "0") items.push({ icon: "fork", text: String(repo.forks) })
+      if (repo.language) items.push({ icon: "dot", iconTone: repo.color, text: repo.language })
+      if (repo.license) items.push({ icon: "law", text: repo.license })
+      const meta = h.metaRun(items, { x: NAME_X, y: metaTop })
     %>
-      <%- h.text(h.fitText(repo.name, W, 14), { x: L, y: top + 15, size: 14, weight: 600, tone: "accent" }) %>
+      <%- h.icon("repo", { x: L, y: top + 2, size: ICON, tone: "icon" }) %>
+      <%- h.text(h.fitText(repo.name, NAME_W, 14), { x: NAME_X, y: top + 15, size: 14, weight: 600, tone: "accent" }) %>
       <% if (withDesc && repo.description) { %>
-        <%- h.text(h.fitText(repo.description, W, 12), { x: L, y: top + 31, size: 12, tone: "muted" }) %>
+        <%- h.text(h.fitText(repo.description, NAME_W, 12), { x: NAME_X, y: top + 31, size: 12, tone: "muted" }) %>
       <% } %>
       <g class="pinned-meta"><%- meta.svg %></g>
     <% }) %>
