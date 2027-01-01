@@ -2,7 +2,19 @@
 
 参与的团队。
 
-**数据源**：`GET /users/{username}`（计数）+ `GET /users/{username}/groups`（列表）
+**数据源**：`GET /users/{username}`（计数；GitHub 侧同时带回团队列表 `group_list`）；
+用户详情没有 `group_list` 时退回列表端点 —— CNB `GET /users/{username}/groups`、GitHub `GET /users/{username}/orgs`。
+
+## 用户详情带回的团队列表优先
+
+GitHub 适配器在一次用户查询里顺带取回 `organizations(first: 20) { totalCount nodes { login name } }`：
+`totalCount` 归一成 `group_count`，`nodes` 归一成 `ApiUser.group_list`（`{ name, slug }`）。
+
+插件**优先用 `group_list`**，此时不再请求列表端点 —— 少一次请求，而且能看到公开列表端点
+`/users/{u}/orgs` 看不到的**私有成员身份**（用自己令牌查询时）。`nodes` 为空时不写该字段，
+插件照旧退回列表端点。
+
+**CNB 的用户接口没有 `group_list`**，因此 CNB 侧仍走下面的列表端点（未实测）。
 
 ## 列表端点未实测
 
@@ -40,10 +52,10 @@ settings:
 ## 高度
 
 ```
-插件内边距(8×2) + 标题(24) + 行数 × (行高 22 + 间距 2)
+插件内边距(8×2) + 标题(24) + 行数 × (行高 24 + 间距 2)
 ```
 
-拿不到列表时为 `8×2 + 24 + 提示行 20`（60），提示行显示的是计数。
+拿不到列表时为 `8×2 + 24 + 提示行 24`（64），提示行显示的是计数。
 
 ## 相关
 

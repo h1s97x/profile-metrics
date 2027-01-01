@@ -93,7 +93,7 @@ export async function loadAll(): Promise<Array<{ name: string; plugin: Plugin }>
 | `activity` | `GET /users/{username}/activities` | `16 + 24 + Σ(行高 + 6)`，行高 56 / 40 | 226（mock 3 条） |
 | [`calendar`](#calendar) | `GET /users/{username}/calendar` | `16 + 12 + gridHeight + 14` | 90（53 列） |
 | [`contributions`](#contributions) | `GET /users/{username}/calendar` | `16 + 24 + 行数 × 24` | 136（4 项） |
-| `groups` | `/users/{username}` + `/users/{username}/groups` | `16 + 24 + 行数 × 24` | 60（拿不到列表时） |
+| `groups` | `/users/{username}`（计数 + GitHub 侧 `group_list`），无 `group_list` 时 `/users/{username}/groups`（GitHub 为 `/orgs`） | `16 + 24 + 行数 × 26` | 64（拿不到列表时） |
 | [`habits`](#habits) | `GET /users/{username}/calendar` + 可选 `api.languageCommits()` | `16 + 24 + 图表 80 + 事实行 18 + 语言图(16 + 8 + 8 + 图例行数 × 18)` | 120（无数据）/ 138（有事实行）/ 206（事实行 + 2 行图例） |
 | [`people`](#people) | `GET /users/{username}/followers`、`/following` | `16 + 24 + 行数 × 24` | 136（5 人） |
 | [`pinned`](#pinned) | `GET /users/{username}/pinned-repos` | `16 + 24 + Σ(行高 + 6)`，行高 56 / 40 | 226（mock 3 条带描述） |
@@ -144,8 +144,10 @@ height = 8×2(内边距) + 身份区 + (showStats ? 8(上边距) + 46 : 0)
 有头像时身份区至少 104（头像 64 + 文字列），文字行更多时按实际行高撑高
 ```
 
-元信息每行最多 2 项、最多 3 行（行高 20 = 16px 图标 + 12px 文字）：4 项会排成两行，
-不再挤成一行被截断成 `joined 15 Jul…`；GitHub 侧最多能凑到 7 项，3 行（6 项）封顶。
+元信息按可用宽度**流式换行**（行高 20 = 16px 图标 + 12px 文字，项间距 12，最多 4 行）：
+分行由插件算好放进 `data.metaRows`，片段只逐行渲染 —— 放得下就并排、放不下才换行，
+不再固定「每行 2 项、各占一半」把长项腰斩成 `Contributed to …`。
+可用宽度按 390 设计宽估算：有头像 264、无头像 342；单项本身超宽仍独占一行，由片段按 `maxWidth` 截断。
 
 元信息里的招聘状态 / Twitter / 贡献过的仓库数来自 GitHub 的 `isHireable` / `twitterUsername` /
 `repositoriesContributedTo.totalCount`；**CNB 的用户接口没有这三项**，字段缺席时插件不渲染
@@ -167,12 +169,12 @@ height = 8×2(内边距) + 身份区 + (showStats ? 8(上边距) + 46 : 0)
 - 统计项用 `public_repo_count ?? repo_count ?? 0`，并过滤非有限数
 - `inline_avatar: false` 时保留原始外链地址；接口返回空时用 `""` 兜底，避免 `undefined` 进入模板
 - 顺序固定（头像 → 昵称 → bio → 元信息 → 统计），但每一块可关
-- 元信息拆成 `metaFields`（图标 + 文本）：classic 按「图标 + 文本」每行两项排版，terminal 仍用单行 `meta`
+- 元信息拆成 `metaFields`（图标 + 文本）与 `metaRows`（按可用宽度流式换行后的分行）：classic 逐行渲染 `metaRows`，terminal 仍用单行 `meta`
 
 ### 数据结构（`BaseData`）
 
 ```typescript
-56:73:src/plugins/base/index.ts
+74:93:src/plugins/base/index.ts
 export interface BaseData {
   name: string
   login: string
@@ -181,6 +183,7 @@ export interface BaseData {
   meta: string                  // 单行文本（terminal 用）
   joined: string
   metaFields: BaseMetaField[]   // { icon, text }[]（classic 用）
+  metaRows: BaseMetaField[][]   // 流式换行后的分行结果（classic 逐行渲染）
   verified: boolean
   stats: BaseStat[]        // { label, value }[]
   showAvatar: boolean
@@ -247,6 +250,7 @@ height     = 8×2 + 12(月份行) + gridHeight + 14(图例)
 - `buildGrid` 先按 `commits` 建结构，再按选定 `metric` 重新取值 —— **建网格与取指标解耦**
 - 缺失日期天然补零（网格是连续生成的，取不到就是 0），不会出现「全是洞」
 - 接口返回 `{}`（历史年份）时不报错
+- 月份标签在片段里**去重叠**：跨年那周 Dec / Jan 挤在相邻两列时，被挤在前面的那个月让位给后面更完整的月份（至少留 4px 间距）；越出右边界的标签不画。只决定画哪些标签，行高不变，插件声明的高度不受影响
 
 ### 数据结构（`CalendarData`）
 

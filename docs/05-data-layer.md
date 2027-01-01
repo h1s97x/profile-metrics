@@ -20,7 +20,8 @@ config.mock ── true ──> createMockApi()        （离线，不发起任�
 | --- | --- |
 | `RepoLanguages` | `{ language, color }`，两项都可能为空字符串 |
 | `Repo` | 仓库对象。`/repos`、`/pinned-repos`、`/stared-repos` 三者**同构**，后两者额外带 `pinned` / `pinned_time` / `stared` / `star_time` / `access`。字段多为可选（接口可能缺字段），并有 `[key: string]: unknown` 索引签名 |
-| `ApiUser` | 用户详情：`nickname` / `avatar` / `bio` / `company` / `location` / `site` / `created_at` / `follower_count` / `follow_count` / `repo_count` / `public_repo_count` / `stars_count` / `group_count` / `verified` … |
+| `ApiUser` | 用户详情：`nickname` / `avatar` / `bio` / `company` / `location` / `site` / `created_at` / `follower_count` / `follow_count` / `repo_count` / `public_repo_count` / `stars_count` / `group_count` / `verified` …；GitHub 侧另有 `hireable` / `twitter` / `contributed_repo_count` / `group_list`（接口给了才写） |
+| `ApiGroup` | 团队项：`{ name, slug, repos? }` —— GitHub organization / CNB group |
 | `CalendarEntry` | 单日活跃：`commit_count` / `pr_count` / `issues_count` / `score` / `valid_cr_count` / `valid_pr_count` |
 | `Calendar` | `Record<YYYYMMDD, CalendarEntry>`，**只含「有活动」的日期** |
 | `Person` | 粉丝 / 关注项：仅 `nickname` / `username` / `is_following` / `freeze`（**不含 avatar**） |
@@ -166,7 +167,7 @@ config.mock ── true ──> createMockApi()        （离线，不发起任�
 
 | `Api` 方法 | GitHub 取数 | 说明 |
 | --- | --- | --- |
-| `user` | GraphQL `user(login:)` | 资料 + follower / following / repo / star 计数 + `organizations.totalCount`（→ `group_count`）+ `isHireable` / `twitterUsername` / `repositoriesContributedTo.totalCount` |
+| `user` | GraphQL `user(login:)` | 资料 + follower / following / repo / star 计数 + `organizations.totalCount`（→ `group_count`）+ `organizations(first: 20).nodes`（→ `group_list`）+ `isHireable` / `twitterUsername` / `repositoriesContributedTo.totalCount` |
 | `calendar` | GraphQL `contributionsCollection(from,to).contributionCalendar` | 贡献日历；**区间上限一年**，超一年按 366 天切片分多次请求 |
 | `contributions` | GraphQL `contributionsCollection` 的 `total*Contributions` | 区间总计：`commits` / `pull_requests` / `code_reviews` / `issues` |
 | `languageCommits` | GraphQL `contributionsCollection.commitContributionsByRepository(maxRepositories: 100)` | 可选能力（`Api.languageCommits?`）：最近 N 天按语言的提交数（按仓库主语言累加）。只有 GitHub 实现，CNB 侧不实现，habits 检测不到就**不出语言图** |
@@ -193,6 +194,7 @@ config.mock ── true ──> createMockApi()        （离线，不发起任�
 | `is_fork` | 只有 GraphQL 的 `isFork` 给得出；CNB 仓库对象没有该字段 → 恒 `false`，标题行不换 fork 图标 |
 | `enrichRepos` | 可选能力（`Api.enrichRepos?`）：只有 GitHub 实现，CNB 侧不实现，插件检测不到就跳过 |
 | `hireable` / `twitter` / `contributed_repo_count` | 来自 GraphQL `isHireable` / `twitterUsername` / `repositoriesContributedTo.totalCount`，**接口给了才写字段**：`twitterUsername` 为 null、贡献仓库数为 0 时不写，base 插件就不渲染这一项。CNB 的用户接口没有这三项 → 字段缺席，插件不猜默认值 |
+| `group_list` | 来自 GraphQL `organizations(first: 20).nodes`（`{ login, name }` → `{ slug, name }`），`nodes` 为空时不写该字段。含**私有成员身份**，公开的 REST `/users/{u}/orgs` 看不到；groups 插件优先用它，字段缺席时退回列表端点。CNB 的用户接口没有这一项 → 字段缺席，插件退回 `/users/{u}/groups` |
 | license | `spdx_id` 为 `NOASSERTION` 时回落 `name` |
 | `Person.is_following` | 恒 `false`（CNB 语义不对称，`people` 插件一律用交集判定） |
 | 仓库排序 | REST 只支持 `created` / `updated` / `pushed`，没有按 star 数排序 |
