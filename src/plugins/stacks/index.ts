@@ -24,6 +24,9 @@ const TITLE_HEIGHT = 24
 const ROW_HEIGHT = 24
 const ROW_GAP = 2
 const PADDING = 8
+/** 顶部整体占比条：8px 高（上游 languages 的 bar 就是 8px、rx 5），与明细行之间留 10px */
+const BAR_HEIGHT = 8
+const BAR_GAP = 10
 const OTHER_COLOR = "#8b949e"
 const SCAN_LIMIT = 300
 
@@ -128,7 +131,10 @@ const stacks: Plugin<StacksData> = {
       stacks: rowsOut,
       total: repos.length,
       scanned: repos.length,
-      height: PADDING * 2 + TITLE_HEIGHT + rowsOut.length * (ROW_HEIGHT + ROW_GAP),
+      // 没有数据时不画占比条（上游 languages 也是 languages.length 为 0 就不出 bar）
+      height: PADDING * 2 + TITLE_HEIGHT
+        + (rowsOut.length ? BAR_HEIGHT + BAR_GAP : 0)
+        + rowsOut.length * (ROW_HEIGHT + ROW_GAP),
     }
   },
 }

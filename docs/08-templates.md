@@ -241,7 +241,7 @@ terminal 的 class 名带 `term-` 前缀，与 classic 的样式互不干扰。
 | `base` | 头像 + 昵称 + 统计条 | `$ whoami` + 文本行 + 统计短语 |
 | `pinned` | 卡片列表 + 语言色点 | `$ ls ~/pinned` + 单行条目 |
 | `calendar` | 色块热力图 + 月份标签 | `$ activity --metric=x` + 色块 + 图例 |
-| `stacks` | SVG 进度条 | `███░░░` 字符条 |
+| `stacks` | 整体占比条 + 圆点明细行 | `███░░░` 字符条 |
 | `repositories` | 仓库行 + 语言胶囊 + 更新时间 | `$ ls ~/repos` + 单行条目 |
 | `activity` | 计数副标题 + 仓库行 | `$ activity` + 单行条目 |
 | `achievements` | 4 列徽章墙（图标块 + 标签） | 两列文本 + `✓` / `·` 标记 |

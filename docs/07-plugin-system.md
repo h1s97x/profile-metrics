@@ -99,7 +99,7 @@ export async function loadAll(): Promise<Array<{ name: string; plugin: Plugin }>
 | [`pinned`](#pinned) | `GET /users/{username}/pinned-repos` | `16 + 24 + Σ(行高 + 6)` | 160（3 条带描述） |
 | `repositories` | `GET /users/{username}/repos` | `16 + 24 + 行数 × 24` | 136（5 条） |
 | `score` | `GET /users/{username}/calendar` | `16 + 24 + 图表 56` | 96 |
-| [`stacks`](#stacks) | `GET /users/{username}/repos` | `16 + 24 + 行数 × 24` | 256（8 项 + Other） |
+| [`stacks`](#stacks) | `GET /users/{username}/repos` | `16 + 24 + 占比条 18 + 行数 × 26` | 292（8 项 + Other） |
 | [`stars`](#stars) | `GET /users/{username}/stared-repos` | `16 + 24 + 行数 × 24` | 136（5 个） |
 | `steam` | Steam Web API | `16 + 24 + Σ(区块 + 10)`；游戏块 = max(32, 16 + 14×行数 + 成就明细) | 318（player + 1 + 1） |
 | `streaks` | `GET /users/{username}/calendar` | `16 + 24 + 数字区 48` | 88 |
@@ -395,7 +395,8 @@ export interface PinnedData {
 
 ## `stacks`
 
-**技术栈分布**：按仓库数统计使用的语言，横向条形图展示。
+**技术栈分布**：按仓库数统计使用的语言，一条整体占比条 + 「圆点 / 名称 / 占比」明细行展示
+（版式照上游 lowlighter/metrics 的 languages：8px 高的圆角占比条 + 明细行）。
 
 数据源 `GET /users/{username}/repos`（分页，最多扫描 300 个）。
 
@@ -423,7 +424,7 @@ export interface PinnedData {
 ### 高度
 
 ```
-height = 8×2(内边距) + 24(标题) + 行数 × (22 + 2)
+height = 8×2(内边距) + 24(标题) + 占比条 18(8 + 间距 10，有数据时) + 行数 × (24 + 2)
 行数   = min(语言种类数, limit)，有溢出时 +1（Other 行）
 ```
 
